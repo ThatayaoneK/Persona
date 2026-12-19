@@ -1,0 +1,21 @@
+{
+  "$schema": "https://raw.githubusercontent.com/aws-amplify/amplify-backend/main/packages/client-config/src/schema/amplify.schema.json",
+  "version": "1",
+  "applications": [
+    {
+      "appRoot": ".",
+      "frontend": {
+        "build": {
+          "steps": [
+            { "name": "Install dependencies", "run": "corepack enable && pnpm install --frozen-lockfile" },
+            { "name": "Export Expo web app", "run": "npx expo export --platform web" }
+          ],
+          "artifacts": {
+            "baseDirectory": "dist",
+            "files": ["**/*"]
+          },
+        }
+      }
+    }
+  ]
+}

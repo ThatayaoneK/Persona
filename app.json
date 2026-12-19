@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Persona",
+    "slug": "persona",
+    "scheme": "persona",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.persona.archive"
+    },
+    "android": {
+      "package": "com.persona.archive",
+      "adaptiveIcon": {
+        "backgroundColor": "#e8eee1"
+      },
+      "permissions": ["RECORD_AUDIO", "POST_NOTIFICATIONS"]
+    },
+    "plugins": [
+      "expo-router",
+      ["expo-audio", { "microphonePermission": "Persona uses your microphone to record journal entries." }],
+      ["expo-notifications", { "defaultChannel": "persona-reminders" }],
+      "expo-sqlite"
+    ],
+    "experiments": { "typedRoutes": true }
+  }
+}
