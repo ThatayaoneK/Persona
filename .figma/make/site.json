@@ -1,0 +1,10 @@
+{
+  "description": "Privately track personal goals, work, learning, achievements, and reflections in one life archive, with planning tools, searchable timelines, and shareable annual reviews.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
