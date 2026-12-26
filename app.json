@@ -18,11 +18,20 @@
       "permissions": ["RECORD_AUDIO", "POST_NOTIFICATIONS"]
     },
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "headers": {
+            "Cross-Origin-Embedder-Policy": "credentialless",
+            "Cross-Origin-Opener-Policy": "same-origin"
+          }
+        }
+      ],
       ["expo-audio", { "microphonePermission": "Persona uses your microphone to record journal entries." }],
       ["expo-notifications", { "defaultChannel": "persona-reminders" }],
       "expo-sqlite"
     ],
+    "web": { "output": "static" },
     "experiments": { "typedRoutes": true }
   }
 }

@@ -53,6 +53,12 @@ export default function EntryRoute() {
       setError("This entry could not be saved. Your changes are still on this screen.");
     }
   }
+  function updateProgress(value: string) {
+    setProgress(value);
+    const percent = Number(value);
+    if (!Number.isFinite(percent) || percent < 0 || percent > 100) return;
+    setStatus(percent === 100 ? "Completed" : percent > 0 && status === "Planned" ? "In progress" : status === "Completed" ? "In progress" : status);
+  }
   return <ScrollView style={styles.root} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
     <Pressable onPress={() => router.back()} style={styles.back}><Ionicons name="chevron-back" size={20} color={palette.green}/><Text style={styles.backText}>Back</Text></Pressable>
     <Text style={styles.title}>{isNew ? "Capture a moment" : title || "Entry details"}</Text>
@@ -61,8 +67,8 @@ export default function EntryRoute() {
     <Text style={styles.label}>Notes</Text><TextInput value={note} onChangeText={setNote} multiline textAlignVertical="top" placeholder="What would you like to remember?" placeholderTextColor={palette.muted} style={[field, { minHeight: 110, paddingTop: 12 }]} />
     <Text style={styles.label}>Workspace</Text><View style={styles.row}>{(["Personal", "Work"] as const).map(value => <Choice key={value} label={value} selected={area === value} onPress={() => setArea(value)} />)}</View>
     <Text style={styles.label}>Record type</Text><Text style={styles.hint}>{kind === "Interest" ? "Something you are curious about. An interest is not an unfinished task." : kind === "Intention" ? "A direction you would like to move in." : kind === "Commitment" ? "Something you have decided to pursue." : "Choose the kind of moment you want to keep."}</Text><View style={styles.wrap}>{entryKinds.map(value => <Choice key={value} label={value} selected={kind === value} onPress={() => setKind(value)} />)}</View>
-    <Text style={styles.label}>Status</Text><View style={styles.wrap}>{entryStatuses.map(value => <Choice key={value} label={value} selected={status === value} onPress={() => setStatus(value)} />)}</View>
-    <Text style={styles.label}>Progress percentage</Text><TextInput value={progress} onChangeText={setProgress} keyboardType="number-pad" style={field} />
+    <Text style={styles.label}>Status</Text><View style={styles.wrap}>{entryStatuses.map(value => <Choice key={value} label={value} selected={status === value} onPress={() => { setStatus(value); setProgress(value === "Completed" ? "100" : progress === "100" ? "0" : progress); }} />)}</View>
+    <Text style={styles.label}>Progress percentage</Text><TextInput value={progress} onChangeText={updateProgress} keyboardType="number-pad" style={field} />
     {!isNew && <><Text style={styles.section}>Activity history</Text>{entry?.history.map(item => <Text key={item.id} style={styles.history}>{item.date} · {item.text}</Text>)}</>}
     {!isNew && <Pressable accessibilityRole="button" onPress={() => Alert.alert("Delete this entry?", "This also removes its saved activity history from this device.", [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => { void deleteEntry(db, id).then(() => router.back()).catch(() => setError("This entry could not be deleted.")); } }])} style={styles.delete}><Text style={styles.deleteText}>Delete entry</Text></Pressable>}
     <Pressable accessibilityRole="button" onPress={() => void save()} style={styles.save}><Text style={styles.saveText}>Save private entry</Text></Pressable>

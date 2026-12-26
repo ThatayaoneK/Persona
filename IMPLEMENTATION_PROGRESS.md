@@ -1,7 +1,19 @@
 # Persona implementation progress
 
 ## Current status
-Persona is a React Native/Expo application using Expo Router and native components. The Expo web export is a secondary target. The local development server returned HTTP 200 and served the Expo-generated app shell. Browser inspection was blocked by the environment, so I did not verify that app routes rendered or visually inspect the preview. Do not treat the HTTP response as proof that the app UI works.
+Persona is a React Native/Expo application using Expo Router and native components. The Expo web target is being finished first. The web dev server now starts and the app loads in a browser. I checked these flows in the browser preview:
+
+- Overview loads with an empty archive on a fresh browser database.
+- Capture opens the entry form, and saving returns to Overview.
+- The saved entry shows on Overview at once (the archive list reloads when a screen regains focus).
+- After a page reload, the saved entry is still listed.
+
+The web build uses `web.output: "static"`, `react-dom` 19.3.0, and the two Cross-Origin headers (`Cross-Origin-Embedder-Policy: credentialless`, `Cross-Origin-Opener-Policy: same-origin`). The headers are set in `app.json` through the expo-router plugin; Expo's dev server applies them to the HTML response, and the web export records them for compatible hosting. They make `SharedArrayBuffer` available, which `expo-sqlite` needs on the web.
+
+## Known web issues
+- The Ionicons font request gets a 500 error through this VM's preview proxy. The dev server rejects the font request because the proxy does not pass the Host header. The font file itself serves fine (checked with curl and a plain fetch). Icons show as empty boxes in the preview. Not verified on a real web host yet.
+- Dev-only WebSocket messages (`/expo-dev-plugins/broadcast`) also fail through the preview proxy with 403. They do not block the app.
+- The screens are built for a phone width. On a wide browser window the content stretches across the full width. Not fixed yet.
 
 The repository still contains an unused legacy web prototype at `src/App.tsx` with browser-only APIs. Expo routes do not import it. It is not the app shown by the Expo server.
 
@@ -11,14 +23,15 @@ The repository still contains an unused legacy web prototype at `src/App.tsx` wi
 - Labelled Wrapped as a local preview and stated it is not a complete report.
 - Removed the non-functional share action and stated sharing is unavailable.
 - Replaced the export action with a clear unavailable message.
+- Search now works on Personal and Work as well as Timeline. Timeline edits stay tied to the Timeline request that opened it.
+- The archive list reloads when a screen regains focus, so saved or deleted entries show without a reload.
 
 ## Checks
 - `corepack pnpm run typecheck` — passed after these changes.
 - `corepack pnpm test` — 3 validator tests passed.
 - `git diff --check` — passed.
-- Expo web export passed earlier with a `react-native-web` package export warning.
-- Expo dev server returned HTTP 200 for the app shell.
-- Browser opened with `net::ERR_BLOCKED_BY_ADMINISTRATOR`; app route rendering and visual appearance are not verified.
+- `corepack pnpm exec expo export --platform web` — passed after removing the redundant Metro header middleware; the export records both headers in `dist/_expo/.routes.json`.
+- Browser check (preview, Chromium): `crossOriginIsolated: true`, `SharedArrayBuffer` available; Overview empty state, create entry, list updates after save, entry survives page reload. No device testing was done.
 
 ## Incomplete scope
 Auth, backend, sync, audio/AI, evidence, reminders, full reporting/sharing, and exports remain incomplete. No AWS resources were created. Android tools and cloud credentials are unavailable. See `BACKLOG.md` for scope and acceptance criteria.

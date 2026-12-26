@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { listEntries, saveEntry, type EntryFilters } from "@/services/database";
 import type { ArchiveEntry } from "@/types/entry";
@@ -17,7 +18,7 @@ export function useArchive() {
       throw new Error("Archive load failed");
     }
   }, [db]);
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     let active = true;
     void (async () => {
       try {
@@ -28,7 +29,7 @@ export function useArchive() {
       } finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
-  }, [db]);
+  }, [db]));
   const upsert = useCallback(async (entry: ArchiveEntry, previous?: ArchiveEntry) => {
     const changes: string[] = [];
     if (previous) {
