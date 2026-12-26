@@ -1,6 +1,8 @@
 # Persona implementation progress
 
 ## Current status
+Persona remains a React Native/Expo application, with Expo Web serving as its responsive website target. The shared screens now switch to a desktop shell at 900px: persistent archive sidebar, desktop header, centered reading column, and a dedicated capture action. The mobile bottom tab bar and floating Capture action remain active below that breakpoint. Shared colors have been aligned to the Figma design tokens. The existing native routes and SQLite data layer are unchanged. The web dev/build scripts are `pnpm web` and `pnpm build:web`.
+
 Persona is a React Native/Expo application using Expo Router and native components. The Expo web target is being finished first. The web dev server now starts and the app loads in a browser. I checked these flows in the browser preview:
 
 - Overview loads with an empty archive on a fresh browser database.
