@@ -14,7 +14,7 @@ export default function SettingsRoute() {
     <Text style={styles.section}>Your data</Text>
     <View style={styles.card}>
       <SettingRow icon="lock-closed-outline" title="Privacy" detail="Your entries are stored locally on this device. No account, cloud sync or server backup is connected." />
-      <SettingRow icon="database-outline" title="Storage" detail="Local SQLite archive. Removing the app or clearing its data may remove locally stored records." />
+      <SettingRow icon="server-outline" title="Storage" detail="Local SQLite archive. Removing the app or clearing its data may remove locally stored records." />
       <SettingRow icon="cloud-offline-outline" title="Sync and backup" detail="Not configured. Your archive is not currently synced between devices." last />
     </View>
     <Text style={styles.section}>Your experience</Text>
