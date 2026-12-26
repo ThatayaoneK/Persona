@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { Ionicons } from "@expo/vector-icons";
@@ -11,6 +11,8 @@ const field = { minHeight: 48, borderWidth: 1, borderColor: palette.line, border
 export default function EntryRoute() {
   const { id, area: areaParam, kind: kindParam } = useLocalSearchParams<{ id: string; area?: string; kind?: string }>();
   const db = useSQLiteContext(); const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 900;
   const [entry, setEntry] = useState<ArchiveEntry | null>(null);
   const [title, setTitle] = useState(""); const [note, setNote] = useState("");
   const [area, setArea] = useState<Workspace>((areaParam === "Work" ? "Work" : "Personal"));
@@ -59,7 +61,7 @@ export default function EntryRoute() {
     if (!Number.isFinite(percent) || percent < 0 || percent > 100) return;
     setStatus(percent === 100 ? "Completed" : percent > 0 && status === "Planned" ? "In progress" : status === "Completed" ? "In progress" : status);
   }
-  return <ScrollView style={styles.root} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+  return <ScrollView style={styles.root} contentContainerStyle={[styles.content, isWide && styles.contentWide]} keyboardShouldPersistTaps="handled">
     <Pressable onPress={() => router.back()} style={styles.back}><Ionicons name="chevron-back" size={20} color={palette.green}/><Text style={styles.backText}>Back</Text></Pressable>
     <Text style={styles.title}>{isNew ? "Capture a moment" : title || "Entry details"}</Text>
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -75,4 +77,4 @@ export default function EntryRoute() {
   </ScrollView>;
 }
 function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) { return <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={onPress} style={[styles.choice, selected && styles.choiceSelected]}><Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text></Pressable>; }
-const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: palette.paper }, content: { padding: 20, gap: 10, paddingBottom: 42 }, back: { flexDirection: "row", alignItems: "center", minHeight: 44 }, backText: { color: palette.green, fontWeight: "700" }, title: { color: palette.ink, fontSize: 32, fontWeight: "600", letterSpacing: -0.8, marginBottom: 8 }, label: { color: palette.ink, fontWeight: "700", marginTop: 8 }, hint: { color: palette.muted, lineHeight: 20 }, row: { flexDirection: "row", gap: 8 }, wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 }, choice: { borderWidth: 1, borderColor: palette.line, borderRadius: 20, paddingVertical: 9, paddingHorizontal: 13 }, choiceSelected: { backgroundColor: palette.wash, borderColor: palette.green }, choiceText: { color: palette.muted, fontWeight: "600" }, choiceTextSelected: { color: palette.green }, section: { color: palette.ink, fontSize: 22, fontWeight: "600", marginTop: 18 }, history: { color: palette.muted, padding: 12, backgroundColor: palette.panel, borderRadius: 10 }, save: { minHeight: 50, backgroundColor: palette.green, borderRadius: 13, alignItems: "center", justifyContent: "center", marginTop: 18 }, saveText: { color: "white", fontWeight: "700" }, delete: { minHeight: 48, borderRadius: 13, borderWidth: 1, borderColor: "#a43e32", alignItems: "center", justifyContent: "center", marginTop: 8 }, deleteText: { color: "#a43e32", fontWeight: "700" }, error: { color: "#a43e32", marginVertical: 8 } });
+const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: palette.paper }, content: { width: "100%", padding: 20, gap: 10, paddingBottom: 42 }, contentWide: { maxWidth: 760, alignSelf: "center", paddingHorizontal: 36, paddingTop: 32, paddingBottom: 64 }, back: { flexDirection: "row", alignItems: "center", minHeight: 44 }, backText: { color: palette.green, fontWeight: "700" }, title: { color: palette.ink, fontSize: 32, fontWeight: "600", letterSpacing: -0.8, marginBottom: 8, fontFamily: Platform.OS === "web" ? "Source Serif 4" : undefined }, label: { color: palette.ink, fontWeight: "700", marginTop: 8 }, hint: { color: palette.muted, lineHeight: 20 }, row: { flexDirection: "row", gap: 8 }, wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 }, choice: { borderWidth: 1, borderColor: palette.line, borderRadius: 20, paddingVertical: 9, paddingHorizontal: 13 }, choiceSelected: { backgroundColor: palette.wash, borderColor: palette.green }, choiceText: { color: palette.muted, fontWeight: "600" }, choiceTextSelected: { color: palette.green }, section: { color: palette.ink, fontSize: 22, fontWeight: "600", marginTop: 18 }, history: { color: palette.muted, padding: 12, backgroundColor: palette.panel, borderRadius: 10 }, save: { minHeight: 50, backgroundColor: palette.green, borderRadius: 13, alignItems: "center", justifyContent: "center", marginTop: 18 }, saveText: { color: "white", fontWeight: "700" }, delete: { minHeight: 48, borderRadius: 13, borderWidth: 1, borderColor: "#a43e32", alignItems: "center", justifyContent: "center", marginTop: 8 }, deleteText: { color: "#a43e32", fontWeight: "700" }, error: { color: "#a43e32", marginVertical: 8 } });
