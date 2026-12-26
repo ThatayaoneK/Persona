@@ -9,10 +9,11 @@ import { palette } from "@/lib/theme";
 import { entryKinds, entryStatuses, type ArchiveEntry, type EntryKind, type EntryStatus, type Workspace } from "@/types/entry";
 
 export type ScreenName = "Overview" | "Personal" | "Work" | "Timeline" | "Wrapped";
-const dateText = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-const monthKey = new Date().toISOString().slice(0, 7);
-const monthName = new Date().toLocaleDateString("en-US", { month: "long" });
-const year = new Date().getFullYear();
+const today = new Date();
+const dateText = today.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+const monthKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+const monthName = today.toLocaleDateString("en-US", { month: "long" });
+const year = today.getFullYear();
 const card = { backgroundColor: palette.panel, borderColor: palette.line, borderWidth: 1, borderRadius: 18 } as const;
 
 export function PersonaScreen({ screen }: { screen: ScreenName }) {
@@ -50,7 +51,7 @@ export function PersonaScreen({ screen }: { screen: ScreenName }) {
   const annualReflections = annual.filter(entry => entry.kind === "Reflection");
   const monthly = entries.filter(entry => entry.date.startsWith(monthKey));
   function openTimeline(filter: "all" | "inProgress" | "achievements") {
-    router.navigate({ pathname: "/(tabs)/timeline", params: { timelineFilter: filter, timelineRequest: crypto.randomUUID() } });
+    router.navigate({ pathname: "/(tabs)/timeline", params: { timelineFilter: filter, timelineRequest: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}` } });
   }
   function open(entry?: ArchiveEntry, area: Workspace = screen === "Work" ? "Work" : "Personal", kind: EntryKind = "Activity") {
     router.push({ pathname: "/entry/[id]", params: { id: entry?.id ?? "new", area: entry?.area ?? area, kind: entry?.kind ?? kind } });
