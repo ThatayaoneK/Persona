@@ -15,7 +15,7 @@ The web build uses `web.output: "static"`, `react-dom` 19.3.0, and the two Cross
 ## Known web issues
 - The Ionicons font request gets a 500 error through this VM's preview proxy. The dev server rejects the font request because the proxy does not pass the Host header. The font file itself serves fine (checked with curl and a plain fetch). Icons show as empty boxes in the preview. Not verified on a real web host yet.
 - Dev-only WebSocket messages (`/expo-dev-plugins/broadcast`) also fail through the preview proxy with 403. They do not block the app.
-- The screens are built for a phone width. On a wide browser window the content stretches across the full width. Not fixed yet.
+- Responsive desktop navigation and constrained content widths have now been implemented; browser verification of the new desktop layout is still pending.
 
 The repository still contains an unused legacy web prototype at `src/App.tsx` with browser-only APIs. Expo routes do not import it. It is not the app shown by the Expo server.
 
@@ -27,6 +27,15 @@ The repository still contains an unused legacy web prototype at `src/App.tsx` wi
 - Replaced the export action with a clear unavailable message.
 - Search now works on Personal and Work as well as Timeline. Timeline edits stay tied to the Timeline request that opened it.
 - The archive list reloads when a screen regains focus, so saved or deleted entries show without a reload.
+
+## Responsive website pass — 26 December 2026
+- Added a persistent desktop sidebar at 900px and above, with Overview, Personal, Work, Timeline, Wrapped, and Capture navigation.
+- Kept the existing mobile tab bar and floating Capture action below the desktop breakpoint.
+- Constrained desktop reading width and aligned the shared palette to the Figma ivory, forest, and sage tokens.
+- Added the Figma Source Serif 4 / Roboto web font setup and page metadata in `app/+html.tsx`.
+- Added `pnpm web` and `pnpm build:web` scripts. The existing Expo static web output remains enabled.
+- Updated `AGENTS.md` to document Expo Web as a first-class responsive target while preserving the native app.
+- Validation of this responsive pass is pending: the execution environment could not reach GitHub to clone the branch and run the local typecheck/export. Existing checks below predate this pass.
 
 ## Checks
 - `corepack pnpm run typecheck` — passed after these changes.
