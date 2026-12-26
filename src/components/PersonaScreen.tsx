@@ -24,7 +24,6 @@ export function PersonaScreen({ screen }: { screen: ScreenName }) {
   const { entries, loading, error, refresh } = useArchive();
   const reflection = useMonthlyReflection(monthKey);
   const [notice, setNotice] = useState("");
-  const [dark, setDark] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [localFilterOverride, setLocalFilterOverride] = useState<{ request: string | undefined; query: string; area: Workspace | "All"; kind: EntryKind | "All"; status: EntryStatus | "All" } | null>(null);
   const baseFilters = {
@@ -57,17 +56,17 @@ export function PersonaScreen({ screen }: { screen: ScreenName }) {
     router.push({ pathname: "/entry/[id]", params: { id: entry?.id ?? "new", area: entry?.area ?? area, kind: entry?.kind ?? kind } });
   }
   if (loading) return <View style={styles.center}><ActivityIndicator color={palette.green} /><Text style={styles.muted}>Opening your private archive…</Text></View>;
-  return <View style={[styles.root, dark && styles.dark]}>
+  return <View style={styles.root}>
     {isWide && <View style={styles.sidebar}>
       <Pressable accessibilityRole="button" accessibilityLabel="Go to Overview" onPress={() => router.replace("/(tabs)")} style={styles.brand}><View style={styles.logo}><Ionicons name="leaf-outline" size={19} color="white" /></View><Text style={styles.brandText}>Persona.</Text></Pressable>
       <Text style={styles.sideLabel}>YOUR ARCHIVE</Text>
       {([{label:"Overview",route:"/(tabs)",icon:"grid-outline"},{label:"Personal",route:"/(tabs)/personal",icon:"leaf-outline"},{label:"Work",route:"/(tabs)/work",icon:"briefcase-outline"},{label:"Timeline",route:"/(tabs)/timeline",icon:"time-outline"},{label:"Wrapped",route:"/(tabs)/wrapped",icon:"sparkles-outline"}] as const).map(item => <Pressable key={item.label} accessibilityRole="button" accessibilityState={{ selected: screen === item.label }} onPress={() => router.replace(item.route)} style={[styles.sideItem, screen === item.label && styles.sideItemActive]}><Ionicons name={item.icon} size={18} color={screen === item.label ? palette.green : palette.muted} /><Text style={[styles.sideText, screen === item.label && styles.sideTextActive]}>{item.label}</Text></Pressable>)}
       <View style={{ flex: 1 }} />
-      <Pressable accessibilityRole="button" onPress={() => open()} style={styles.sideCapture}><Ionicons name="add" size={19} color="white" /><Text style={styles.captureText}>Capture a moment</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.push("/settings")} style={[styles.sideItem, { marginBottom: 10 }]}><Ionicons name="settings-outline" size={18} color={palette.muted} /><Text style={styles.sideText}>Settings</Text></Pressable><Pressable accessibilityRole="button" onPress={() => open()} style={styles.sideCapture}><Ionicons name="add" size={19} color="white" /><Text style={styles.captureText}>Capture a moment</Text></Pressable>
       <Text style={styles.sidePrivacy}>Private by default</Text>
     </View>}
     <View style={styles.main}>
-    <View style={styles.top}>{!isWide && <Pressable accessibilityRole="button" accessibilityLabel="Go to Overview" onPress={() => router.replace("/(tabs)")} style={styles.brand}><View style={styles.logo}><Ionicons name="leaf-outline" size={19} color="white" /></View><Text style={styles.brandText}>Persona.</Text></Pressable>}<View style={{ flex: 1 }} />{isWide && <Text style={styles.topContext}>{screen === "Overview" ? "YOUR PRIVATE LIFE ARCHIVE" : screen.toUpperCase()}</Text>}<Pressable accessibilityLabel="Toggle appearance" onPress={() => setDark(!dark)} style={styles.topButton}><Ionicons name={dark ? "sunny-outline" : "moon-outline"} size={20} color={palette.ink} /></Pressable></View>
+    <View style={styles.top}>{!isWide && <Pressable accessibilityRole="button" accessibilityLabel="Go to Overview" onPress={() => router.replace("/(tabs)")} style={styles.brand}><View style={styles.logo}><Ionicons name="leaf-outline" size={19} color="white" /></View><Text style={styles.brandText}>Persona.</Text></Pressable>}<View style={{ flex: 1 }} />{isWide && <Text style={styles.topContext}>{screen === "Overview" ? "YOUR PRIVATE LIFE ARCHIVE" : screen.toUpperCase()}</Text>}<Pressable accessibilityRole="button" accessibilityLabel="Open settings" onPress={() => router.push("/settings")} style={styles.topButton}><Ionicons name="settings-outline" size={20} color={palette.ink} /></Pressable></View>
     <ScrollView contentContainerStyle={[styles.body, isWide && styles.bodyWide]} keyboardShouldPersistTaps="handled">
       {!!error && <View accessibilityRole="alert" style={styles.reflection}><Text style={styles.muted}>{error}</Text><Button title="Retry loading archive" onPress={() => { void refresh().catch(() => undefined); }} /></View>}
       {screen === "Overview" && <>
