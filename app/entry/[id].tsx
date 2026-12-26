@@ -35,7 +35,8 @@ export default function EntryRoute() {
     const pct = Number(progress);
     const validationError = validateEntryDraft({ title, progress: pct });
     if (validationError) { setError(validationError); return; }
-    const now = new Date().toISOString(); const date = now.slice(0, 10);
+    const current = new Date(); const now = current.toISOString();
+    const date = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, "0")}-${String(current.getDate()).padStart(2, "0")}`;
     const changes: string[] = [];
     if (entry) {
       if (entry.title !== title.trim()) changes.push(`Title: ${entry.title} → ${title.trim()}`);
