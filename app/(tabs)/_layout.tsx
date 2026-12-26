@@ -5,7 +5,7 @@ const icons = { index: "grid-outline", personal: "heart-outline", work: "briefca
 export default function TabLayout() {
   const { width } = useWindowDimensions();
   const desktop = width >= 900;
-  return <Tabs screenOptions={({ route }) => ({ headerShown: false, tabBarActiveTintColor: "#315542", tabBarInactiveTintColor: "#5f665b", tabBarStyle: { display: desktop ? "none" : "flex", backgroundColor: "#f6f5ef", borderTopColor: "#e7e6dd", height: 62, paddingTop: 6, paddingBottom: 6 }, tabBarLabelStyle: { fontSize: 11, fontWeight: "600" }, tabBarIcon: ({ size }) => <Ionicons name={icons[route.name as keyof typeof icons] ?? "ellipse-outline"} color={route.name === "index" ? "#315542" : "#5f665b"} size={size} /> })}>
+  return <Tabs screenOptions={({ route }) => ({ headerShown: false, tabBarActiveTintColor: "#244633", tabBarInactiveTintColor: "#5f665b", tabBarStyle: { display: desktop ? "none" : "flex", backgroundColor: "#f3f2ec", borderTopColor: "#e7e6dd", height: 62, paddingTop: 6, paddingBottom: 6 }, tabBarLabelStyle: { fontSize: 11, fontWeight: "600" }, tabBarIcon: ({ size }) => <Ionicons name={icons[route.name as keyof typeof icons] ?? "ellipse-outline"} color={route.name === "index" ? "#244633" : "#5f665b"} size={size} /> })}>
     <Tabs.Screen name="index" options={{ title: "Overview" }} />
     <Tabs.Screen name="personal" options={{ title: "Personal" }} />
     <Tabs.Screen name="work" options={{ title: "Work" }} />
