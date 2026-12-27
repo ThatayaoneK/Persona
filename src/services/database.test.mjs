@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { carryForward, deleteEntry, exportArchive, getEntry, getMonthlyReflection, getSetting, getVoiceAudio, initializeDatabase, listEntries, listVoiceNotes, restoreArchive, saveEntry, saveMonthlyReflection, setSetting } from "./database.ts";
+import { carryForward, deleteEntry, eraseEverything, exportArchive, getEntry, getMonthlyReflection, getSetting, getVoiceAudio, initializeDatabase, listEntries, listVoiceNotes, restoreArchive, saveEntry, saveMonthlyReflection, setSetting } from "./database.ts";
 import { openTestDatabase } from "./testDatabase.mjs";
 
 const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], ...over });
@@ -105,4 +105,15 @@ test("a restored archive matches the original, and existing records are never ov
   await saveEntry(to, entry({ title: "Newer" }), []);
   assert.deepEqual(await restoreArchive(to, backup), { added: 0, kept: 2 });
   assert.equal((await getEntry(to, "a")).title, "Newer");
+});
+
+test("erasing leaves nothing in any table", async () => {
+  const db = await open();
+  await saveEntry(db, entry({ plannedMonths: ["2026-03"] }), [{ id: "u1", date: "2026-03-04", text: "Added" }], { added: [{ id: "v", recordedAt: "", durationMs: 1, mimeType: "", audio: new Uint8Array([1]) }], removedIds: [] });
+  await saveMonthlyReflection(db, "2026-03", "March");
+  await setSetting(db, "name", "Sam");
+  await eraseEverything(db);
+  const tables = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
+  assert.equal(tables.length, 6);
+  for (const { name } of tables) assert.equal(db.raw.prepare(`SELECT count(*) AS n FROM ${name}`).get().n, 0, name);
 });

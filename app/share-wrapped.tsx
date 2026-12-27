@@ -8,7 +8,7 @@ import { buildReport, shareText } from "@/features/wrapped/report";
 import { useArchive } from "@/hooks/useArchive";
 import { useBack } from "@/hooks/useBack";
 import { todayKey } from "@/lib/dates";
-import { card, palette, text } from "@/lib/theme";
+import { base, palette, text } from "@/lib/theme";
 import { shareMessage } from "@/services/share";
 
 export default function ShareWrappedRoute() {
@@ -34,8 +34,8 @@ export default function ShareWrappedRoute() {
     {!loading && !error && <>
       {report.sections.length ? <RecordPicker groups={report.sections} chosen={chosen} onChange={next => { setResult(""); setChosen(next); }} /> : <Text style={text.body}>There are no records for {year} to share.</Text>}
       {count > 0 && <>
-        <View style={[card, { paddingHorizontal: 14 }]}><ToggleRow title="Include my notes" detail="Adds the notes written on each chosen record." value={withNotes} onChange={setWithNotes} /></View>
-        <Section title="Preview"><View style={[card, { padding: 16 }]}><Text selectable style={{ color: palette.ink, lineHeight: 22 }}>{message}</Text></View></Section>
+        <View style={[base.card, { paddingHorizontal: 14 }]}><ToggleRow title="Include my notes" detail="Adds the notes written on each chosen record." value={withNotes} onChange={setWithNotes} /></View>
+        <Section title="Preview"><View style={[base.card, { padding: 16 }]}><Text selectable style={{ color: palette.ink, lineHeight: 22 }}>{message}</Text></View></Section>
         <Button icon={Platform.OS === "web" ? "copy-outline" : "share-outline"} title={`${Platform.OS === "web" ? "Copy" : "Share"} ${count} ${count === 1 ? "record" : "records"}`} onPress={() => void share()} />
       </>}
       {!!result && <Text accessibilityRole="alert" style={text.link}>{result}</Text>}

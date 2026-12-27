@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { AppShell } from "@/components/AppShell";
 import { ArchiveStatus, EntryList } from "@/components/EntryList";
-import { Button, Choices, field } from "@/components/ui";
+import { Button, Choices } from "@/components/ui";
 import { filterEntries, groupByMonth, noFilters, type Filters } from "@/features/archive/filters";
 import { useArchive } from "@/hooks/useArchive";
 import { monthLabel } from "@/lib/dates";
-import { card, palette, text } from "@/lib/theme";
+import { base, palette, text, themed } from "@/lib/theme";
 import { entryKinds, entryStatuses, type Workspace } from "@/types/entry";
 
 const copy = {
@@ -37,10 +37,10 @@ export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timel
   return <AppShell screen={screen}>
     <View style={{ gap: 6 }}><Text style={text.eyebrow}>{copy[screen].eyebrow}</Text><Text accessibilityRole="header" style={text.title}>{screen}</Text><Text style={text.body}>{copy[screen].intro}</Text></View>
     <View style={styles.searchRow}>
-      <TextInput accessibilityLabel="Search your archive" value={filters.query} onChangeText={query => change({ query })} placeholder="Search your archive" placeholderTextColor={palette.muted} style={[field, { flex: 1, minWidth: 0 }]} />
+      <TextInput accessibilityLabel="Search your archive" value={filters.query} onChangeText={query => change({ query })} placeholder="Search your archive" placeholderTextColor={palette.muted} style={[base.field, { flex: 1, minWidth: 0 }]} />
       <Button tone="plain" title={activeCount ? `Filters · ${activeCount}` : "Filters"} icon={showFilters ? "chevron-up" : "options-outline"} onPress={() => setShowFilters(!showFilters)} />
     </View>
-    {showFilters && <View style={[card, { padding: 14, gap: 10 }]}>
+    {showFilters && <View style={[base.card, { padding: 14, gap: 10 }]}>
       {!area && <><Text style={text.label}>Area</Text><Choices label="Area" values={["All", "Personal", "Work"]} selected={filters.area} onSelect={value => change({ area: value })} /></>}
       <Text style={text.label}>Type</Text><Choices label="Type" values={["All", ...entryKinds]} selected={filters.kind} onSelect={value => change({ kind: value })} />
       <Text style={text.label}>Status</Text><Choices label="Status" values={["All", ...entryStatuses]} selected={filters.status} onSelect={value => change({ status: value })} />
@@ -50,7 +50,7 @@ export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timel
     <ArchiveStatus loading={loading} error={error} retry={() => void refresh()} />
     {!loading && !error && <>
       <Text accessibilityLiveRegion="polite" style={text.body}>{visible.length} {visible.length === 1 ? "entry" : "entries"}</Text>
-      {!visible.length ? <View style={[card, { padding: 20, gap: 12 }]}>
+      {!visible.length ? <View style={[base.card, { padding: 20, gap: 12 }]}>
         <Text style={text.heading}>{filtering && inScope.length ? "No entries found" : "Nothing here yet"}</Text>
         <Text style={text.body}>{filtering && inScope.length ? "Try a different search or clear your filters." : "Capture something you did, noticed or want to remember."}</Text>
         {filtering && inScope.length ? <Button tone="plain" title="Clear filters" onPress={() => change(noFilters)} /> : <Button tone="plain" title="Capture a moment" onPress={add} />}
@@ -60,4 +60,4 @@ export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timel
     </>}
   </AppShell>;
 }
-const styles = StyleSheet.create({ searchRow: { flexDirection: "row", gap: 8 } });
+const styles = themed(() => ({ searchRow: { flexDirection: "row", gap: 8 } }));

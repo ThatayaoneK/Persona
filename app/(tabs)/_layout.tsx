@@ -8,7 +8,7 @@ export default function TabLayout() {
   const { width } = useWindowDimensions();
   const desktop = width >= WIDE;
   const { bottom } = useSafeAreaInsets();
-  return <Tabs screenOptions={({ route }) => ({ headerShown: false, tabBarActiveTintColor: palette.green, tabBarInactiveTintColor: palette.muted, tabBarStyle: { display: desktop ? "none" : "flex", backgroundColor: palette.rail, borderTopColor: palette.line, height: 62 + bottom, paddingTop: 6, paddingBottom: 6 + bottom }, tabBarLabelStyle: { fontSize: 11, fontWeight: "600" }, tabBarIcon: ({ size, focused }) => <Ionicons name={icons[route.name as keyof typeof icons] ?? "ellipse-outline"} color={focused ? palette.green : palette.muted} size={size} /> })}>
+  return <Tabs screenOptions={({ route }) => ({ headerShown: false, sceneStyle: { backgroundColor: palette.paper }, tabBarActiveTintColor: palette.green, tabBarInactiveTintColor: palette.muted, tabBarStyle: { display: desktop ? "none" : "flex", backgroundColor: palette.rail, borderTopColor: palette.line, height: 62 + bottom, paddingTop: 6, paddingBottom: 6 + bottom }, tabBarLabelStyle: { fontSize: 11, fontWeight: "600" }, tabBarIcon: ({ size, focused }) => <Ionicons name={icons[route.name as keyof typeof icons] ?? "ellipse-outline"} color={focused ? palette.green : palette.muted} size={size} /> })}>
     <Tabs.Screen name="index" options={{ title: "Overview" }} />
     <Tabs.Screen name="personal" options={{ title: "Personal" }} />
     <Tabs.Screen name="work" options={{ title: "Work" }} />

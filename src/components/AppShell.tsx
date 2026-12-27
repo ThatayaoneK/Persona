@@ -1,9 +1,9 @@
 import type { PropsWithChildren } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { IconButton } from "@/components/ui";
-import { WIDE, palette, serif } from "@/lib/theme";
+import { WIDE, palette, serif, themed } from "@/lib/theme";
 import type { Workspace } from "@/types/entry";
 
 export type ScreenName = "Overview" | "Personal" | "Work" | "Timeline" | "Wrapped";
@@ -44,20 +44,20 @@ export function AppShell({ screen, children }: PropsWithChildren<{ screen: Scree
   </View>;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   root: { flex: 1, flexDirection: "row", backgroundColor: palette.paper },
   sidebar: { width: 248, backgroundColor: palette.rail, borderRightWidth: 1, borderRightColor: palette.line, paddingHorizontal: 20, paddingTop: 28, paddingBottom: 24 },
   sideLabel: { color: palette.muted, fontSize: 11, fontWeight: "700", letterSpacing: 1.5, marginTop: 42, marginBottom: 12, paddingHorizontal: 10 },
   sideItem: { minHeight: 46, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, borderRadius: 12, marginBottom: 4 },
   sideText: { color: palette.muted, fontSize: 14, fontWeight: "600" },
-  sideCapture: { minHeight: 48, borderRadius: 13, backgroundColor: palette.green, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 6 },
+  sideCapture: { minHeight: 48, borderRadius: 13, backgroundColor: palette.fill, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 6 },
   top: { minHeight: 66, borderBottomWidth: 1, borderBottomColor: palette.line, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   brand: { flexDirection: "row", alignItems: "center", gap: 9, minHeight: 44 },
-  logo: { width: 34, height: 34, borderRadius: 10, backgroundColor: palette.green, alignItems: "center", justifyContent: "center" },
+  logo: { width: 34, height: 34, borderRadius: 10, backgroundColor: palette.fill, alignItems: "center", justifyContent: "center" },
   brandText: { color: palette.ink, fontSize: 24, fontWeight: "600", letterSpacing: -1, fontFamily: serif },
   body: { padding: 18, paddingBottom: 100, gap: 14 },
   bodyWide: { width: "100%", maxWidth: 1040, alignSelf: "center", paddingHorizontal: 44, paddingTop: 34, paddingBottom: 64 },
   footer: { color: palette.muted, marginTop: 16, fontSize: 12 },
-  capture: { position: "absolute", right: 20, bottom: 14, minHeight: 48, paddingHorizontal: 18, borderRadius: 26, backgroundColor: palette.green, flexDirection: "row", alignItems: "center", gap: 8, elevation: 3 },
+  capture: { position: "absolute", right: 20, bottom: 14, minHeight: 48, paddingHorizontal: 18, borderRadius: 26, backgroundColor: palette.fill, flexDirection: "row", alignItems: "center", gap: 8, elevation: 3 },
   captureText: { color: "white", fontWeight: "700" },
-});
+}));

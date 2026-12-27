@@ -3,13 +3,13 @@ import { ActivityIndicator, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { VoiceNotes } from "@/components/VoiceNotes";
-import { Button, Choices, Confirm, DateField, Page, Section, field } from "@/components/ui";
+import { Button, Choices, Confirm, DateField, Page, Section } from "@/components/ui";
 import { describeChanges, type EntryFields } from "@/features/archive/changes";
 import { validateEntryDraft } from "@/features/archive/validation";
 import { useBack } from "@/hooks/useBack";
 import { shortDate, todayKey } from "@/lib/dates";
 import { newId } from "@/lib/ids";
-import { card, palette, text } from "@/lib/theme";
+import { base, palette, text } from "@/lib/theme";
 import { deleteEntry, getEntry, listVoiceNotes, saveEntry } from "@/services/database";
 import { entryKinds, entryStatuses, type ArchiveEntry, type EntryKind, type EntryStatus, type VoiceNote, type VoiceRecording } from "@/types/entry";
 
@@ -120,9 +120,9 @@ function EntryForm({ id, area, kind, month }: { id: string; area?: string; kind?
   return <Page backLabel="Back" onBack={leave} title={isNew ? "Capture a moment" : entry?.title ?? ""}>
     {asking === "discard" && <Confirm question="Leave without saving?" detail="Anything you typed or recorded here since you last saved will be lost." action="Discard changes" cancel="Keep editing" onConfirm={goBack} onCancel={() => setAsking(null)} />}
     <Text style={text.label}>Title</Text>
-    <TextInput accessibilityLabel="Title" value={draft.title} onChangeText={title => change({ title })} maxLength={100} placeholder="Give this moment a name" placeholderTextColor={palette.muted} style={field} />
+    <TextInput accessibilityLabel="Title" value={draft.title} onChangeText={title => change({ title })} maxLength={100} placeholder="Give this moment a name" placeholderTextColor={palette.muted} style={base.field} />
     <Text style={text.label}>Notes</Text>
-    <TextInput accessibilityLabel="Notes" value={draft.note} onChangeText={note => change({ note })} multiline textAlignVertical="top" placeholder="What would you like to remember?" placeholderTextColor={palette.muted} style={[field, { minHeight: 120, paddingTop: 12 }]} />
+    <TextInput accessibilityLabel="Notes" value={draft.note} onChangeText={note => change({ note })} multiline textAlignVertical="top" placeholder="What would you like to remember?" placeholderTextColor={palette.muted} style={[base.field, { minHeight: 120, paddingTop: 12 }]} />
     <VoiceNotes notes={[...savedNotes.filter(note => !removedIds.includes(note.id)), ...newNotes]} onAdd={addRecording} onRecording={setRecording}
       onRemove={noteId => { if (newNotes.some(note => note.id === noteId)) setNewNotes(now => now.filter(note => note.id !== noteId)); else setRemovedIds(now => [...now, noteId]); }} />
     <DateField label="Date" value={draft.date} onChange={date => change({ date })} />
@@ -138,11 +138,11 @@ function EntryForm({ id, area, kind, month }: { id: string; area?: string; kind?
     <Text style={text.label}>Status</Text>
     <Choices label="Status" values={entryStatuses} selected={draft.status} onSelect={setStatus} />
     <Text style={text.label}>Progress percentage</Text>
-    <TextInput accessibilityLabel="Progress percentage" value={draft.progress} onChangeText={setProgress} keyboardType="number-pad" inputMode="numeric" style={field} />
+    <TextInput accessibilityLabel="Progress percentage" value={draft.progress} onChangeText={setProgress} keyboardType="number-pad" inputMode="numeric" style={base.field} />
     {!!error && <Text accessibilityRole="alert" style={text.error}>{error}</Text>}
     <Button title={saving ? "Saving…" : recording ? "Stop recording to save" : isNew ? "Save private entry" : "Save changes"} disabled={saving || recording} onPress={() => void save()} />
     {entry && <>
-      <Section title="Activity history"><View style={card}>{entry.history.map((item, i) => <Text key={item.id} style={[text.body, { padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: palette.line }]}><Text style={text.label}>{shortDate(item.date)}</Text> · {item.text}</Text>)}</View></Section>
+      <Section title="Activity history"><View style={base.card}>{entry.history.map((item, i) => <Text key={item.id} style={[text.body, { padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: palette.line }]}><Text style={text.label}>{shortDate(item.date)}</Text> · {item.text}</Text>)}</View></Section>
       {asking === "delete"
         ? <Confirm question="Delete this entry?" detail="This also removes its history and voice notes from this device. It can’t be undone." action="Delete entry" cancel="Keep it" onConfirm={() => void remove()} onCancel={() => setAsking(null)} />
         : <Button tone="plain" icon="trash-outline" title="Delete entry" onPress={() => setAsking("delete")} />}

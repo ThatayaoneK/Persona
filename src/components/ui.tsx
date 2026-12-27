@@ -1,7 +1,7 @@
 import { useState, type PropsWithChildren, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, Switch, Text, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { WIDE, card, palette, text } from "@/lib/theme";
+import { WIDE, base, palette, text, themed } from "@/lib/theme";
 import { addMonths, isDateKey, longDate, monthGrid, monthLabel, monthOf, timeLabel, todayKey } from "@/lib/dates";
 
 export type IconName = keyof typeof Ionicons.glyphMap;
@@ -25,7 +25,7 @@ export function Choices<T extends string>({ label, values, selected, onSelect }:
 
 /** Asks before something that cannot be undone. Alert.alert does nothing on the web, so this is drawn in the page. */
 export function Confirm({ question, detail, action, cancel = "Cancel", onConfirm, onCancel }: { question: string; detail: string; action: string; cancel?: string; onConfirm: () => void; onCancel: () => void }) {
-  return <View accessibilityRole="alert" style={[card, styles.confirm]}>
+  return <View accessibilityRole="alert" style={[base.card, styles.confirm]}>
     <Text style={text.label}>{question}</Text><Text style={text.body}>{detail}</Text>
     <View style={styles.wrap}><Button title={action} tone="danger" onPress={onConfirm} /><Button title={cancel} tone="plain" onPress={onCancel} /></View>
   </View>;
@@ -69,20 +69,19 @@ export function DateField({ label, value, onChange, optional }: { label: string;
       <Text style={{ color: value ? palette.ink : palette.muted, flex: 1 }}>{value && isDateKey(value) ? `${longDate(value)}, ${value.slice(0, 4)}` : "Not set"}</Text>
       <Ionicons name={open ? "chevron-up" : "chevron-down"} size={16} color={palette.muted} />
     </Pressable>
-    {open && <View style={[card, { padding: 12, gap: 8 }]}>
+    {open && <View style={[base.card, { padding: 12, gap: 8 }]}>
       <MonthSwitcher month={month} onChange={setMonth} />
       {monthGrid(month).map((week, i) => <View key={i} style={{ flexDirection: "row" }}>{week.map((day, j) => day
-        ? <Pressable key={day} accessibilityRole="button" accessibilityLabel={longDate(day)} accessibilityState={{ selected: day === value }} onPress={() => pick(day)} style={[styles.day, day === value && { backgroundColor: palette.green }]}><Text style={{ color: day === value ? "white" : day === todayKey() ? palette.green : palette.ink, fontWeight: day === todayKey() ? "700" : "400" }}>{Number(day.slice(8))}</Text></Pressable>
+        ? <Pressable key={day} accessibilityRole="button" accessibilityLabel={longDate(day)} accessibilityState={{ selected: day === value }} onPress={() => pick(day)} style={[styles.day, day === value && { backgroundColor: palette.fill }]}><Text style={{ color: day === value ? "white" : day === todayKey() ? palette.green : palette.ink, fontWeight: day === todayKey() ? "700" : "400" }}>{Number(day.slice(8))}</Text></Pressable>
         : <View key={j} style={styles.day} />)}</View>)}
       <View style={styles.wrap}><Button title="Today" tone="plain" onPress={() => pick(todayKey())} />{optional && !!value && <Button title="Clear date" tone="plain" onPress={() => pick("")} />}</View>
     </View>}
   </View>;
 }
 
-export const field = { minHeight: 48, borderWidth: 1, borderColor: palette.line, borderRadius: 12, paddingHorizontal: 12, fontSize: 16, color: palette.ink, backgroundColor: palette.panel } as const;
-const styles = StyleSheet.create({
-  button: { minHeight: 46, borderRadius: 13, paddingHorizontal: 16, backgroundColor: palette.green, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "transparent" },
-  plain: { backgroundColor: palette.panel, borderColor: palette.line }, danger: { backgroundColor: palette.danger },
+const styles = themed(() => ({
+  button: { minHeight: 46, borderRadius: 13, paddingHorizontal: 16, backgroundColor: palette.fill, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "transparent" },
+  plain: { backgroundColor: palette.panel, borderColor: palette.line }, danger: { backgroundColor: palette.dangerFill },
   buttonText: { fontWeight: "700", fontSize: 14 },
   choice: { borderWidth: 1, borderColor: palette.line, borderRadius: 20, minHeight: 38, justifyContent: "center", paddingHorizontal: 13 },
   choiceSelected: { backgroundColor: palette.wash, borderColor: palette.green }, choiceText: { color: palette.muted, fontSize: 13, fontWeight: "600" },
@@ -93,14 +92,14 @@ const styles = StyleSheet.create({
   back: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" },
   switcher: { flexDirection: "row", alignItems: "center", gap: 8 },
   iconButton: { width: 44, height: 44, borderRadius: 14, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.panel, alignItems: "center", justifyContent: "center" },
-  dateButton: { ...field, flexDirection: "row", alignItems: "center", gap: 10 },
+  dateButton: { ...base.field, flexDirection: "row", alignItems: "center", gap: 10 },
   day: { flex: 1, height: 42, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-});
+}));
 
 export function ToggleRow({ title, detail, value, onChange }: { title: string; detail?: string; value: boolean; onChange: (value: boolean) => void }) {
   return <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 12 }}>
     <View style={{ flex: 1, gap: 3 }}><Text style={text.label}>{title}</Text>{!!detail && <Text style={text.small}>{detail}</Text>}</View>
-    <Switch accessibilityLabel={title} value={value} onValueChange={onChange} trackColor={{ true: palette.green, false: palette.line }} thumbColor="white" />
+    <Switch accessibilityLabel={title} value={value} onValueChange={onChange} trackColor={{ true: palette.fill, false: palette.line }} thumbColor="white" />
   </View>;
 }
 /** Steps through the day in half hours. `value` is minutes after midnight. */

@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { Button } from "@/components/ui";
 import { defaultReminders, dueReminders, type Reminder } from "@/features/reminders/reminders";
 import { useSetting } from "@/hooks/useSetting";
-import { card, palette, text } from "@/lib/theme";
+import { base, palette, text } from "@/lib/theme";
 import type { ArchiveEntry } from "@/types/entry";
 
 const nothingDismissed: string[] = [];
@@ -22,7 +22,7 @@ export function ReminderCards({ entries, now }: { entries: ArchiveEntry[]; now: 
     else if (reminder.kind === "checkIn") router.push({ pathname: "/entry/[id]", params: { id: "new" } });
     else router.push("/monthly-plan");
   };
-  return <>{dueReminders(settings.value, now, entries, known).map(reminder => <View key={reminder.key} accessibilityLiveRegion="polite" style={[card, { padding: 16, gap: 8, backgroundColor: palette.wash }]}>
+  return <>{dueReminders(settings.value, now, entries, known).map(reminder => <View key={reminder.key} accessibilityLiveRegion="polite" style={[base.card, { padding: 16, gap: 8, backgroundColor: palette.wash }]}>
     <Text style={text.label}>{reminder.title}</Text><Text style={text.body}>{reminder.detail}</Text>
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}><Button title={actions[reminder.kind]} onPress={() => open(reminder)} /><Button tone="plain" title="Not now" onPress={() => dismiss(reminder)} /></View>
   </View>)}</>;

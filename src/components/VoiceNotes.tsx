@@ -4,7 +4,7 @@ import { createAudioPlayer, useAudioRecorder, useAudioRecorderState, type AudioP
 import { useSQLiteContext } from "expo-sqlite";
 import { Button, IconButton } from "@/components/ui";
 import { newId } from "@/lib/ids";
-import { card, text } from "@/lib/theme";
+import { base, text } from "@/lib/theme";
 import { maxRecordingMs, openAudio, readRecording, startMicrophone, stopMicrophone, voiceRecording } from "@/services/audio";
 import { getVoiceAudio } from "@/services/database";
 import type { VoiceNote, VoiceRecording } from "@/types/entry";
@@ -92,7 +92,7 @@ function NoteRow({ note, active, onPlay, onRemove, disabled }: { note: VoiceNote
     return () => { stopped = true; player?.pause(); player?.remove(); release?.(); };
     // A note never changes once it is recorded.
   }, [active, db, note.id]);
-  return <View style={[card, { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 14 }]}>
+  return <View style={[base.card, { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 14 }]}>
     <IconButton icon={active ? "stop" : "play"} label={active ? "Stop playing" : "Play voice note"} onPress={() => { if (!disabled) { setError(""); onPlay(!active); } }} />
     <View style={{ flex: 1 }}><Text style={text.label}>{active ? `${clock(position)} of ${clock(note.durationMs)}` : clock(note.durationMs)}</Text><Text style={text.small}>{error || new Date(note.recordedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</Text></View>
     <IconButton icon="trash-outline" label="Remove voice note" onPress={onRemove} />

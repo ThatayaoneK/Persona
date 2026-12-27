@@ -5,7 +5,7 @@ import { Button, Page, Section } from "@/components/ui";
 import { BackupError, makeBackup, readBackup } from "@/features/export/backup";
 import { useBack } from "@/hooks/useBack";
 import { todayKey } from "@/lib/dates";
-import { card, text } from "@/lib/theme";
+import { base, text } from "@/lib/theme";
 import { exportArchive, restoreArchive } from "@/services/database";
 import { giveFile, pickFile } from "@/services/files";
 
@@ -37,8 +37,8 @@ export default function BackupRoute() {
     finally { setBusy(""); }
   }
   return <Page backLabel="Back" onBack={back} eyebrow="Your data" title="Backup and restore" intro="Your archive lives only on this device. A backup is the way to keep a copy or move it to another one.">
-    <Section title="Make a backup"><View style={[card, { padding: 16, gap: 12 }]}><Text style={text.body}>One ZIP file with every entry, its history, your monthly reflections and voice notes. It is not encrypted, so keep it somewhere private.</Text><Button icon="download-outline" title={busy === "export" ? "Making your backup…" : "Export everything"} disabled={!!busy} onPress={() => void backUp()} /></View></Section>
-    <Section title="Restore a backup"><View style={[card, { padding: 16, gap: 12 }]}><Text style={text.body}>Adds what is missing here. Nothing already on this device is changed or removed.</Text><Button tone="plain" icon="folder-open-outline" title={busy === "restore" ? "Restoring…" : "Choose a backup file"} disabled={!!busy} onPress={() => void restore()} /></View></Section>
+    <Section title="Make a backup"><View style={[base.card, { padding: 16, gap: 12 }]}><Text style={text.body}>One ZIP file with every entry, its history, your monthly reflections and voice notes. It is not encrypted, so keep it somewhere private.</Text><Button icon="download-outline" title={busy === "export" ? "Making your backup…" : "Export everything"} disabled={!!busy} onPress={() => void backUp()} /></View></Section>
+    <Section title="Restore a backup"><View style={[base.card, { padding: 16, gap: 12 }]}><Text style={text.body}>Adds what is missing here. Nothing already on this device is changed or removed.</Text><Button tone="plain" icon="folder-open-outline" title={busy === "restore" ? "Restoring…" : "Choose a backup file"} disabled={!!busy} onPress={() => void restore()} /></View></Section>
     {result && <Text accessibilityRole="alert" style={result.ok ? text.link : text.error}>{result.message}</Text>}
   </Page>;
 }

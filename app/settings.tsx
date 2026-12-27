@@ -1,55 +1,57 @@
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { useRouter } from "expo-router";
-import { useBack } from "@/hooks/useBack";
+import { useState } from "react";
+import { Pressable, Text, TextInput, View } from "react-native";
+import { useRouter, type Href } from "expo-router";
+import Constants from "expo-constants";
+import { useSQLiteContext } from "expo-sqlite";
 import { Ionicons } from "@expo/vector-icons";
-import { palette, serif } from "@/lib/theme";
+import { Button, Choices, Confirm, Page, Section, type IconName } from "@/components/ui";
+import { usePreferences } from "@/features/preferences/Preferences";
+import { useBack } from "@/hooks/useBack";
+import { base, palette, text } from "@/lib/theme";
+import { eraseEverything } from "@/services/database";
 
 export default function SettingsRoute() {
+  const db = useSQLiteContext();
   const router = useRouter();
   const back = useBack();
-  const { width } = useWindowDimensions();
-  const wide = width >= 900;
-  return <View style={styles.root}><ScrollView contentContainerStyle={[styles.content, wide && styles.wide]}>
-    <Pressable accessibilityRole="button" onPress={back} style={styles.back}><Ionicons name="chevron-back" size={19} color={palette.green}/><Text style={styles.backText}>Back to archive</Text></Pressable>
-    <Text style={styles.eyebrow}>PERSONA</Text><Text style={styles.title}>Settings</Text>
-    <Text style={styles.intro}>Manage the foundations of your private archive.</Text>
-    <Text style={styles.section}>Your data</Text>
-    <View style={styles.card}>
-      <SettingRow icon="lock-closed-outline" title="Privacy" detail="Your entries are stored locally on this device. No account, cloud sync or server backup is connected." />
-      <SettingRow icon="server-outline" title="Storage" detail="Local SQLite archive. Removing the app or clearing its data may remove locally stored records." />
-      <SettingRow icon="cloud-offline-outline" title="Sync and backup" detail="Not configured. Your archive is not currently synced between devices." last />
-    </View>
-    <Text style={styles.section}>Your experience</Text>
-    <View style={styles.card}>
-      <SettingRow icon="contrast-outline" title="Appearance" detail="The current interface uses the light Persona palette. A complete dark appearance is not yet available." />
-      <Pressable accessibilityRole="button" onPress={() => router.push("/reminders")} style={styles.linkRow}>
-        <View style={styles.icon}><Ionicons name="notifications-outline" size={19} color={palette.green}/></View>
-        <View style={{ flex: 1, gap: 3 }}><Text style={styles.rowTitle}>Reminders</Text><Text style={styles.rowCopy}>Review reminder availability and settings.</Text></View>
-        <Ionicons name="chevron-forward" size={18} color={palette.muted}/>
-      </Pressable>
-    </View>
-    <Text style={styles.foot}>Persona is private by default. Features that are not connected are identified rather than simulated.</Text>
-  </ScrollView></View>;
+  const preferences = usePreferences();
+  const [name, setName] = useState(preferences.name);
+  const [message, setMessage] = useState("");
+  const [erasing, setErasing] = useState(false);
+  const saveName = async () => setMessage(await preferences.save({ name: name.trim() }) ? "Name saved." : "Your name could not be saved.");
+  async function erase() {
+    try { await eraseEverything(db); router.dismissTo("/"); preferences.reset(); }
+    catch { setErasing(false); setMessage("Your archive could not be fully erased. Please try again."); }
+  }
+  return <Page backLabel="Back to archive" onBack={back} eyebrow="Persona" title="Settings">
+    <Section title="You"><View style={[base.card, { padding: 16, gap: 10 }]}>
+      <Text style={text.label}>Your name</Text>
+      <View style={{ flexDirection: "row", gap: 8 }}><TextInput accessibilityLabel="Your name" value={name} onChangeText={value => { setMessage(""); setName(value); }} maxLength={45} placeholder="Optional" placeholderTextColor={palette.muted} style={[base.field, { flex: 1, minWidth: 0 }]} /><Button title="Save" disabled={name.trim() === preferences.name} onPress={() => void saveName()} /></View>
+      <Text style={text.label}>Appearance</Text>
+      <Choices label="Appearance" values={["System", "Light", "Dark"]} selected={preferences.appearance} onSelect={appearance => void preferences.save({ appearance }).then(ok => { if (!ok) setMessage("The appearance could not be saved."); })} />
+    </View></Section>
+    {!!message && <Text accessibilityRole="alert" style={text.link}>{message}</Text>}
+    <Section title="Your archive"><View style={[base.card, { paddingHorizontal: 16 }]}>
+      <LinkRow icon="notifications-outline" title="Reminders" detail="Choose gentle prompts inside Persona." href="/reminders" />
+      <LinkRow icon="download-outline" title="Backup and restore" detail="Keep a copy of everything, or bring one back." href="/backup" />
+      <LinkRow icon="briefcase-outline" title="Professional export" detail="Excel or PDF from the Work records you choose." href="/export-work" last />
+    </View></Section>
+    <Section title="Privacy"><View style={[base.card, { padding: 16, gap: 8 }]}>
+      <Text style={text.body}>Your archive is stored on this device only. There is no account, and nothing is synced or backed up for you. Persona has no analytics.</Text>
+      <Text style={text.body}>It is not separately encrypted, so anyone who can unlock this device or use this browser profile can open it.</Text>
+    </View></Section>
+    <Section title="Erase">
+      {erasing ? <Confirm question="Erase your whole archive?" detail="Every entry, reflection, voice note and setting on this device will be removed. It can’t be undone unless you have a backup." action="Erase everything" cancel="Keep my archive" onConfirm={() => void erase()} onCancel={() => setErasing(false)} /> : <Button tone="plain" icon="trash-outline" title="Erase everything on this device" onPress={() => setErasing(true)} />}
+    </Section>
+    <Text style={text.small}>Persona {Constants.expoConfig?.version ?? ""}</Text>
+  </Page>;
 }
 
-function SettingRow({ icon, title, detail, last }: { icon: keyof typeof Ionicons.glyphMap; title: string; detail: string; last?: boolean }) {
-  return <View style={[styles.row, !last && styles.divider]}>
-    <View style={styles.icon}><Ionicons name={icon} size={19} color={palette.green}/></View>
-    <View style={{ flex: 1, gap: 4 }}><Text style={styles.rowTitle}>{title}</Text><Text style={styles.rowCopy}>{detail}</Text></View>
-  </View>;
+function LinkRow({ icon, title, detail, href, last }: { icon: IconName; title: string; detail: string; href: Href; last?: boolean }) {
+  const router = useRouter();
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={() => router.push(href)} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, borderBottomWidth: last ? 0 : 1, borderBottomColor: palette.line }}>
+    <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: palette.wash, alignItems: "center", justifyContent: "center" }}><Ionicons name={icon} size={19} color={palette.green} /></View>
+    <View style={{ flex: 1, gap: 3 }}><Text style={text.label}>{title}</Text><Text style={text.small}>{detail}</Text></View>
+    <Ionicons name="chevron-forward" size={18} color={palette.muted} />
+  </Pressable>;
 }
-
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: palette.paper }, content: { padding: 20, gap: 14, paddingBottom: 48 },
-  wide: { maxWidth: 900, width: "100%", alignSelf: "center", paddingHorizontal: 36, paddingTop: 32, paddingBottom: 64 },
-  back: { minHeight: 42, flexDirection: "row", alignItems: "center", gap: 6 }, backText: { color: palette.green, fontWeight: "700" },
-  eyebrow: { color: palette.green, fontSize: 12, fontWeight: "700", letterSpacing: 1.4, marginTop: 8 },
-  title: { color: palette.ink, fontSize: 38, lineHeight: 44, fontWeight: "600", letterSpacing: -1, fontFamily: serif },
-  intro: { color: palette.muted, fontSize: 14, lineHeight: 22 }, section: { color: palette.ink, fontSize: 20, fontWeight: "600", marginTop: 12, fontFamily: serif },
-  card: { borderWidth: 1, borderColor: palette.line, borderRadius: 18, backgroundColor: palette.panel, paddingHorizontal: 16 },
-  row: { flexDirection: "row", gap: 12, paddingVertical: 16 }, divider: { borderBottomWidth: 1, borderBottomColor: palette.line },
-  icon: { width: 36, height: 36, borderRadius: 11, backgroundColor: palette.wash, alignItems: "center", justifyContent: "center" },
-  rowTitle: { color: palette.ink, fontWeight: "700", fontSize: 14 }, rowCopy: { color: palette.muted, fontSize: 12, lineHeight: 18 },
-  linkRow: { minHeight: 68, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
-  foot: { color: palette.muted, fontSize: 12, lineHeight: 18, marginTop: 8 },
-});

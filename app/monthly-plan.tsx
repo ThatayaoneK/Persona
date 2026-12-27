@@ -10,7 +10,7 @@ import { useArchive } from "@/hooks/useArchive";
 import { useBack } from "@/hooks/useBack";
 import { addMonths, monthLabel, monthOf, todayKey } from "@/lib/dates";
 import { newId } from "@/lib/ids";
-import { card, text } from "@/lib/theme";
+import { base, text } from "@/lib/theme";
 import { carryForward } from "@/services/database";
 import type { ArchiveEntry, EntryKind } from "@/types/entry";
 
@@ -39,7 +39,7 @@ export default function MonthlyPlanRoute() {
     <MonthSwitcher month={month} onChange={next => { setProblem(""); setMonth(next); }} />
     <ArchiveStatus loading={loading} error={error} retry={() => void refresh()} />
     {!loading && !error && <>
-      {view.toCarry.length > 0 && <View style={[card, { padding: 16, gap: 10 }]}>
+      {view.toCarry.length > 0 && <View style={[base.card, { padding: 16, gap: 10 }]}>
         <Text style={text.label}>Still open from {monthLabel(previous)}</Text>
         <Text style={text.body}>Bring these into {monthLabel(month)} if they still matter. They also stay in the earlier month.</Text>
         {view.toCarry.map(entry => <View key={entry.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Text style={[text.body, { flex: 1 }]}>{entry.title}</Text><Button tone="plain" title="Carry forward" disabled={carrying} onPress={() => void carry([entry])} /></View>)}

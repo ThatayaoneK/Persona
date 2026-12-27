@@ -3,7 +3,7 @@ import { Choices, Page, Section, TimeStepper, ToggleRow } from "@/components/ui"
 import { defaultReminders, type ReminderKind, type ReminderSettings } from "@/features/reminders/reminders";
 import { useBack } from "@/hooks/useBack";
 import { useSetting } from "@/hooks/useSetting";
-import { card, palette, text } from "@/lib/theme";
+import { base, palette, text } from "@/lib/theme";
 
 const kinds: { kind: ReminderKind; title: string; detail: string }[] = [
   { kind: "planning", title: "Monthly planning", detail: "In the first week of a month." },
@@ -21,14 +21,14 @@ export default function RemindersRoute() {
   return <Page backLabel="Back" onBack={back} eyebrow="Your experience" title="Reminders" intro="Gentle prompts that appear on Overview when you open Persona. They are not phone notifications, and nothing here is ever overdue.">
     {!!error && <Text accessibilityRole="alert" style={text.error}>{error}</Text>}
     {value && <>
-      <View style={[card, { paddingHorizontal: 16 }]}>{kinds.map((item, i) => <View key={item.kind} style={i ? { borderTopWidth: 1, borderTopColor: palette.line } : undefined}>
+      <View style={[base.card, { paddingHorizontal: 16 }]}>{kinds.map((item, i) => <View key={item.kind} style={i ? { borderTopWidth: 1, borderTopColor: palette.line } : undefined}>
         <ToggleRow title={item.title} detail={item.detail} value={value[item.kind]} onChange={on => change({ [item.kind]: on })} />
         {item.kind === "checkIn" && value.checkIn && <View style={{ gap: 10, paddingBottom: 14 }}>
           <Choices label="How often" values={["Every day", "Every week"]} selected={value.checkInEvery === "day" ? "Every day" : "Every week"} onSelect={choice => change({ checkInEvery: choice === "Every day" ? "day" : "week" })} />
           {value.checkInEvery === "week" && <Choices label="Day of the week" values={weekdays} selected={weekdays[value.weekday] ?? "Sunday"} onSelect={day => change({ weekday: weekdays.indexOf(day) })} />}
         </View>}
       </View>)}</View>
-      <Section title="When"><View style={[card, { padding: 16, gap: 12 }]}>
+      <Section title="When"><View style={[base.card, { padding: 16, gap: 12 }]}>
         <TimeStepper label="Preferred time" value={value.time} onChange={time => change({ time })} />
         <ToggleRow title="Quiet hours" detail="No reminders are shown during these hours." value={value.quiet} onChange={quiet => change({ quiet })} />
         {value.quiet && <><TimeStepper label="From" value={value.quietFrom} onChange={quietFrom => change({ quietFrom })} /><TimeStepper label="Until" value={value.quietUntil} onChange={quietUntil => change({ quietUntil })} /></>}

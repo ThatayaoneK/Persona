@@ -8,7 +8,7 @@ import { makeWorkbook, professionalSheets } from "@/features/export/workbook";
 import { useArchive } from "@/hooks/useArchive";
 import { useBack } from "@/hooks/useBack";
 import { todayKey } from "@/lib/dates";
-import { card, palette, text } from "@/lib/theme";
+import { base, palette, text } from "@/lib/theme";
 import { giveFile, givePdf } from "@/services/files";
 
 const kinds = [["Achievements", ["Achievement"]], ["Activities", ["Activity"]], ["Goals", ["Intention", "Commitment"]], ["Learning and reflections", ["Learning", "Reflection", "Interest"]]] as const;
@@ -35,7 +35,7 @@ export default function ExportWorkRoute() {
     {!loading && !error && <>
       {groups.length ? <RecordPicker groups={groups} chosen={chosen} onChange={next => { setResult(""); setChosen(next); }} /> : <Text style={text.body}>You have no Work records to export yet.</Text>}
       {selected.length > 0 && <>
-        <Section title="Preview"><ScrollView horizontal style={card}><View style={{ padding: 14, gap: 8 }}>
+        <Section title="Preview"><ScrollView horizontal style={base.card}><View style={{ padding: 14, gap: 8 }}>
           <Text style={text.label}>{selected.length} {selected.length === 1 ? "record" : "records"}</Text>
           {selected.map(entry => <View key={entry.id} style={{ flexDirection: "row", gap: 14 }}><Text style={{ width: 200, color: palette.ink }}>{entry.title}</Text><Text style={[text.body, { width: 100 }]}>{entry.kind}</Text><Text style={[text.body, { width: 90 }]}>{entry.status}</Text><Text style={[text.body, { width: 90 }]}>{entry.date}</Text></View>)}
         </View></ScrollView></Section>

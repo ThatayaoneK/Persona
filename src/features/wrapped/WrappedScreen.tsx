@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { AppShell } from "@/components/AppShell";
 import { ArchiveStatus, EntryList } from "@/components/EntryList";
@@ -7,7 +7,7 @@ import { Button, Choices, Section } from "@/components/ui";
 import { buildReport, yearsWithRecords } from "@/features/wrapped/report";
 import { useArchive } from "@/hooks/useArchive";
 import { monthLabel, todayKey } from "@/lib/dates";
-import { card, palette, serif, text } from "@/lib/theme";
+import { base, palette, serif, text, themed } from "@/lib/theme";
 
 export function WrappedScreen() {
   const router = useRouter();
@@ -26,21 +26,21 @@ export function WrappedScreen() {
     <ArchiveStatus loading={loading} error={error} retry={() => void refresh()} />
     {!loading && !error && <>
       {years.length > 1 && <Choices label="Year" values={years} selected={year} onSelect={setYear} />}
-      {empty ? <View style={[card, { padding: 20 }]}><Text style={text.body}>Nothing was captured for {year} yet. Your review builds itself from what you keep.</Text></View> : <>
-        <View style={{ flexDirection: "row", gap: 8 }}>{stats.map(([label, value]) => <View key={label} style={[card, { flex: 1, padding: 12, gap: 6 }]}><Text style={styles.number}>{value}</Text><Text style={text.small}>{label}</Text></View>)}</View>
-        <Section title="Month by month"><View style={[card, { padding: 16, gap: 8 }]}>{report.months.filter(item => item.month <= todayKey().slice(0, 7)).map(item => <View key={item.month} accessible accessibilityLabel={`${monthLabel(item.month)}: ${item.count} ${item.count === 1 ? "entry" : "entries"}`} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      {empty ? <View style={[base.card, { padding: 20 }]}><Text style={text.body}>Nothing was captured for {year} yet. Your review builds itself from what you keep.</Text></View> : <>
+        <View style={{ flexDirection: "row", gap: 8 }}>{stats.map(([label, value]) => <View key={label} style={[base.card, { flex: 1, padding: 12, gap: 6 }]}><Text style={styles.number}>{value}</Text><Text style={text.small}>{label}</Text></View>)}</View>
+        <Section title="Month by month"><View style={[base.card, { padding: 16, gap: 8 }]}>{report.months.filter(item => item.month <= todayKey().slice(0, 7)).map(item => <View key={item.month} accessible accessibilityLabel={`${monthLabel(item.month)}: ${item.count} ${item.count === 1 ? "entry" : "entries"}`} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Text style={[text.small, { width: 34 }]}>{monthLabel(item.month).slice(0, 3)}</Text>
-          <View style={{ flex: 1, height: 10 }}><View style={{ height: 10, borderRadius: 4, backgroundColor: palette.green, width: `${(item.count / busiest) * 100}%` }} /></View>
+          <View style={{ flex: 1, height: 10 }}><View style={{ height: 10, borderRadius: 4, backgroundColor: palette.fill, width: `${(item.count / busiest) * 100}%` }} /></View>
           <Text style={[text.small, { width: 26, textAlign: "right" }]}>{item.count}</Text>
         </View>)}</View></Section>
         {report.sections.map(section => <Section key={section.id} title={section.title}><EntryList entries={section.entries} empty="" /></Section>)}
-        {report.reflections.length > 0 && <Section title="Monthly reflections"><View style={[card, { padding: 16, gap: 14 }]}>{report.reflections.map(item => <View key={item.month} style={{ gap: 4 }}><Text style={text.label}>{monthLabel(item.month)}</Text><Text style={text.body}>{item.note}</Text></View>)}</View></Section>}
+        {report.reflections.length > 0 && <Section title="Monthly reflections"><View style={[base.card, { padding: 16, gap: 14 }]}>{report.reflections.map(item => <View key={item.month} style={{ gap: 4 }}><Text style={text.label}>{monthLabel(item.month)}</Text><Text style={text.body}>{item.note}</Text></View>)}</View></Section>}
         <Button icon="share-outline" title="Choose what to share" onPress={() => router.push({ pathname: "/share-wrapped", params: { year } })} />
       </>}
     </>}
   </AppShell>;
 }
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   hero: { backgroundColor: palette.deep, borderRadius: 18, padding: 20, gap: 9 },
   number: { color: palette.ink, fontSize: 30, fontWeight: "600", fontFamily: serif },
-});
+}));

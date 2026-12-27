@@ -185,3 +185,12 @@ export async function getSetting<T>(db: SQLiteDatabase, key: string, fallback: T
 export async function setSetting(db: SQLiteDatabase, key: string, value: unknown): Promise<void> {
   await db.runAsync("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, JSON.stringify(value));
 }
+
+/** Empties every table on this device. */
+export async function eraseEverything(db: SQLiteDatabase): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    for (const table of ["voice_entries", "month_plans", "activity_updates", "entries", "monthly_reflections", "settings"]) await db.runAsync(`DELETE FROM ${table}`);
+  });
+  // Rewrites the file, so erased words do not linger in its unused space.
+  await db.execAsync("PRAGMA wal_checkpoint(TRUNCATE); VACUUM; PRAGMA wal_checkpoint(TRUNCATE);");
+}

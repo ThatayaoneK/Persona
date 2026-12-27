@@ -1,7 +1,7 @@
 import { Text, View } from "react-native";
 import { Button, CheckRow } from "@/components/ui";
 import { shortDate } from "@/lib/dates";
-import { card, text } from "@/lib/theme";
+import { base, text } from "@/lib/theme";
 import type { ArchiveEntry } from "@/types/entry";
 
 /** Nothing leaves the archive unless it is ticked here, so lists always start empty. */
@@ -10,7 +10,7 @@ export function RecordPicker({ groups, chosen, onChange }: { groups: { title: st
   return <>{groups.map(group => {
     const ids = group.entries.map(entry => entry.id);
     const all = ids.every(id => chosen.has(id));
-    return <View key={group.title} style={[card, { padding: 14, gap: 4 }]}>
+    return <View key={group.title} style={[base.card, { padding: 14, gap: 4 }]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Text accessibilityRole="header" style={[text.label, { flex: 1 }]}>{group.title}</Text><Button tone="plain" title={all ? "Clear" : "Select all"} onPress={() => set(ids, !all)} /></View>
       {group.entries.map(entry => <CheckRow key={entry.id} title={entry.title} detail={`${entry.kind} · ${entry.status} · ${shortDate(entry.date)}`} checked={chosen.has(entry.id)} onChange={on => set([entry.id], on)} />)}
     </View>;

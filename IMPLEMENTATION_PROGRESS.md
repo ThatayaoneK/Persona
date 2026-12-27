@@ -1,48 +1,33 @@
 # Persona implementation progress
 
-## Current status
-Persona remains a React Native/Expo application, with Expo Web serving as its responsive website target. The shared screens now switch to a desktop shell at 900px: persistent archive sidebar, desktop header, centered reading column, and a dedicated capture action. The mobile bottom tab bar and floating Capture action remain active below that breakpoint. Shared colors have been aligned to the Figma design tokens. The existing native routes and SQLite data layer are unchanged. The web dev/build scripts are `pnpm web` and `pnpm build:web`.
+Updated 27 December 2026. "Verified" means exercised in Chromium against the exported website, plus unit tests that run the app's own SQL on real SQLite. **Nothing here has been run on an iPhone or Android device yet.** The iOS and Android bundles compile.
 
-Persona is a React Native/Expo application using Expo Router and native components. The Expo web target is being finished first. The web dev server now starts and the app loads in a browser. I checked these flows in the browser preview:
+## Working on the device
+| Feature | Where | Verified |
+| --- | --- | --- |
+| Archive: create, edit, delete, dates, append-only history, search and combined filters | `src/features/archive`, `app/entry/[id].tsx` | Yes |
+| Monthly plan: any month, start and target dates, carry forward as the same record, a reflection per month | `src/features/monthly`, `app/monthly-plan.tsx` | Yes |
+| Voice notes: record, play, remove. Audio is stored in SQLite with its entry | `src/components/VoiceNotes.tsx` | Yes, with a simulated microphone |
+| In-app reminders: five kinds, preferred time, quiet hours | `src/features/reminders` | Yes |
+| Overview: counts, coming up, in progress, worth remembering | `src/features/overview` | Yes |
+| Wrapped: any year, seven sections, month counts, consent-based sharing | `src/features/wrapped` | Yes |
+| Professional export: five-sheet workbook and PDF from chosen Work records | `src/features/export`, `app/export-work.tsx` | Workbook yes. On the web, PDF uses the browser's print window |
+| Full backup and restore as one ZIP | `app/backup.tsx` | Yes |
+| Settings: name, light and dark appearance, erase everything, first-run welcome | `src/features/preferences` | Yes |
 
-- Overview loads with an empty archive on a fresh browser database.
-- Capture opens the entry form, and saving returns to Overview.
-- The saved entry shows on Overview at once (the archive list reloads when a screen regains focus).
-- After a page reload, the saved entry is still listed.
+## Known limits
+- On the web, Persona can be open in one tab at a time. The SQLite browser storage allows a single connection. A second tab explains this.
+- The website needs the `Cross-Origin-Embedder-Policy` and `Cross-Origin-Opener-Policy` headers from its host, or the database cannot open.
+- "System" appearance is read when Persona opens, so a change while it is open applies the next time.
+- The local database is not separately encrypted, and the app says so.
+- The five workbook sheets (Summary, Achievements, Activities, Goals, Learning and reflections) are a best guess. The approved Canva reference was not available.
 
-The web build uses `web.output: "static"`, `react-dom` 19.3.0, and the two Cross-Origin headers (`Cross-Origin-Embedder-Policy: credentialless`, `Cross-Origin-Opener-Policy: same-origin`). The headers are set in `app.json` through the expo-router plugin; Expo's dev server applies them to the HTML response, and the web export records them for compatible hosting. They make `SharedArrayBuffer` available, which `expo-sqlite` needs on the web.
+## Not built
+Accounts, sync, transcription and AI suggestions, evidence attachments, and phone notifications. No cloud resources have been created.
 
-## Known web issues
-- The Ionicons font request gets a 500 error through this VM's preview proxy. The dev server rejects the font request because the proxy does not pass the Host header. The font file itself serves fine (checked with curl and a plain fetch). Icons show as empty boxes in the preview. Not verified on a real web host yet.
-- Dev-only WebSocket messages (`/expo-dev-plugins/broadcast`) also fail through the preview proxy with 403. They do not block the app.
-- Responsive desktop navigation and constrained content widths have now been implemented; browser verification of the new desktop layout is still pending.
-
-The repository still contains an unused legacy web prototype at `src/App.tsx` with browser-only APIs. Expo routes do not import it. It is not the app shown by the Expo server.
-
-## Recent clarity changes
-- Removed the hard-coded “Alex” greeting.
-- Replaced an unsaved monthly-focus text field with a clear note that monthly planning is not ready.
-- Labelled Wrapped as a local preview and stated it is not a complete report.
-- Removed the non-functional share action and stated sharing is unavailable.
-- Replaced the export action with a clear unavailable message.
-- Search now works on Personal and Work as well as Timeline. Timeline edits stay tied to the Timeline request that opened it.
-- The archive list reloads when a screen regains focus, so saved or deleted entries show without a reload.
-
-## Responsive website pass — 26 December 2026
-- Added a persistent desktop sidebar at 900px and above, with Overview, Personal, Work, Timeline, Wrapped, and Capture navigation.
-- Kept the existing mobile tab bar and floating Capture action below the desktop breakpoint.
-- Constrained desktop reading width and aligned the shared palette to the Figma ivory, forest, and sage tokens.
-- Added the Figma Source Serif 4 / Roboto web font setup and page metadata in `app/+html.tsx`.
-- Added `pnpm web` and `pnpm build:web` scripts. The existing Expo static web output remains enabled.
-- Updated `AGENTS.md` to document Expo Web as a first-class responsive target while preserving the native app.
-- Validation of this responsive pass is pending: the execution environment could not reach GitHub to clone the branch and run the local typecheck/export. Existing checks below predate this pass.
+## Data rules
+- Change the schema only by adding a step to `migrations` in `src/services/database.ts`. Never edit a released step.
+- `src/App.tsx` is the old web prototype, kept as a design reference. Nothing imports it.
 
 ## Checks
-- `corepack pnpm run typecheck` — passed after these changes.
-- `corepack pnpm test` — 3 validator tests passed.
-- `git diff --check` — passed.
-- `corepack pnpm exec expo export --platform web` — passed after removing the redundant Metro header middleware; the export records both headers in `dist/_expo/.routes.json`.
-- Browser check (preview, Chromium): `crossOriginIsolated: true`, `SharedArrayBuffer` available; Overview empty state, create entry, list updates after save, entry survives page reload. No device testing was done.
-
-## Incomplete scope
-Auth, backend, sync, audio/AI, evidence, reminders, full reporting/sharing, and exports remain incomplete. No AWS resources were created. Android tools and cloud credentials are unavailable. See `BACKLOG.md` for scope and acceptance criteria.
+`pnpm run typecheck`, `pnpm test`, `pnpm run build:web`

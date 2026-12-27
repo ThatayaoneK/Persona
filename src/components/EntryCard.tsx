@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { ArchiveEntry } from "@/types/entry";
-import { palette } from "@/lib/theme";
+import { palette, themed } from "@/lib/theme";
 import { shortDate } from "@/lib/dates";
 
 export function EntryCard({ entry, onPress, last, date = entry.date }: { entry: ArchiveEntry; date?: string; onPress: () => void; last?: boolean }) {
@@ -17,10 +17,10 @@ export function EntryCard({ entry, onPress, last, date = entry.date }: { entry: 
     </Pressable>
   );
 }
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   row: { minHeight: 76, paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.line },
   pressed: { opacity: 0.65 },
   icon: { width: 40, height: 40, borderRadius: 12, backgroundColor: palette.wash, alignItems: "center", justifyContent: "center" },
   copy: { flex: 1, gap: 3 }, title: { color: palette.ink, fontWeight: "700", fontSize: 15 },
   meta: { color: palette.muted, fontSize: 12 }, date: { color: palette.muted, fontSize: 12 },
-});
+}));
