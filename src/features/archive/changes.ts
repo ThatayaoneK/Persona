@@ -1,6 +1,6 @@
 import type { ArchiveEntry } from "@/types/entry";
 
-export type EntryFields = Omit<ArchiveEntry, "id" | "history" | "updatedAt">;
+export type EntryFields = Omit<ArchiveEntry, "id" | "history" | "updatedAt" | "plannedMonths">;
 
 /** Describes an edit for the entry's history. Empty when nothing changed. */
 export function describeChanges(before: EntryFields, after: EntryFields): string {
@@ -12,5 +12,8 @@ export function describeChanges(before: EntryFields, after: EntryFields): string
   if (before.status !== after.status) changes.push(`Status: ${before.status} → ${after.status}`);
   if (before.progress !== after.progress) changes.push(`Progress: ${before.progress}% → ${after.progress}%`);
   if (before.date !== after.date) changes.push(`Date: ${before.date} → ${after.date}`);
+  for (const [label, key] of [["Start date", "startDate"], ["Target date", "targetDate"]] as const) {
+    if (before[key] !== after[key]) changes.push(`${label}: ${before[key] || "not set"} → ${after[key] || "not set"}`);
+  }
   return changes.join(" · ");
 }

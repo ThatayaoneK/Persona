@@ -1,11 +1,10 @@
-import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { AppShell } from "@/components/AppShell";
 import { ArchiveStatus, EntryList } from "@/components/EntryList";
-import { Button, Section, field } from "@/components/ui";
+import { MonthlyReflection } from "@/components/MonthlyReflection";
+import { Button, Section } from "@/components/ui";
 import { useArchive } from "@/hooks/useArchive";
-import { useMonthlyReflection } from "@/hooks/useMonthlyReflection";
 import { longDate, monthLabel, monthOf, todayKey } from "@/lib/dates";
 import { card, palette, serif, text } from "@/lib/theme";
 
@@ -33,16 +32,6 @@ export function OverviewScreen() {
   </AppShell>;
 }
 
-export function MonthlyReflection({ month }: { month: string }) {
-  const reflection = useMonthlyReflection(month);
-  const [saved, setSaved] = useState(false);
-  return <Section title="Monthly reflection"><View style={[card, { padding: 16, gap: 10 }]}>
-    {reflection.loading ? <ActivityIndicator color={palette.green} /> : <TextInput accessibilityLabel={`Reflection for ${monthLabel(month)}`} multiline textAlignVertical="top" value={reflection.note} onChangeText={value => { setSaved(false); reflection.setNote(value); }} placeholder="This month, I noticed…" placeholderTextColor={palette.muted} style={[field, { minHeight: 120, paddingTop: 12 }]} />}
-    <Button title={reflection.saving ? "Saving…" : "Save reflection"} disabled={reflection.loading || reflection.saving || !reflection.changed} onPress={() => { void reflection.save().then(setSaved); }} />
-    {saved && <Text accessibilityRole="alert" style={text.link}>Reflection saved on this device.</Text>}
-    {!!reflection.error && <Text accessibilityRole="alert" style={text.error}>{reflection.error}</Text>}
-  </View></Section>;
-}
 const styles = StyleSheet.create({
   hero: { backgroundColor: palette.wash, borderRadius: 22, padding: 22, gap: 10 },
   stat: { flex: 1, padding: 12, gap: 6 }, number: { color: palette.ink, fontSize: 30, fontWeight: "600", fontFamily: serif },

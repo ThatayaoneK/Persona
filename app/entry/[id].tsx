@@ -24,19 +24,21 @@ const kindHints: Record<EntryKind, string> = {
 /** Moments that have already happened start as completed. */
 const startsCompleted = (kind: EntryKind) => kind === "Achievement" || kind === "Reflection";
 type Draft = Omit<EntryFields, "progress"> & { progress: string };
-const toDraft = ({ id: _id, history: _history, updatedAt: _updatedAt, ...entry }: ArchiveEntry): Draft => ({ ...entry, progress: String(entry.progress) });
+const toDraft = ({ id: _id, history: _history, updatedAt: _updatedAt, plannedMonths: _months, ...entry }: ArchiveEntry): Draft => ({ ...entry, progress: String(entry.progress) });
 function blankDraft(area?: string, kindParam?: string): Draft {
   const kind = entryKinds.find(value => value === kindParam) ?? "Activity";
-  return { title: "", note: "", area: area === "Work" ? "Work" : "Personal", kind, status: startsCompleted(kind) ? "Completed" : "Planned", progress: startsCompleted(kind) ? "100" : "0", date: todayKey() };
+  return { title: "", note: "", area: area === "Work" ? "Work" : "Personal", kind, status: startsCompleted(kind) ? "Completed" : "Planned", progress: startsCompleted(kind) ? "100" : "0", date: todayKey(), startDate: "", targetDate: "", completedDate: "" };
 }
+/** Things that happen over time can have a start and a target. Moments cannot. */
+const hasSchedule = (kind: EntryKind) => kind === "Intention" || kind === "Commitment" || kind === "Activity" || kind === "Learning";
 
 export default function EntryRoute() {
-  const params = useLocalSearchParams<{ id: string; area?: string; kind?: string }>();
+  const params = useLocalSearchParams<{ id: string; area?: string; kind?: string; month?: string }>();
   // A different entry gets a fresh form, so nothing typed for one can be saved to another.
   return <EntryForm key={params.id} {...params} />;
 }
 
-function EntryForm({ id, area, kind }: { id: string; area?: string; kind?: string }) {
+function EntryForm({ id, area, kind, month }: { id: string; area?: string; kind?: string; month?: string }) {
   const db = useSQLiteContext();
   const goBack = useBack();
   const isNew = id === "new";
@@ -77,7 +79,7 @@ function EntryForm({ id, area, kind }: { id: string; area?: string; kind?: strin
     change({ progress: digits, status });
   }
   async function save() {
-    const fields: EntryFields = { ...draft, title: draft.title.trim(), note: draft.note.trim(), progress: draft.progress ? Number(draft.progress) : 0 };
+    const fields: EntryFields = { ...draft, title: draft.title.trim(), note: draft.note.trim(), progress: draft.progress ? Number(draft.progress) : 0, completedDate: draft.status === "Completed" ? draft.completedDate || (isNew ? draft.date : todayKey()) : "" };
     const problem = validateEntryDraft(fields);
     if (problem) { setError(problem); return; }
     const change = entry ? describeChanges(entry, fields) : `Added as ${fields.kind.toLowerCase()} · ${fields.status}`;
@@ -85,7 +87,7 @@ function EntryForm({ id, area, kind }: { id: string; area?: string; kind?: strin
     if (entry && !change) { goBack(); return; }
     setSaving(true); setError("");
     try {
-      await saveEntry(db, { ...fields, id: entry?.id ?? newId(), updatedAt: new Date().toISOString(), history: [] }, updates);
+      await saveEntry(db, { ...fields, id: entry?.id ?? newId(), updatedAt: new Date().toISOString(), history: [], plannedMonths: isNew && month && /^\d{4}-\d{2}$/.test(month) ? [month] : [] }, updates);
       goBack();
     } catch {
       setError("This entry could not be saved. Your changes are still on this screen.");
@@ -110,6 +112,10 @@ function EntryForm({ id, area, kind }: { id: string; area?: string; kind?: strin
     <Text style={text.label}>Notes</Text>
     <TextInput accessibilityLabel="Notes" value={draft.note} onChangeText={note => change({ note })} multiline textAlignVertical="top" placeholder="What would you like to remember?" placeholderTextColor={palette.muted} style={[field, { minHeight: 120, paddingTop: 12 }]} />
     <DateField label="Date" value={draft.date} onChange={date => change({ date })} />
+    {(hasSchedule(draft.kind) || !!draft.startDate || !!draft.targetDate) && <>
+      <DateField optional label="Start date" value={draft.startDate} onChange={startDate => change({ startDate })} />
+      <DateField optional label="Target date" value={draft.targetDate} onChange={targetDate => change({ targetDate })} />
+    </>}
     <Text style={text.label}>Workspace</Text>
     <Choices label="Workspace" values={["Personal", "Work"]} selected={draft.area} onSelect={value => change({ area: value })} />
     <Text style={text.label}>Record type</Text>

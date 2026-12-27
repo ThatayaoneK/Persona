@@ -1,78 +1,58 @@
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { useState } from "react";
+import { Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useBack } from "@/hooks/useBack";
-import { Ionicons } from "@expo/vector-icons";
+import { useSQLiteContext } from "expo-sqlite";
+import { ArchiveStatus, EntryList } from "@/components/EntryList";
+import { MonthlyReflection } from "@/components/MonthlyReflection";
+import { Button, MonthSwitcher, Page, Section } from "@/components/ui";
+import { viewMonth } from "@/features/monthly/plan";
 import { useArchive } from "@/hooks/useArchive";
-import { EntryCard } from "@/components/EntryCard";
-import { palette, serif } from "@/lib/theme";
-import type { ArchiveEntry } from "@/types/entry";
-
-const month = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
+import { useBack } from "@/hooks/useBack";
+import { addMonths, monthLabel, monthOf, todayKey } from "@/lib/dates";
+import { newId } from "@/lib/ids";
+import { card, text } from "@/lib/theme";
+import { carryForward } from "@/services/database";
+import type { ArchiveEntry, EntryKind } from "@/types/entry";
 
 export default function MonthlyPlanRoute() {
+  const db = useSQLiteContext();
   const router = useRouter();
   const back = useBack();
-  const { width } = useWindowDimensions();
-  const wide = width >= 900;
+  const [month, setMonth] = useState(monthOf(todayKey()));
+  const [carrying, setCarrying] = useState(false);
+  const [problem, setProblem] = useState("");
   const { entries, loading, error, refresh } = useArchive();
-  const planned = entries.filter(entry =>
-    (entry.kind === "Intention" || entry.kind === "Commitment") &&
-    (entry.status === "Planned" || entry.status === "In progress" || entry.status === "Paused")
-  );
-  const openEntry = (entry?: ArchiveEntry) => router.push({
-    pathname: "/entry/[id]",
-    params: { id: entry?.id ?? "new", area: entry?.area ?? "Personal", kind: entry?.kind ?? "Intention" },
-  });
+  const previous = addMonths(month, -1);
+  const view = viewMonth(entries, month, previous);
+  const add = (kind: EntryKind) => router.push({ pathname: "/entry/[id]", params: { id: "new", kind, month } });
 
-  return <View style={styles.root}>
-    <ScrollView contentContainerStyle={[styles.content, wide && styles.contentWide]}>
-      <Pressable accessibilityRole="button" onPress={back} style={styles.back}>
-        <Ionicons name="chevron-back" size={19} color={palette.green} />
-        <Text style={styles.backText}>Back to archive</Text>
-      </Pressable>
-      <Text style={styles.eyebrow}>{month}</Text>
-      <Text style={styles.title}>Monthly plan</Text>
-      <Text style={styles.copy}>A place to revisit what you intend to make space for. These are intentions and commitments already saved in your archive—not deadlines or tasks.</Text>
-      <View style={styles.summary}>
-        <Text style={styles.count}>{planned.length}</Text>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.summaryTitle}>Things in view</Text>
-          <Text style={styles.summaryCopy}>Planned, in-progress or paused intentions and commitments.</Text>
-        </View>
-      </View>
-      {!!error && <View style={styles.panel}><Text style={styles.copy}>{error}</Text><Action title="Retry" onPress={() => { void refresh().catch(() => undefined); }} /></View>}
-      {loading ? <ActivityIndicator color={palette.green} /> : planned.length ? <View style={styles.panel}>
-        {planned.map(entry => <EntryCard key={entry.id} entry={entry} onPress={() => openEntry(entry)} />)}
-      </View> : <View style={styles.panel}>
-        <Text style={styles.emptyTitle}>Nothing planned here yet</Text>
-        <Text style={styles.copy}>Capture an intention or commitment when something feels worth making room for. Interests can stay interests; they do not need to become plans.</Text>
+  async function carry(items: ArchiveEntry[]) {
+    setCarrying(true); setProblem("");
+    try {
+      await carryForward(db, items.map(({ id }) => ({ id, update: { id: newId(), date: todayKey(), text: `Carried forward from ${monthLabel(previous)} to ${monthLabel(month)}` } })), month);
+      await refresh();
+    } catch { setProblem("These could not be carried forward. Nothing was changed."); }
+    finally { setCarrying(false); }
+  }
+
+  return <Page backLabel="Back to archive" onBack={back} eyebrow="Your month" title="Monthly plan" intro="What you would like to make space for. These are intentions, not deadlines.">
+    <MonthSwitcher month={month} onChange={next => { setProblem(""); setMonth(next); }} />
+    <ArchiveStatus loading={loading} error={error} retry={() => void refresh()} />
+    {!loading && !error && <>
+      {view.toCarry.length > 0 && <View style={[card, { padding: 16, gap: 10 }]}>
+        <Text style={text.label}>Still open from {monthLabel(previous)}</Text>
+        <Text style={text.body}>Bring these into {monthLabel(month)} if they still matter. They also stay in the earlier month.</Text>
+        {view.toCarry.map(entry => <View key={entry.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Text style={[text.body, { flex: 1 }]}>{entry.title}</Text><Button tone="plain" title="Carry forward" disabled={carrying} onPress={() => void carry([entry])} /></View>)}
+        {view.toCarry.length > 1 && <Button title={`Carry all ${view.toCarry.length} forward`} disabled={carrying} onPress={() => void carry(view.toCarry)} />}
       </View>}
-      <Action title="Add an intention" onPress={() => openEntry()} />
-      <Text style={styles.footnote}>Your entries are stored on this device. Monthly planning does not currently assign dates, send reminders or sync to an account.</Text>
-    </ScrollView>
-  </View>;
+      {!!problem && <Text accessibilityRole="alert" style={text.error}>{problem}</Text>}
+      <Section title="Intentions and commitments">
+        <EntryList entries={view.plans} empty="Nothing planned for this month. Interests can stay interests; they do not need to become plans." />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}><Button icon="add" title="Add an intention" onPress={() => add("Intention")} /><Button tone="plain" icon="add" title="Add a commitment" onPress={() => add("Commitment")} /></View>
+      </Section>
+      {view.activities.length > 0 && <Section title="Activities and learning"><EntryList entries={view.activities} empty="" /></Section>}
+      <Section title="Achievements"><EntryList entries={view.achievements} empty="Planned or unexpected, anything you are glad you reached belongs here." /><Button tone="plain" icon="add" title="Add an achievement" onPress={() => add("Achievement")} /></Section>
+      <MonthlyReflection month={month} />
+    </>}
+  </Page>;
 }
-
-function Action({ title, onPress }: { title: string; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" onPress={onPress} style={styles.action}><Text style={styles.actionText}>{title}</Text></Pressable>;
-}
-
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: palette.paper },
-  content: { width: "100%", padding: 20, gap: 14, paddingBottom: 48 },
-  contentWide: { maxWidth: 900, alignSelf: "center", paddingHorizontal: 36, paddingTop: 32, paddingBottom: 64 },
-  back: { minHeight: 42, flexDirection: "row", alignItems: "center", gap: 6 },
-  backText: { color: palette.green, fontWeight: "700" },
-  eyebrow: { color: palette.green, fontSize: 12, fontWeight: "700", letterSpacing: 1.3, textTransform: "uppercase", marginTop: 8 },
-  title: { color: palette.ink, fontSize: 38, lineHeight: 44, fontWeight: "600", letterSpacing: -1, fontFamily: serif },
-  copy: { color: palette.muted, fontSize: 14, lineHeight: 22 },
-  summary: { flexDirection: "row", alignItems: "center", gap: 16, padding: 18, borderRadius: 18, backgroundColor: palette.wash },
-  count: { color: palette.green, fontSize: 38, fontWeight: "600" },
-  summaryTitle: { color: palette.ink, fontWeight: "700", fontSize: 15 },
-  summaryCopy: { color: palette.muted, fontSize: 12, lineHeight: 18, marginTop: 3 },
-  panel: { borderWidth: 1, borderColor: palette.line, borderRadius: 18, backgroundColor: palette.panel, padding: 16, gap: 8 },
-  emptyTitle: { color: palette.ink, fontSize: 22, fontWeight: "600", fontFamily: serif },
-  action: { minHeight: 48, borderRadius: 13, backgroundColor: palette.green, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
-  actionText: { color: "white", fontWeight: "700" },
-  footnote: { color: palette.muted, fontSize: 12, lineHeight: 18, marginTop: 6 },
-});

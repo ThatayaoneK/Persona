@@ -2,61 +2,101 @@ import type { SQLiteDatabase } from "expo-sqlite";
 import type { ArchiveEntry, HistoryItem } from "@/types/entry";
 
 export type MonthlyReflection = { id: string; month: string; note: string; updatedAt: string };
-type EntryRow = Omit<ArchiveEntry, "history" | "updatedAt"> & { updated_at: string };
+type EntryRow = Omit<ArchiveEntry, "history" | "updatedAt" | "startDate" | "targetDate" | "completedDate" | "plannedMonths"> & { updated_at: string; start_date: string; target_date: string; completed_date: string };
+
+/** Each step runs once, in order. Never edit a released step: add a new one, so existing archives upgrade in place. */
+const migrations = [
+  `CREATE TABLE IF NOT EXISTS entries (
+     id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+     area TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL, progress INTEGER NOT NULL DEFAULT 0,
+     date TEXT NOT NULL, updated_at TEXT NOT NULL, sync_state TEXT NOT NULL DEFAULT 'local_only'
+   );
+   CREATE TABLE IF NOT EXISTS activity_updates (
+     id TEXT PRIMARY KEY NOT NULL, entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+     date TEXT NOT NULL, text TEXT NOT NULL
+   );
+   CREATE TABLE IF NOT EXISTS monthly_reflections (
+     id TEXT PRIMARY KEY NOT NULL, month TEXT NOT NULL UNIQUE, note TEXT NOT NULL, updated_at TEXT NOT NULL
+   );`,
+  `ALTER TABLE entries ADD COLUMN start_date TEXT NOT NULL DEFAULT '';
+   ALTER TABLE entries ADD COLUMN target_date TEXT NOT NULL DEFAULT '';
+   ALTER TABLE entries ADD COLUMN completed_date TEXT NOT NULL DEFAULT '';
+   CREATE TABLE month_plans (
+     entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE, month TEXT NOT NULL,
+     PRIMARY KEY (entry_id, month)
+   );`,
+];
 
 export async function initializeDatabase(db: SQLiteDatabase) {
-  await db.execAsync(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA foreign_keys = ON;
-    CREATE TABLE IF NOT EXISTS entries (
-      id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
-      area TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL, progress INTEGER NOT NULL DEFAULT 0,
-      date TEXT NOT NULL, updated_at TEXT NOT NULL, sync_state TEXT NOT NULL DEFAULT 'local_only'
-    );
-    CREATE TABLE IF NOT EXISTS activity_updates (
-      id TEXT PRIMARY KEY NOT NULL, entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
-      date TEXT NOT NULL, text TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS monthly_reflections (
-      id TEXT PRIMARY KEY NOT NULL, month TEXT NOT NULL UNIQUE, note TEXT NOT NULL, updated_at TEXT NOT NULL
-    );
-  `);
+  await db.execAsync("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
+  const version = (await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version ?? 0;
+  for (let step = version; step < migrations.length; step++) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(migrations[step]);
+      await db.execAsync(`PRAGMA user_version = ${step + 1}`);
+    });
+  }
 }
 
-const entryColumns = "id, title, note, area, kind, status, progress, date, updated_at";
-function toEntry({ updated_at, ...row }: EntryRow, history: HistoryItem[]): ArchiveEntry {
-  return { ...row, updatedAt: updated_at, history };
+const entryColumns = "id, title, note, area, kind, status, progress, date, updated_at, start_date, target_date, completed_date";
+function toEntry({ updated_at, start_date, target_date, completed_date, ...row }: EntryRow, history: HistoryItem[], plannedMonths: string[]): ArchiveEntry {
+  return { ...row, updatedAt: updated_at, startDate: start_date, targetDate: target_date, completedDate: completed_date, history, plannedMonths };
+}
+function groupBy<T, V>(items: T[], key: (item: T) => string, value: (item: T) => V): Map<string, V[]> {
+  const groups = new Map<string, V[]>();
+  for (const item of items) { const list = groups.get(key(item)); if (list) list.push(value(item)); else groups.set(key(item), [value(item)]); }
+  return groups;
 }
 
 /** All entries, newest first, each with its history newest first. */
 export async function listEntries(db: SQLiteDatabase): Promise<ArchiveEntry[]> {
   const rows = await db.getAllAsync<EntryRow>(`SELECT ${entryColumns} FROM entries ORDER BY date DESC, updated_at DESC`);
   const updates = await db.getAllAsync<HistoryItem & { entry_id: string }>("SELECT id, entry_id, date, text FROM activity_updates ORDER BY date DESC, rowid DESC");
-  const histories = new Map<string, HistoryItem[]>();
-  for (const { entry_id, ...item } of updates) histories.set(entry_id, [...(histories.get(entry_id) ?? []), item]);
-  return rows.map(row => toEntry(row, histories.get(row.id) ?? []));
+  const plans = await db.getAllAsync<{ entry_id: string; month: string }>("SELECT entry_id, month FROM month_plans ORDER BY month");
+  const histories = groupBy(updates, item => item.entry_id, ({ id, date, text }): HistoryItem => ({ id, date, text }));
+  const months = groupBy(plans, item => item.entry_id, item => item.month);
+  return rows.map(row => toEntry(row, histories.get(row.id) ?? [], months.get(row.id) ?? []));
 }
 
 export async function getEntry(db: SQLiteDatabase, id: string): Promise<ArchiveEntry | null> {
   const row = await db.getFirstAsync<EntryRow>(`SELECT ${entryColumns} FROM entries WHERE id = ?`, id);
   if (!row) return null;
-  return toEntry(row, await db.getAllAsync<HistoryItem>("SELECT id, date, text FROM activity_updates WHERE entry_id = ? ORDER BY date DESC, rowid DESC", id));
+  const history = await db.getAllAsync<HistoryItem>("SELECT id, date, text FROM activity_updates WHERE entry_id = ? ORDER BY date DESC, rowid DESC", id);
+  const plans = await db.getAllAsync<{ month: string }>("SELECT month FROM month_plans WHERE entry_id = ? ORDER BY month", id);
+  return toEntry(row, history, plans.map(item => item.month));
 }
 
 /** Saves an entry and appends to its history. Existing history is never rewritten. */
 export async function saveEntry(db: SQLiteDatabase, entry: ArchiveEntry, updates: HistoryItem[]) {
   await db.withTransactionAsync(async () => {
     await db.runAsync(
-      `INSERT INTO entries (id, title, note, area, kind, status, progress, date, updated_at, sync_state)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'local_only')
+      `INSERT INTO entries (${entryColumns}, sync_state)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local_only')
        ON CONFLICT(id) DO UPDATE SET title=excluded.title, note=excluded.note, area=excluded.area,
        kind=excluded.kind, status=excluded.status, progress=excluded.progress, date=excluded.date,
-       updated_at=excluded.updated_at, sync_state='local_only'`,
+       updated_at=excluded.updated_at, start_date=excluded.start_date, target_date=excluded.target_date,
+       completed_date=excluded.completed_date, sync_state='local_only'`,
       entry.id, entry.title, entry.note, entry.area, entry.kind, entry.status,
-      entry.progress, entry.date, entry.updatedAt,
+      entry.progress, entry.date, entry.updatedAt, entry.startDate, entry.targetDate, entry.completedDate,
     );
-    for (const update of updates) {
-      await db.runAsync("INSERT INTO activity_updates (id, entry_id, date, text) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING", update.id, entry.id, update.date, update.text);
+    for (const month of entry.plannedMonths) await addPlannedMonth(db, entry.id, month);
+    await addUpdates(db, entry.id, updates);
+  });
+}
+async function addPlannedMonth(db: SQLiteDatabase, id: string, month: string) {
+  await db.runAsync("INSERT INTO month_plans (entry_id, month) VALUES (?, ?) ON CONFLICT DO NOTHING", id, month);
+}
+async function addUpdates(db: SQLiteDatabase, id: string, updates: HistoryItem[]) {
+  for (const update of updates) await db.runAsync("INSERT INTO activity_updates (id, entry_id, date, text) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING", update.id, id, update.date, update.text);
+}
+
+/** Brings entries into another month. They stay the same records, with their history, and also stay in the earlier month. */
+export async function carryForward(db: SQLiteDatabase, items: { id: string; update: HistoryItem }[], month: string): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    for (const { id, update } of items) {
+      await addPlannedMonth(db, id, month);
+      await addUpdates(db, id, [update]);
+      await db.runAsync("UPDATE entries SET updated_at = ?, sync_state = 'local_only' WHERE id = ?", new Date().toISOString(), id);
     }
   });
 }
@@ -64,6 +104,7 @@ export async function saveEntry(db: SQLiteDatabase, entry: ArchiveEntry, updates
 export async function deleteEntry(db: SQLiteDatabase, id: string): Promise<void> {
   await db.withTransactionAsync(async () => {
     await db.runAsync("DELETE FROM activity_updates WHERE entry_id = ?", id);
+    await db.runAsync("DELETE FROM month_plans WHERE entry_id = ?", id);
     await db.runAsync("DELETE FROM entries WHERE id = ?", id);
   });
 }

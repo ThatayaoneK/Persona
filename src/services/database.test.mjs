@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deleteEntry, getEntry, getMonthlyReflection, initializeDatabase, listEntries, saveEntry, saveMonthlyReflection } from "./database.ts";
+import { carryForward, deleteEntry, getEntry, getMonthlyReflection, initializeDatabase, listEntries, saveEntry, saveMonthlyReflection } from "./database.ts";
 import { openTestDatabase } from "./testDatabase.mjs";
 
-const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], ...over });
+const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], ...over });
 const open = async () => { const db = openTestDatabase(); await initializeDatabase(db); return db; };
 
 test("starts empty and can be initialised again without losing data", async () => {
@@ -48,4 +48,27 @@ test("each month has its own reflection", async () => {
   assert.equal((await getMonthlyReflection(db, "2026-03")).note, "March, again");
   assert.equal((await getMonthlyReflection(db, "2026-04")).note, "April");
   assert.equal(await getMonthlyReflection(db, "2026-05"), null);
+});
+
+test("upgrades an archive made by the first version and keeps its entries", async () => {
+  const db = openTestDatabase();
+  db.raw.exec(`CREATE TABLE entries (id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', area TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL, progress INTEGER NOT NULL DEFAULT 0, date TEXT NOT NULL, updated_at TEXT NOT NULL, sync_state TEXT NOT NULL DEFAULT 'local_only');
+    CREATE TABLE activity_updates (id TEXT PRIMARY KEY NOT NULL, entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE, date TEXT NOT NULL, text TEXT NOT NULL);
+    INSERT INTO entries VALUES ('old', 'Kept', '', 'Work', 'Activity', 'Planned', 0, '2026-01-02', '2026-01-02', 'local_only');
+    INSERT INTO activity_updates VALUES ('u', 'old', '2026-01-02', 'Added');`);
+  await initializeDatabase(db);
+  const [kept] = await listEntries(db);
+  assert.equal(kept.title, "Kept");
+  assert.equal(kept.targetDate, "");
+  assert.equal(kept.history.length, 1);
+});
+
+test("carrying forward keeps one record with its history, in both months", async () => {
+  const db = await open();
+  await saveEntry(db, entry({ kind: "Intention", plannedMonths: ["2026-03"] }), [{ id: "u1", date: "2026-03-04", text: "Added" }]);
+  await carryForward(db, [{ id: "a", update: { id: "u2", date: "2026-04-01", text: "Carried" } }], "2026-04");
+  const all = await listEntries(db);
+  assert.equal(all.length, 1);
+  assert.deepEqual(all[0].plannedMonths, ["2026-03", "2026-04"]);
+  assert.deepEqual(all[0].history.map(item => item.id), ["u2", "u1"]);
 });

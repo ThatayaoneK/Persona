@@ -15,4 +15,10 @@ export type ArchiveEntry = {
   date: string;
   history: HistoryItem[];
   updatedAt: string;
+  /** Optional dates are empty strings when not set. */
+  startDate: string;
+  targetDate: string;
+  completedDate: string;
+  /** Months this entry was planned for or carried into, as YYYY-MM. */
+  plannedMonths: string[];
 };
