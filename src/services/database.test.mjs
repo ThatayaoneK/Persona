@@ -114,6 +114,6 @@ test("erasing leaves nothing in any table", async () => {
   await setSetting(db, "name", "Sam");
   await eraseEverything(db);
   const tables = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
-  assert.equal(tables.length, 6);
+  assert.equal(tables.length, 7);
   for (const { name } of tables) assert.equal(db.raw.prepare(`SELECT count(*) AS n FROM ${name}`).get().n, 0, name);
 });

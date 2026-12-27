@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 import type { Backup, Reflection } from "@/features/export/backup";
+import type { EntryChange, ReflectionChange } from "@/types/sync";
 import type { ArchiveEntry, HistoryItem, VoiceNote, VoiceRecording } from "@/types/entry";
 
 export type MonthlyReflection = { id: string; month: string; note: string; updatedAt: string };
@@ -32,7 +33,53 @@ const migrations = [
    );
    CREATE INDEX voice_entries_entry ON voice_entries (entry_id);`,
   "CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);",
+  // sync_state is 'synced' or 'local_only' (has changes to send). change_id names the latest local change, sent_id the
+  // latest one sent, and server_version the version it was based on. conflict holds another device's version, as JSON.
+  `ALTER TABLE entries ADD COLUMN server_version INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE entries ADD COLUMN change_id TEXT NOT NULL DEFAULT '';
+   ALTER TABLE entries ADD COLUMN sent_id TEXT NOT NULL DEFAULT '';
+   ALTER TABLE entries ADD COLUMN conflict TEXT NOT NULL DEFAULT '';
+   UPDATE entries SET sync_state = 'local_only', change_id = lower(hex(randomblob(16)));
+   ALTER TABLE monthly_reflections ADD COLUMN sync_state TEXT NOT NULL DEFAULT 'local_only';
+   ALTER TABLE monthly_reflections ADD COLUMN server_version INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE monthly_reflections ADD COLUMN change_id TEXT NOT NULL DEFAULT '';
+   ALTER TABLE monthly_reflections ADD COLUMN sent_id TEXT NOT NULL DEFAULT '';
+   ALTER TABLE monthly_reflections ADD COLUMN conflict TEXT NOT NULL DEFAULT '';
+   UPDATE monthly_reflections SET change_id = lower(hex(randomblob(16)));
+   CREATE TABLE deleted_entries (
+     id TEXT PRIMARY KEY NOT NULL, server_version INTEGER NOT NULL, change_id TEXT NOT NULL, sent_id TEXT NOT NULL
+   );`,
 ];
+/** A fresh change_id, made by SQLite. */
+export const newChange = "lower(hex(randomblob(16)))";
+
+let queue: Promise<unknown> = Promise.resolve();
+/** Runs database work one piece at a time. Everything shares one connection, so a write made during another's transaction would join it. */
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const turn = queue.then(work);
+  queue = turn.catch(() => undefined);
+  return turn;
+}
+/** Makes a group of writes all or nothing. Never call it from inside another one. */
+export function transaction<T>(db: SQLiteDatabase, work: () => Promise<T>): Promise<T> {
+  return inTurn(async () => {
+    let result: { value: T } | undefined;
+    await db.withTransactionAsync(async () => { result = { value: await work() }; });
+    return result!.value;
+  });
+}
+
+const listeners = new Set<() => void>();
+/** Calls back after something the person did changed the archive. Returns a function that stops it. */
+export function onArchiveChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+async function change<T>(db: SQLiteDatabase, work: () => Promise<T>): Promise<T> {
+  const result = await transaction(db, work);
+  for (const listener of listeners) listener();
+  return result;
+}
 
 export async function initializeDatabase(db: SQLiteDatabase) {
   await db.execAsync("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
@@ -75,51 +122,74 @@ export async function getEntry(db: SQLiteDatabase, id: string): Promise<ArchiveE
 
 export type VoiceChanges = { added: VoiceRecording[]; removedIds: string[] };
 
-/** Saves an entry and appends to its history, all or nothing. Existing history is never rewritten. */
-export async function saveEntry(db: SQLiteDatabase, entry: ArchiveEntry, updates: HistoryItem[], voice: VoiceChanges = { added: [], removedIds: [] }) {
-  await db.withTransactionAsync(() => writeEntry(db, entry, updates, voice));
+/**
+ * Saves an entry and appends to its history, all or nothing. Existing history is never rewritten.
+ * `basedOn` is the change_id of the version the person was editing. If another device's version arrived since, both are kept for them to choose.
+ */
+export async function saveEntry(db: SQLiteDatabase, entry: ArchiveEntry, updates: HistoryItem[], voice: VoiceChanges = { added: [], removedIds: [] }, basedOn?: string) {
+  await change(db, async () => {
+    const other = basedOn === undefined ? null : await readEntryChange(db, entry.id);
+    await writeEntry(db, entry, updates, voice);
+    if (other && other.version > 0 && other.changeId !== basedOn) await db.runAsync("UPDATE entries SET conflict = ? WHERE id = ?", JSON.stringify(other), entry.id);
+  });
 }
-async function writeEntry(db: SQLiteDatabase, entry: ArchiveEntry, updates: HistoryItem[], voice: VoiceChanges) {
+/** An entry as it travels between devices. */
+export async function readEntryChange(db: SQLiteDatabase, id: string): Promise<EntryChange | null> {
+  const entry = await getEntry(db, id);
+  const row = await db.getFirstAsync<{ server_version: number; change_id: string }>("SELECT server_version, change_id FROM entries WHERE id = ?", id);
+  if (!entry || !row) return null;
+  return { ...entry, type: "entry", version: row.server_version, changeId: row.change_id, deleted: false, history: await db.getAllAsync<HistoryItem>("SELECT id, date, text FROM activity_updates WHERE entry_id = ? ORDER BY rowid", id) };
+}
+export async function writeEntry(db: SQLiteDatabase, entry: ArchiveEntry, updates: HistoryItem[], voice: VoiceChanges) {
   await db.runAsync(
-    `INSERT INTO entries (${entryColumns}, sync_state)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local_only')
+    `INSERT INTO entries (${entryColumns}, sync_state, change_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local_only', ${newChange})
      ON CONFLICT(id) DO UPDATE SET title=excluded.title, note=excluded.note, area=excluded.area,
      kind=excluded.kind, status=excluded.status, progress=excluded.progress, date=excluded.date,
      updated_at=excluded.updated_at, start_date=excluded.start_date, target_date=excluded.target_date,
-     completed_date=excluded.completed_date, sync_state='local_only'`,
+     completed_date=excluded.completed_date, sync_state='local_only', change_id=excluded.change_id`,
     entry.id, entry.title, entry.note, entry.area, entry.kind, entry.status,
     entry.progress, entry.date, entry.updatedAt, entry.startDate, entry.targetDate, entry.completedDate,
   );
+  // An entry brought back after it was deleted continues from the deleted version.
+  await db.runAsync("UPDATE entries SET (server_version, sent_id) = (SELECT server_version, sent_id FROM deleted_entries d WHERE d.id = entries.id) WHERE id = ? AND id IN (SELECT id FROM deleted_entries)", entry.id);
+  await db.runAsync("DELETE FROM deleted_entries WHERE id = ?", entry.id);
   for (const month of entry.plannedMonths) await addPlannedMonth(db, entry.id, month);
   for (const note of voice.added) await db.runAsync("INSERT INTO voice_entries (id, entry_id, recorded_at, duration_ms, mime_type, audio) VALUES (?, ?, ?, ?, ?, ?)", note.id, entry.id, note.recordedAt, note.durationMs, note.mimeType, note.audio);
   for (const id of voice.removedIds) await db.runAsync("DELETE FROM voice_entries WHERE id = ? AND entry_id = ?", id, entry.id);
   await addUpdates(db, entry.id, updates);
 }
-async function addPlannedMonth(db: SQLiteDatabase, id: string, month: string) {
+export async function addPlannedMonth(db: SQLiteDatabase, id: string, month: string) {
   await db.runAsync("INSERT INTO month_plans (entry_id, month) VALUES (?, ?) ON CONFLICT DO NOTHING", id, month);
 }
-async function addUpdates(db: SQLiteDatabase, id: string, updates: HistoryItem[]) {
+export async function addUpdates(db: SQLiteDatabase, id: string, updates: HistoryItem[]) {
   for (const update of updates) await db.runAsync("INSERT INTO activity_updates (id, entry_id, date, text) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING", update.id, id, update.date, update.text);
 }
 
 /** Brings entries into another month. They stay the same records, with their history, and also stay in the earlier month. */
 export async function carryForward(db: SQLiteDatabase, items: { id: string; update: HistoryItem }[], month: string): Promise<void> {
-  await db.withTransactionAsync(async () => {
+  await change(db, async () => {
     for (const { id, update } of items) {
       await addPlannedMonth(db, id, month);
       await addUpdates(db, id, [update]);
-      await db.runAsync("UPDATE entries SET updated_at = ?, sync_state = 'local_only' WHERE id = ?", new Date().toISOString(), id);
+      await db.runAsync(`UPDATE entries SET updated_at = ?, sync_state = 'local_only', change_id = ${newChange} WHERE id = ?`, new Date().toISOString(), id);
     }
   });
 }
 
 export async function deleteEntry(db: SQLiteDatabase, id: string): Promise<void> {
-  await db.withTransactionAsync(async () => {
-    await db.runAsync("DELETE FROM activity_updates WHERE entry_id = ?", id);
-    await db.runAsync("DELETE FROM month_plans WHERE entry_id = ?", id);
-    await db.runAsync("DELETE FROM voice_entries WHERE entry_id = ?", id);
-    await db.runAsync("DELETE FROM entries WHERE id = ?", id);
+  await change(db, async () => {
+    // Remembers the deletion only when the entry may already be in the account, so other devices can be told.
+    await db.runAsync(`INSERT INTO deleted_entries (id, server_version, change_id, sent_id) SELECT id, server_version, ${newChange}, sent_id FROM entries WHERE id = ? AND (server_version > 0 OR sent_id <> '')`, id);
+    await removeEntry(db, id);
   });
+}
+/** Takes an entry off this device without telling the account. */
+export async function removeEntry(db: SQLiteDatabase, id: string): Promise<void> {
+  await db.runAsync("DELETE FROM activity_updates WHERE entry_id = ?", id);
+  await db.runAsync("DELETE FROM month_plans WHERE entry_id = ?", id);
+  await db.runAsync("DELETE FROM voice_entries WHERE entry_id = ?", id);
+  await db.runAsync("DELETE FROM entries WHERE id = ?", id);
 }
 
 /** Recordings kept with an entry, without their audio, which can be large. */
@@ -130,16 +200,26 @@ export async function getVoiceAudio(db: SQLiteDatabase, id: string): Promise<Uin
   return (await db.getFirstAsync<{ audio: Uint8Array }>("SELECT audio FROM voice_entries WHERE id = ?", id))?.audio ?? null;
 }
 
-export async function saveMonthlyReflection(db: SQLiteDatabase, month: string, note: string): Promise<MonthlyReflection> {
+/** `basedOn` is the saved text the person started from. If another device's words arrived since, both are kept for them to choose. */
+export async function saveMonthlyReflection(db: SQLiteDatabase, month: string, note: string, basedOn?: string): Promise<MonthlyReflection> {
   const now = new Date().toISOString();
   const reflection = { id: `reflection-${month}`, month, note: note.trim(), updatedAt: now };
-  await writeReflection(db, reflection);
+  await change(db, async () => {
+    const other = basedOn === undefined ? null : await readReflectionChange(db, month);
+    await writeReflection(db, reflection);
+    if (other && other.version > 0 && other.note !== basedOn && other.note !== reflection.note) await db.runAsync("UPDATE monthly_reflections SET conflict = ? WHERE month = ?", JSON.stringify(other), month);
+  });
   return reflection;
+}
+/** A reflection as it travels between devices. */
+export async function readReflectionChange(db: SQLiteDatabase, month: string): Promise<ReflectionChange | null> {
+  const row = await db.getFirstAsync<{ note: string; updated_at: string; server_version: number; change_id: string }>("SELECT note, updated_at, server_version, change_id FROM monthly_reflections WHERE month = ?", month);
+  return row && { type: "reflection", id: month, version: row.server_version, changeId: row.change_id, deleted: false, note: row.note, updatedAt: row.updated_at };
 }
 async function writeReflection(db: SQLiteDatabase, { month, note, updatedAt }: Reflection) {
   await db.runAsync(
-    `INSERT INTO monthly_reflections (id, month, note, updated_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT(month) DO UPDATE SET note=excluded.note, updated_at=excluded.updated_at`,
+    `INSERT INTO monthly_reflections (id, month, note, updated_at, change_id) VALUES (?, ?, ?, ?, ${newChange})
+     ON CONFLICT(month) DO UPDATE SET note=excluded.note, updated_at=excluded.updated_at, sync_state='local_only', change_id=excluded.change_id`,
     `reflection-${month}`, month, note, updatedAt,
   );
 }
@@ -165,7 +245,7 @@ export async function restoreArchive(db: SQLiteDatabase, backup: Backup): Promis
   const months = new Set((await db.getAllAsync<{ month: string }>("SELECT month FROM monthly_reflections WHERE note <> ''")).map(row => row.month));
   const entries = backup.entries.filter(entry => !existing.has(entry.id));
   const reflections = backup.reflections.filter(item => !months.has(item.month));
-  await db.withTransactionAsync(async () => {
+  await change(db, async () => {
     for (const entry of entries) await writeEntry(db, entry, [...entry.history].reverse(), { added: backup.voice.filter(note => note.entryId === entry.id), removedIds: [] });
     for (const item of reflections) await writeReflection(db, item);
   });
@@ -183,14 +263,18 @@ export async function getSetting<T>(db: SQLiteDatabase, key: string, fallback: T
   } catch { return fallback; }
 }
 export async function setSetting(db: SQLiteDatabase, key: string, value: unknown): Promise<void> {
+  await inTurn(() => writeSetting(db, key, value));
+}
+/** The same write, for use inside a transaction. */
+export async function writeSetting(db: SQLiteDatabase, key: string, value: unknown): Promise<void> {
   await db.runAsync("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, JSON.stringify(value));
 }
 
 /** Empties every table on this device. */
 export async function eraseEverything(db: SQLiteDatabase): Promise<void> {
-  await db.withTransactionAsync(async () => {
-    for (const table of ["voice_entries", "month_plans", "activity_updates", "entries", "monthly_reflections", "settings"]) await db.runAsync(`DELETE FROM ${table}`);
+  await transaction(db, async () => {
+    for (const table of ["deleted_entries", "voice_entries", "month_plans", "activity_updates", "entries", "monthly_reflections", "settings"]) await db.runAsync(`DELETE FROM ${table}`);
   });
   // Rewrites the file, so erased words do not linger in its unused space.
-  await db.execAsync("PRAGMA wal_checkpoint(TRUNCATE); VACUUM; PRAGMA wal_checkpoint(TRUNCATE);");
+  await inTurn(() => db.execAsync("PRAGMA wal_checkpoint(TRUNCATE); VACUUM; PRAGMA wal_checkpoint(TRUNCATE);"));
 }
