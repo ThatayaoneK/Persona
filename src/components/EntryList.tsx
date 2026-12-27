@@ -5,10 +5,10 @@ import { Button } from "@/components/ui";
 import { card, palette, text } from "@/lib/theme";
 import type { ArchiveEntry } from "@/types/entry";
 
-export function EntryList({ entries, empty }: { entries: ArchiveEntry[]; empty: string }) {
+export function EntryList({ entries, empty, dateFor }: { entries: ArchiveEntry[]; empty: string; dateFor?: (entry: ArchiveEntry) => string }) {
   const router = useRouter();
   return <View style={[card, { overflow: "hidden" }]}>{entries.length
-    ? entries.map((entry, i) => <EntryCard key={entry.id} entry={entry} last={i === entries.length - 1} onPress={() => router.push({ pathname: "/entry/[id]", params: { id: entry.id } })} />)
+    ? entries.map((entry, i) => <EntryCard key={entry.id} entry={entry} date={dateFor?.(entry)} last={i === entries.length - 1} onPress={() => router.push({ pathname: "/entry/[id]", params: { id: entry.id } })} />)
     : <Text style={[text.body, { padding: 20 }]}>{empty}</Text>}</View>;
 }
 
