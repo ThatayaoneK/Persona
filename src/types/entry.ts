@@ -22,3 +22,6 @@ export type ArchiveEntry = {
   /** Months this entry was planned for or carried into, as YYYY-MM. */
   plannedMonths: string[];
 };
+/** A recording kept with an entry. */
+export type VoiceNote = { id: string; recordedAt: string; durationMs: number; mimeType: string };
+export type VoiceRecording = VoiceNote & { audio: Uint8Array };

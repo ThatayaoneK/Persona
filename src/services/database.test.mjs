@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { carryForward, deleteEntry, getEntry, getMonthlyReflection, initializeDatabase, listEntries, saveEntry, saveMonthlyReflection } from "./database.ts";
+import { carryForward, deleteEntry, getEntry, getMonthlyReflection, getVoiceAudio, initializeDatabase, listEntries, listVoiceNotes, saveEntry, saveMonthlyReflection } from "./database.ts";
 import { openTestDatabase } from "./testDatabase.mjs";
 
 const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], ...over });
@@ -71,4 +71,15 @@ test("carrying forward keeps one record with its history, in both months", async
   assert.equal(all.length, 1);
   assert.deepEqual(all[0].plannedMonths, ["2026-03", "2026-04"]);
   assert.deepEqual(all[0].history.map(item => item.id), ["u2", "u1"]);
+});
+
+test("recordings are kept exactly, and go when removed or when their entry is deleted", async () => {
+  const db = await open();
+  const note = id => ({ id, recordedAt: "2026-03-04T10:00:00.000Z", durationMs: 1500, mimeType: "audio/mp4", audio: new Uint8Array([0, 255, 7]) });
+  await saveEntry(db, entry(), [], { added: [note("v1"), note("v2")], removedIds: [] });
+  assert.deepEqual([...await getVoiceAudio(db, "v1")], [0, 255, 7]);
+  await saveEntry(db, entry(), [], { added: [], removedIds: ["v1"] });
+  assert.deepEqual((await listVoiceNotes(db, "a")).map(item => item.id), ["v2"]);
+  await deleteEntry(db, "a");
+  assert.equal(await getVoiceAudio(db, "v2"), null);
 });

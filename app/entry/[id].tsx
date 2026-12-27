@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
+import { VoiceNotes } from "@/components/VoiceNotes";
 import { Button, Choices, Confirm, DateField, Page, Section, field } from "@/components/ui";
 import { describeChanges, type EntryFields } from "@/features/archive/changes";
 import { validateEntryDraft } from "@/features/archive/validation";
@@ -9,8 +10,8 @@ import { useBack } from "@/hooks/useBack";
 import { shortDate, todayKey } from "@/lib/dates";
 import { newId } from "@/lib/ids";
 import { card, palette, text } from "@/lib/theme";
-import { deleteEntry, getEntry, saveEntry } from "@/services/database";
-import { entryKinds, entryStatuses, type ArchiveEntry, type EntryKind, type EntryStatus } from "@/types/entry";
+import { deleteEntry, getEntry, listVoiceNotes, saveEntry } from "@/services/database";
+import { entryKinds, entryStatuses, type ArchiveEntry, type EntryKind, type EntryStatus, type VoiceNote, type VoiceRecording } from "@/types/entry";
 
 const kindHints: Record<EntryKind, string> = {
   Interest: "Something you are curious about. An interest is not an unfinished task.",
@@ -45,21 +46,25 @@ function EntryForm({ id, area, kind, month }: { id: string; area?: string; kind?
   const [entry, setEntry] = useState<ArchiveEntry | null>(null);
   const [initial, setInitial] = useState<Draft>(() => blankDraft(area, kind));
   const [draft, setDraft] = useState(initial);
+  const [savedNotes, setSavedNotes] = useState<VoiceNote[]>([]);
+  const [newNotes, setNewNotes] = useState<VoiceRecording[]>([]);
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
+  const [recording, setRecording] = useState(false);
   const [load, setLoad] = useState<"loading" | "ready" | "missing" | "failed">(isNew ? "ready" : "loading");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [asking, setAsking] = useState<"delete" | "discard" | null>(null);
   const change = (next: Partial<Draft>) => { setError(""); setDraft(now => ({ ...now, ...next })); };
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || newNotes.length > 0 || removedIds.length > 0 || recording;
 
   useEffect(() => {
     if (isNew || load !== "loading") return;
     let active = true;
-    getEntry(db, id).then(found => {
+    Promise.all([getEntry(db, id), listVoiceNotes(db, id)]).then(([found, notes]) => {
       if (!active) return;
       if (!found) { setLoad("missing"); return; }
       const loaded = toDraft(found);
-      setEntry(found); setInitial(loaded); setDraft(loaded); setLoad("ready");
+      setEntry(found); setSavedNotes(notes); setInitial(loaded); setDraft(loaded); setLoad("ready");
     }).catch(() => { if (active) setLoad("failed"); });
     return () => { active = false; };
   }, [db, id, isNew, load]);
@@ -78,16 +83,23 @@ function EntryForm({ id, area, kind, month }: { id: string; area?: string; kind?
     const status = percent === 100 ? "Completed" : draft.status === "Completed" || (draft.status === "Planned" && percent > 0) ? "In progress" : draft.status;
     change({ progress: digits, status });
   }
+  function addRecording(note: VoiceRecording) {
+    setError("");
+    setNewNotes(now => [...now, note]);
+    // A recording is enough to keep a moment. The name can be changed.
+    setDraft(now => now.title.trim() ? now : { ...now, title: `Voice note, ${new Date(note.recordedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` });
+  }
   async function save() {
     const fields: EntryFields = { ...draft, title: draft.title.trim(), note: draft.note.trim(), progress: draft.progress ? Number(draft.progress) : 0, completedDate: draft.status === "Completed" ? draft.completedDate || (isNew ? draft.date : todayKey()) : "" };
     const problem = validateEntryDraft(fields);
     if (problem) { setError(problem); return; }
-    const change = entry ? describeChanges(entry, fields) : `Added as ${fields.kind.toLowerCase()} · ${fields.status}`;
+    const voiceChange = [newNotes.length && `Added ${newNotes.length} voice ${newNotes.length === 1 ? "note" : "notes"}`, removedIds.length && `Removed ${removedIds.length} voice ${removedIds.length === 1 ? "note" : "notes"}`].filter(Boolean).join(" · ");
+    const change = entry ? [describeChanges(entry, fields), voiceChange].filter(Boolean).join(" · ") : `Added as ${fields.kind.toLowerCase()} · ${fields.status}`;
     const updates = change ? [{ id: newId(), date: todayKey(), text: change }] : [];
     if (entry && !change) { goBack(); return; }
     setSaving(true); setError("");
     try {
-      await saveEntry(db, { ...fields, id: entry?.id ?? newId(), updatedAt: new Date().toISOString(), history: [], plannedMonths: isNew && month && /^\d{4}-\d{2}$/.test(month) ? [month] : [] }, updates);
+      await saveEntry(db, { ...fields, id: entry?.id ?? newId(), updatedAt: new Date().toISOString(), history: [], plannedMonths: isNew && month && /^\d{4}-\d{2}$/.test(month) ? [month] : [] }, updates, { added: newNotes, removedIds });
       goBack();
     } catch {
       setError("This entry could not be saved. Your changes are still on this screen.");
@@ -106,11 +118,13 @@ function EntryForm({ id, area, kind, month }: { id: string; area?: string; kind?
   </Page>;
 
   return <Page backLabel="Back" onBack={leave} title={isNew ? "Capture a moment" : entry?.title ?? ""}>
-    {asking === "discard" && <Confirm question="Leave without saving?" detail="What you typed on this screen will be lost." action="Discard changes" cancel="Keep editing" onConfirm={goBack} onCancel={() => setAsking(null)} />}
+    {asking === "discard" && <Confirm question="Leave without saving?" detail="Anything you typed or recorded here since you last saved will be lost." action="Discard changes" cancel="Keep editing" onConfirm={goBack} onCancel={() => setAsking(null)} />}
     <Text style={text.label}>Title</Text>
     <TextInput accessibilityLabel="Title" value={draft.title} onChangeText={title => change({ title })} maxLength={100} placeholder="Give this moment a name" placeholderTextColor={palette.muted} style={field} />
     <Text style={text.label}>Notes</Text>
     <TextInput accessibilityLabel="Notes" value={draft.note} onChangeText={note => change({ note })} multiline textAlignVertical="top" placeholder="What would you like to remember?" placeholderTextColor={palette.muted} style={[field, { minHeight: 120, paddingTop: 12 }]} />
+    <VoiceNotes notes={[...savedNotes.filter(note => !removedIds.includes(note.id)), ...newNotes]} onAdd={addRecording} onRecording={setRecording}
+      onRemove={noteId => { if (newNotes.some(note => note.id === noteId)) setNewNotes(now => now.filter(note => note.id !== noteId)); else setRemovedIds(now => [...now, noteId]); }} />
     <DateField label="Date" value={draft.date} onChange={date => change({ date })} />
     {(hasSchedule(draft.kind) || !!draft.startDate || !!draft.targetDate) && <>
       <DateField optional label="Start date" value={draft.startDate} onChange={startDate => change({ startDate })} />
@@ -126,11 +140,11 @@ function EntryForm({ id, area, kind, month }: { id: string; area?: string; kind?
     <Text style={text.label}>Progress percentage</Text>
     <TextInput accessibilityLabel="Progress percentage" value={draft.progress} onChangeText={setProgress} keyboardType="number-pad" inputMode="numeric" style={field} />
     {!!error && <Text accessibilityRole="alert" style={text.error}>{error}</Text>}
-    <Button title={saving ? "Saving…" : isNew ? "Save private entry" : "Save changes"} disabled={saving} onPress={() => void save()} />
+    <Button title={saving ? "Saving…" : recording ? "Stop recording to save" : isNew ? "Save private entry" : "Save changes"} disabled={saving || recording} onPress={() => void save()} />
     {entry && <>
       <Section title="Activity history"><View style={card}>{entry.history.map((item, i) => <Text key={item.id} style={[text.body, { padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: palette.line }]}><Text style={text.label}>{shortDate(item.date)}</Text> · {item.text}</Text>)}</View></Section>
       {asking === "delete"
-        ? <Confirm question="Delete this entry?" detail="This also removes its history from this device. It can’t be undone." action="Delete entry" cancel="Keep it" onConfirm={() => void remove()} onCancel={() => setAsking(null)} />
+        ? <Confirm question="Delete this entry?" detail="This also removes its history and voice notes from this device. It can’t be undone." action="Delete entry" cancel="Keep it" onConfirm={() => void remove()} onCancel={() => setAsking(null)} />
         : <Button tone="plain" icon="trash-outline" title="Delete entry" onPress={() => setAsking("delete")} />}
     </>}
   </Page>;

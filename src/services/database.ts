@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from "expo-sqlite";
-import type { ArchiveEntry, HistoryItem } from "@/types/entry";
+import type { ArchiveEntry, HistoryItem, VoiceNote, VoiceRecording } from "@/types/entry";
 
 export type MonthlyReflection = { id: string; month: string; note: string; updatedAt: string };
 type EntryRow = Omit<ArchiveEntry, "history" | "updatedAt" | "startDate" | "targetDate" | "completedDate" | "plannedMonths"> & { updated_at: string; start_date: string; target_date: string; completed_date: string };
@@ -25,6 +25,11 @@ const migrations = [
      entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE, month TEXT NOT NULL,
      PRIMARY KEY (entry_id, month)
    );`,
+  `CREATE TABLE voice_entries (
+     id TEXT PRIMARY KEY NOT NULL, entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+     recorded_at TEXT NOT NULL, duration_ms INTEGER NOT NULL, mime_type TEXT NOT NULL, audio BLOB NOT NULL
+   );
+   CREATE INDEX voice_entries_entry ON voice_entries (entry_id);`,
 ];
 
 export async function initializeDatabase(db: SQLiteDatabase) {
@@ -66,8 +71,10 @@ export async function getEntry(db: SQLiteDatabase, id: string): Promise<ArchiveE
   return toEntry(row, history, plans.map(item => item.month));
 }
 
-/** Saves an entry and appends to its history. Existing history is never rewritten. */
-export async function saveEntry(db: SQLiteDatabase, entry: ArchiveEntry, updates: HistoryItem[]) {
+export type VoiceChanges = { added: VoiceRecording[]; removedIds: string[] };
+
+/** Saves an entry and appends to its history, all or nothing. Existing history is never rewritten. */
+export async function saveEntry(db: SQLiteDatabase, entry: ArchiveEntry, updates: HistoryItem[], voice: VoiceChanges = { added: [], removedIds: [] }) {
   await db.withTransactionAsync(async () => {
     await db.runAsync(
       `INSERT INTO entries (${entryColumns}, sync_state)
@@ -80,6 +87,8 @@ export async function saveEntry(db: SQLiteDatabase, entry: ArchiveEntry, updates
       entry.progress, entry.date, entry.updatedAt, entry.startDate, entry.targetDate, entry.completedDate,
     );
     for (const month of entry.plannedMonths) await addPlannedMonth(db, entry.id, month);
+    for (const note of voice.added) await db.runAsync("INSERT INTO voice_entries (id, entry_id, recorded_at, duration_ms, mime_type, audio) VALUES (?, ?, ?, ?, ?, ?)", note.id, entry.id, note.recordedAt, note.durationMs, note.mimeType, note.audio);
+    for (const id of voice.removedIds) await db.runAsync("DELETE FROM voice_entries WHERE id = ? AND entry_id = ?", id, entry.id);
     await addUpdates(db, entry.id, updates);
   });
 }
@@ -105,8 +114,17 @@ export async function deleteEntry(db: SQLiteDatabase, id: string): Promise<void>
   await db.withTransactionAsync(async () => {
     await db.runAsync("DELETE FROM activity_updates WHERE entry_id = ?", id);
     await db.runAsync("DELETE FROM month_plans WHERE entry_id = ?", id);
+    await db.runAsync("DELETE FROM voice_entries WHERE entry_id = ?", id);
     await db.runAsync("DELETE FROM entries WHERE id = ?", id);
   });
+}
+
+/** Recordings kept with an entry, without their audio, which can be large. */
+export async function listVoiceNotes(db: SQLiteDatabase, entryId: string): Promise<VoiceNote[]> {
+  return db.getAllAsync<VoiceNote>("SELECT id, recorded_at AS recordedAt, duration_ms AS durationMs, mime_type AS mimeType FROM voice_entries WHERE entry_id = ? ORDER BY recorded_at", entryId);
+}
+export async function getVoiceAudio(db: SQLiteDatabase, id: string): Promise<Uint8Array | null> {
+  return (await db.getFirstAsync<{ audio: Uint8Array }>("SELECT audio FROM voice_entries WHERE id = ?", id))?.audio ?? null;
 }
 
 export async function saveMonthlyReflection(db: SQLiteDatabase, month: string, note: string): Promise<MonthlyReflection> {
