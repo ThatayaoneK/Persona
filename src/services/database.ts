@@ -139,6 +139,10 @@ export async function saveMonthlyReflection(db: SQLiteDatabase, month: string, n
   return reflection;
 }
 
+export async function listMonthlyReflections(db: SQLiteDatabase): Promise<MonthlyReflection[]> {
+  return db.getAllAsync<MonthlyReflection>("SELECT id, month, note, updated_at AS updatedAt FROM monthly_reflections ORDER BY month");
+}
+
 export async function getMonthlyReflection(db: SQLiteDatabase, month: string): Promise<MonthlyReflection | null> {
   return db.getFirstAsync<MonthlyReflection>("SELECT id, month, note, updated_at AS updatedAt FROM monthly_reflections WHERE month = ?", month);
 }

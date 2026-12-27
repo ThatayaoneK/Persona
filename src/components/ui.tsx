@@ -113,3 +113,10 @@ export function TimeStepper({ label, value, onChange }: { label: string; value: 
     <IconButton icon="add" label={`${label} later`} onPress={() => step(30)} />
   </View>;
 }
+
+export function CheckRow({ title, detail, checked, onChange }: { title: string; detail?: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return <Pressable accessibilityRole="checkbox" accessibilityLabel={detail ? `${title}. ${detail}` : title} accessibilityState={{ checked }} onPress={() => onChange(!checked)} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingVertical: 8 }}>
+    <Ionicons name={checked ? "checkbox" : "square-outline"} size={23} color={checked ? palette.green : palette.muted} />
+    <View style={{ flex: 1, gap: 2 }}><Text style={text.label}>{title}</Text>{!!detail && <Text style={text.small}>{detail}</Text>}</View>
+  </Pressable>;
+}
