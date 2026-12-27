@@ -3,7 +3,7 @@ import { AppState, Platform } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import type { Session } from "@supabase/supabase-js";
 import { DifferentAccountError, countUnsynced, getAccountLink, linkAccount, onArchiveChange, syncArchive, unlinkAccount, type SyncCounts } from "@/services/sync";
-import { SignInNeededError, accountProblem, accountTransport, accountsAvailable, currentSession, deleteAccount, emailLink, supabase } from "@/services/supabase";
+import { AccountGoneError, SignInNeededError, accountProblem, accountTransport, accountsAvailable, currentSession, deleteAccount, emailLink, supabase } from "@/services/supabase";
 
 export type SyncState = "Local only" | "Pending" | "Syncing" | "Synced" | "Needs attention";
 type Answer = { ok: boolean; message: string };
@@ -31,6 +31,10 @@ type Sync = {
   setPassword: (password: string) => Promise<Answer>;
   signOut: () => Promise<void>;
   removeAccount: () => Promise<Answer>;
+  /** Lets this archive join a different account. */
+  forgetOwner: () => Promise<Answer>;
+  /** Something that happened to the account while the person was elsewhere. */
+  notice: string;
 };
 const Context = createContext<Sync | null>(null);
 export function useSync(): Sync {
@@ -52,6 +56,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
   const [counts, setCounts] = useState<SyncCounts>({ waiting: 0, conflicts: 0 });
   const [syncing, setSyncing] = useState(false);
   const [problem, setProblem] = useState("");
+  const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
   const active = useRef<string | null>(null);
   const running = useRef(false);
@@ -89,7 +94,12 @@ export function SyncProvider({ children }: PropsWithChildren) {
       // Some pages may have arrived before the failure.
       setRevision(now => now + 1);
       // The archive was erased or the person signed out while this was running.
-      if (active.current === userId && !(error instanceof DifferentAccountError)) {
+      if (active.current === userId && error instanceof AccountGoneError) {
+        become(null);
+        await supabase().auth.signOut({ scope: "local" }).catch(() => undefined);
+        await unlinkAccount(db);
+        setNotice("Your account was deleted from another device. Your archive is still on this one.");
+      } else if (active.current === userId && !(error instanceof DifferentAccountError)) {
         setProblem(error instanceof SignInNeededError ? accountProblem(error) : "Persona could not reach your account. Your changes are safe here and will be sent later.");
         if (!(error instanceof SignInNeededError)) wait = retryAfter[Math.min(failures.current++, retryAfter.length - 1)];
       }
@@ -109,7 +119,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
       await supabase().auth.signOut({ scope: "local" });
       return { ok: false, message: error instanceof DifferentAccountError ? `This archive belongs to ${error.message}. To use another account here, make a backup, then erase this device in Settings.` : "This device could not be prepared for your account. Please try again." };
     }
-    become({ id: session.user.id, email });
+    become({ id: session.user.id, email }); setNotice("");
     await refresh();
     void run();
     return done;
@@ -156,7 +166,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
   };
   const state: SyncState = !user ? "Local only" : counts.conflicts ? "Needs attention" : syncing ? "Syncing" : problem || counts.waiting ? "Pending" : "Synced";
   return <Context.Provider value={{
-    available: accountsAvailable, ready, email: user?.email ?? null, owner: link.email, state, counts, lastSyncedAt: link.lastSyncedAt, problem, revision,
+    available: accountsAvailable, ready, email: user?.email ?? null, owner: link.email, state, counts, lastSyncedAt: link.lastSyncedAt, problem, notice, revision,
     syncNow: () => { failures.current = 0; void refresh(); void run(); },
     signIn: (email, password) => attempt(async () => {
       const { data, error } = await supabase().auth.signInWithPassword({ email, password });
@@ -192,5 +202,6 @@ export function SyncProvider({ children }: PropsWithChildren) {
       await refresh();
       return { ok: true, message: "Your account and everything in it was deleted. Your archive is still on this device." };
     }),
+    forgetOwner: () => attempt(async () => { await unlinkAccount(db); await refresh(); return done; }),
   }}>{children}</Context.Provider>;
 }

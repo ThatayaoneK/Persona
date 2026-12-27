@@ -13,14 +13,15 @@ Updated 27 December 2026. "Verified" means exercised in Chromium against the exp
 | Wrapped: any year, seven sections, month counts, consent-based sharing | `src/features/wrapped` | Yes |
 | Professional export: five-sheet workbook and PDF from chosen Work records | `src/features/export`, `app/export-work.tsx` | Workbook yes. On the web, PDF uses the browser's print window |
 | Full backup and restore as one ZIP | `app/backup.tsx` | Yes |
-| Account: create, confirm by email, sign in, reset password, sign out, delete | `app/account.tsx`, `app/reset-password.tsx`, `src/services/supabase.ts` | Against a local stand-in for Supabase Auth, not the real service yet |
-| Sync between devices: offline edits, retries, deletions, and a choice when a record changed in two places | `src/services/sync.ts`, `src/features/sync`, `app/sync-review.tsx` | The real migration on a local Postgres, and two browsers against a local stand-in |
+| Account: create, confirm by email, sign in, reset password, sign out, delete | `app/account.tsx`, `app/reset-password.tsx`, `src/services/supabase.ts` | Sign-in, sign-out and deletion on the live project. Creating an account by email and resetting a password only against a local stand-in |
+| Sync between devices: offline edits, retries, deletions, and a choice when a record changed in two places | `src/services/sync.ts`, `src/features/sync`, `app/sync-review.tsx` | Yes, two browsers on the live project, plus the migration on a local Postgres |
 | Settings: name, light and dark appearance, erase everything, first-run welcome | `src/features/preferences` | Yes |
 
 ## Known limits
 - On the web, Persona can be open in one tab at a time. The SQLite browser storage allows a single connection. A second tab explains this.
 - Voice notes and settings do not sync. The app says so.
 - Links in account emails only work once the website address and `persona://` are on the Supabase project's list of allowed redirects.
+- On the website, a screen that was not opened before needs a connection the first time. The phone apps carry every screen.
 - "System" appearance is read when Persona opens, so a change while it is open applies the next time.
 - The local database is not separately encrypted, and the app says so.
 - The five workbook sheets (Summary, Achievements, Activities, Goals, Learning and reflections) are a best guess. The approved Canva reference was not available.
@@ -29,7 +30,7 @@ Updated 27 December 2026. "Verified" means exercised in Chromium against the exp
 Transcription and AI suggestions, evidence attachments, syncing voice notes, and phone notifications.
 
 ## Supabase
-The app points at the Persona project through `extra.supabase` in `app.json`. `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` override it. The publishable key is meant to be public; a secret key must never be added. The schema is `supabase/migrations`. **It has not been applied to the live project yet, so signing in will not sync until it is.**
+The app points at the Persona project through `extra.supabase` in `app.json`. `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` override it. The publishable key is meant to be public; a secret key must never be added. The schema is `supabase/migrations`. It was applied to the live project by hand in the SQL editor on 27 December 2026, so Supabase's own migration list does not show it. Do not apply it again.
 
 ## Data rules
 - Change the schema only by adding a step to `migrations` in `src/services/database.ts`. Never edit a released step.

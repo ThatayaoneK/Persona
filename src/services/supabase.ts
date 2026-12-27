@@ -32,6 +32,8 @@ export async function currentSession(): Promise<Session | "offline" | null> {
 
 export class SignInNeededError extends Error {}
 export class OfflineError extends Error {}
+/** The account was deleted from another device. This device's sign-in can outlive it by up to an hour. */
+export class AccountGoneError extends Error {}
 
 async function call<T>(userId: string, name: string, args?: Record<string, unknown>): Promise<T> {
   const session = await currentSession();
@@ -48,7 +50,16 @@ async function call<T>(userId: string, name: string, args?: Record<string, unkno
   } finally { clearTimeout(timer); }
 }
 export const accountTransport = (userId: string): Transport => ({
-  pull: since => call<{ more: boolean; changes: RemoteChange[] }>(userId, "pull_changes", { since }),
+  pull: async since => {
+    const page = await call<{ more: boolean; changes: RemoteChange[] }>(userId, "pull_changes", { since });
+    // An account that has sent records before always has a counter.
+    if (since > 0 && !page.changes.length) {
+      const { data, error } = await supabase().from("sync_heads").select("revision");
+      if (error) throw new OfflineError();
+      if (!data.length) throw new AccountGoneError();
+    }
+    return page;
+  },
   push: changes => call<PushResult[]>(userId, "push_changes", { changes }),
 });
 export const deleteAccount = (userId: string) => call<void>(userId, "delete_account");

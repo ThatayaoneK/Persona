@@ -23,12 +23,12 @@ Acceptance means verified behavior, not a rendered screen. Cloud work waits for 
 - Acceptance: processing failure preserves original; unknown facts remain blank; user can dismiss/edit/approve; no AI call originates in mobile code.
 
 ## Phase 4 — Identity and backend persistence
-**Depends on:** architecture approval and cloud setup. **Status:** built and tested locally. Waiting for the live Supabase project.
+**Depends on:** architecture approval and cloud setup. **Status:** done on the live project. Account emails still need a check with a real inbox.
 - Supabase Auth, Supabase Postgres, RLS and backend ownership checks, migrations.
 - Acceptance: authenticated operations work; cross-user reads/writes fail; client owner IDs are ignored; secrets stay server-side; migration and access tests pass.
 
 ## Phase 5 — Offline synchronization
-**Depends on:** Phases 1 and 4. **Status:** built and tested locally. Voice notes do not sync yet.
+**Depends on:** Phases 1 and 4. **Status:** done on the live project. Voice notes do not sync yet.
 - Durable outbox, retries, idempotency, connectivity recovery, conflict detection/resolution, sync status.
 - Acceptance: offline edits persist; reconnect syncs once; failures retain local data; conflicts cannot silently overwrite newer changes; status is visible.
 

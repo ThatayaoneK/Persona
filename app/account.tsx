@@ -20,6 +20,7 @@ export default function AccountRoute() {
   const { ready, openEmailLink } = sync;
   const [message, setMessage] = useState<{ ok: boolean; text: string }>({ ok: true, text: params.error_description ? "That link has expired or was already used. Sign in, or ask for a new one." : "" });
   const [busy, setBusy] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [removing, setRemoving] = useState(false);
   const opened = useRef("");
   useEffect(() => {
@@ -45,7 +46,10 @@ export default function AccountRoute() {
   if (!sync.ready) return <Page backLabel="Back" onBack={back} eyebrow="Persona" title="Account"><ActivityIndicator color={palette.green} /></Page>;
   if (!sync.email) return <Page backLabel="Back" onBack={back} eyebrow="Persona" title="Account" intro="An account keeps a private copy of your archive online and brings it to your other devices. Persona works without one.">
     {note}
+    {!message.text && !!sync.notice && <Text accessibilityRole="alert" style={text.link}>{sync.notice}</Text>}
     <SignInForm key={sync.owner} owner={sync.owner} busy={busy} onSubmit={(mode, email, password) => act(() => mode === "Sign in" ? sync.signIn(email, password) : sync.signUp(email, password))} onReset={email => act(() => sync.sendReset(email))} onProblem={problem => setMessage({ ok: false, text: problem })} />
+    {!!sync.owner && (leaving ? <Confirm question="Use a different account?" detail={`This archive will stop belonging to ${sync.owner}. Everything on this device will be added to the next account you sign in to here.`} action="Use a different account" cancel="Keep it as it is" onConfirm={() => { setLeaving(false); void act(sync.forgetOwner); }} onCancel={() => setLeaving(false)} />
+      : <Button tone="plain" title="Use a different account" disabled={busy} onPress={() => setLeaving(true)} />)}
   </Page>;
 
   return <Page backLabel="Back" onBack={back} eyebrow="Persona" title="Account" intro={`Signed in as ${sync.email}.`}>
