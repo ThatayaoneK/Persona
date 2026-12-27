@@ -1,0 +1,44 @@
+import { useState } from "react";
+import { Text, View } from "react-native";
+import { useSQLiteContext } from "expo-sqlite";
+import { Button, Page, Section } from "@/components/ui";
+import { BackupError, makeBackup, readBackup } from "@/features/export/backup";
+import { useBack } from "@/hooks/useBack";
+import { todayKey } from "@/lib/dates";
+import { card, text } from "@/lib/theme";
+import { exportArchive, restoreArchive } from "@/services/database";
+import { giveFile, pickFile } from "@/services/files";
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+export default function BackupRoute() {
+  const db = useSQLiteContext();
+  const back = useBack();
+  const [busy, setBusy] = useState<"" | "export" | "restore">("");
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  async function backUp() {
+    setBusy("export"); setResult(null);
+    try {
+      const archive = await exportArchive(db);
+      await giveFile(`persona-archive-${todayKey()}.zip`, makeBackup(archive, new Date().toISOString()), "application/zip");
+      setResult({ ok: true, message: `Backup made with ${plural(archive.entries.length, "entry", "entries")}, ${plural(archive.reflections.length, "monthly reflection", "monthly reflections")} and ${plural(archive.voice.length, "voice note", "voice notes")}.` });
+    } catch { setResult({ ok: false, message: "The backup could not be made. Your archive is unchanged." }); }
+    finally { setBusy(""); }
+  }
+  async function restore() {
+    setResult(null);
+    try {
+      const bytes = await pickFile(["application/zip", "application/x-zip-compressed"]);
+      if (!bytes) return;
+      setBusy("restore");
+      const { added, kept } = await restoreArchive(db, readBackup(bytes));
+      setResult({ ok: true, message: `${added ? `Restored ${plural(added, "record", "records")}.` : "Nothing new to restore."}${kept ? ` ${plural(kept, "record was", "records were")} already here and stayed as they are.` : ""}` });
+    } catch (error) { setResult({ ok: false, message: error instanceof BackupError ? error.message : "The backup could not be restored. Your archive is unchanged." }); }
+    finally { setBusy(""); }
+  }
+  return <Page backLabel="Back" onBack={back} eyebrow="Your data" title="Backup and restore" intro="Your archive lives only on this device. A backup is the way to keep a copy or move it to another one.">
+    <Section title="Make a backup"><View style={[card, { padding: 16, gap: 12 }]}><Text style={text.body}>One ZIP file with every entry, its history, your monthly reflections and voice notes. It is not encrypted, so keep it somewhere private.</Text><Button icon="download-outline" title={busy === "export" ? "Making your backup…" : "Export everything"} disabled={!!busy} onPress={() => void backUp()} /></View></Section>
+    <Section title="Restore a backup"><View style={[card, { padding: 16, gap: 12 }]}><Text style={text.body}>Adds what is missing here. Nothing already on this device is changed or removed.</Text><Button tone="plain" icon="folder-open-outline" title={busy === "restore" ? "Restoring…" : "Choose a backup file"} disabled={!!busy} onPress={() => void restore()} /></View></Section>
+    {result && <Text accessibilityRole="alert" style={result.ok ? text.link : text.error}>{result.message}</Text>}
+  </Page>;
+}

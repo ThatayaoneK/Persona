@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from "expo-sqlite";
+import type { Backup, Reflection } from "@/features/export/backup";
 import type { ArchiveEntry, HistoryItem, VoiceNote, VoiceRecording } from "@/types/entry";
 
 export type MonthlyReflection = { id: string; month: string; note: string; updatedAt: string };
@@ -76,22 +77,23 @@ export type VoiceChanges = { added: VoiceRecording[]; removedIds: string[] };
 
 /** Saves an entry and appends to its history, all or nothing. Existing history is never rewritten. */
 export async function saveEntry(db: SQLiteDatabase, entry: ArchiveEntry, updates: HistoryItem[], voice: VoiceChanges = { added: [], removedIds: [] }) {
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
-      `INSERT INTO entries (${entryColumns}, sync_state)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local_only')
-       ON CONFLICT(id) DO UPDATE SET title=excluded.title, note=excluded.note, area=excluded.area,
-       kind=excluded.kind, status=excluded.status, progress=excluded.progress, date=excluded.date,
-       updated_at=excluded.updated_at, start_date=excluded.start_date, target_date=excluded.target_date,
-       completed_date=excluded.completed_date, sync_state='local_only'`,
-      entry.id, entry.title, entry.note, entry.area, entry.kind, entry.status,
-      entry.progress, entry.date, entry.updatedAt, entry.startDate, entry.targetDate, entry.completedDate,
-    );
-    for (const month of entry.plannedMonths) await addPlannedMonth(db, entry.id, month);
-    for (const note of voice.added) await db.runAsync("INSERT INTO voice_entries (id, entry_id, recorded_at, duration_ms, mime_type, audio) VALUES (?, ?, ?, ?, ?, ?)", note.id, entry.id, note.recordedAt, note.durationMs, note.mimeType, note.audio);
-    for (const id of voice.removedIds) await db.runAsync("DELETE FROM voice_entries WHERE id = ? AND entry_id = ?", id, entry.id);
-    await addUpdates(db, entry.id, updates);
-  });
+  await db.withTransactionAsync(() => writeEntry(db, entry, updates, voice));
+}
+async function writeEntry(db: SQLiteDatabase, entry: ArchiveEntry, updates: HistoryItem[], voice: VoiceChanges) {
+  await db.runAsync(
+    `INSERT INTO entries (${entryColumns}, sync_state)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local_only')
+     ON CONFLICT(id) DO UPDATE SET title=excluded.title, note=excluded.note, area=excluded.area,
+     kind=excluded.kind, status=excluded.status, progress=excluded.progress, date=excluded.date,
+     updated_at=excluded.updated_at, start_date=excluded.start_date, target_date=excluded.target_date,
+     completed_date=excluded.completed_date, sync_state='local_only'`,
+    entry.id, entry.title, entry.note, entry.area, entry.kind, entry.status,
+    entry.progress, entry.date, entry.updatedAt, entry.startDate, entry.targetDate, entry.completedDate,
+  );
+  for (const month of entry.plannedMonths) await addPlannedMonth(db, entry.id, month);
+  for (const note of voice.added) await db.runAsync("INSERT INTO voice_entries (id, entry_id, recorded_at, duration_ms, mime_type, audio) VALUES (?, ?, ?, ?, ?, ?)", note.id, entry.id, note.recordedAt, note.durationMs, note.mimeType, note.audio);
+  for (const id of voice.removedIds) await db.runAsync("DELETE FROM voice_entries WHERE id = ? AND entry_id = ?", id, entry.id);
+  await addUpdates(db, entry.id, updates);
 }
 async function addPlannedMonth(db: SQLiteDatabase, id: string, month: string) {
   await db.runAsync("INSERT INTO month_plans (entry_id, month) VALUES (?, ?) ON CONFLICT DO NOTHING", id, month);
@@ -131,12 +133,15 @@ export async function getVoiceAudio(db: SQLiteDatabase, id: string): Promise<Uin
 export async function saveMonthlyReflection(db: SQLiteDatabase, month: string, note: string): Promise<MonthlyReflection> {
   const now = new Date().toISOString();
   const reflection = { id: `reflection-${month}`, month, note: note.trim(), updatedAt: now };
+  await writeReflection(db, reflection);
+  return reflection;
+}
+async function writeReflection(db: SQLiteDatabase, { month, note, updatedAt }: Reflection) {
   await db.runAsync(
     `INSERT INTO monthly_reflections (id, month, note, updated_at) VALUES (?, ?, ?, ?)
      ON CONFLICT(month) DO UPDATE SET note=excluded.note, updated_at=excluded.updated_at`,
-    reflection.id, reflection.month, reflection.note, reflection.updatedAt,
+    `reflection-${month}`, month, note, updatedAt,
   );
-  return reflection;
 }
 
 export async function listMonthlyReflections(db: SQLiteDatabase): Promise<MonthlyReflection[]> {
@@ -145,6 +150,26 @@ export async function listMonthlyReflections(db: SQLiteDatabase): Promise<Monthl
 
 export async function getMonthlyReflection(db: SQLiteDatabase, month: string): Promise<MonthlyReflection | null> {
   return db.getFirstAsync<MonthlyReflection>("SELECT id, month, note, updated_at AS updatedAt FROM monthly_reflections WHERE month = ?", month);
+}
+
+/** Reads the whole archive for a backup. */
+export async function exportArchive(db: SQLiteDatabase): Promise<Backup> {
+  const entries = await listEntries(db);
+  const reflections = (await listMonthlyReflections(db)).map(({ month, note, updatedAt }) => ({ month, note, updatedAt }));
+  const voice = await db.getAllAsync<Backup["voice"][number]>("SELECT id, entry_id AS entryId, recorded_at AS recordedAt, duration_ms AS durationMs, mime_type AS mimeType, audio FROM voice_entries ORDER BY recorded_at");
+  return { entries, reflections, voice };
+}
+/** Adds records that are not here yet, all or nothing. A record that exists is kept as it is, because it may be newer. */
+export async function restoreArchive(db: SQLiteDatabase, backup: Backup): Promise<{ added: number; kept: number }> {
+  const existing = new Set((await db.getAllAsync<{ id: string }>("SELECT id FROM entries")).map(row => row.id));
+  const months = new Set((await db.getAllAsync<{ month: string }>("SELECT month FROM monthly_reflections WHERE note <> ''")).map(row => row.month));
+  const entries = backup.entries.filter(entry => !existing.has(entry.id));
+  const reflections = backup.reflections.filter(item => !months.has(item.month));
+  await db.withTransactionAsync(async () => {
+    for (const entry of entries) await writeEntry(db, entry, [...entry.history].reverse(), { added: backup.voice.filter(note => note.entryId === entry.id), removedIds: [] });
+    for (const item of reflections) await writeReflection(db, item);
+  });
+  return { added: entries.length + reflections.length, kept: backup.entries.length - entries.length + backup.reflections.length - reflections.length };
 }
 
 /** Reads a saved preference, laid over its default so new options get a value. Anything unreadable falls back to the default. */

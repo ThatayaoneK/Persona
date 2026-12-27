@@ -46,6 +46,7 @@ export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timel
       <Text style={text.label}>Status</Text><Choices label="Status" values={["All", ...entryStatuses]} selected={filters.status} onSelect={value => change({ status: value })} />
     </View>}
     {!!copy[screen].add && <Button title={copy[screen].add} icon="add" onPress={add} />}
+    {screen === "Work" && entries.some(entry => entry.area === "Work") && <Button tone="plain" icon="download-outline" title="Professional export" onPress={() => router.push("/export-work")} />}
     <ArchiveStatus loading={loading} error={error} retry={() => void refresh()} />
     {!loading && !error && <>
       <Text accessibilityLiveRegion="polite" style={text.body}>{visible.length} {visible.length === 1 ? "entry" : "entries"}</Text>
