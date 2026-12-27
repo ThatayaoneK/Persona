@@ -1,7 +1,6 @@
 import type { SQLiteDatabase } from "expo-sqlite";
-import type { ArchiveEntry, EntryKind, EntryStatus, HistoryItem, Workspace } from "@/types/entry";
+import type { ArchiveEntry, HistoryItem } from "@/types/entry";
 
-export type EntryFilters = { query?: string; area?: Workspace | "All"; kind?: EntryKind | "All"; status?: EntryStatus | "All" };
 export type MonthlyReflection = { id: string; month: string; note: string; updatedAt: string };
 type EntryRow = Omit<ArchiveEntry, "history" | "updatedAt"> & { updated_at: string };
 
@@ -24,25 +23,28 @@ export async function initializeDatabase(db: SQLiteDatabase) {
   `);
 }
 
-export async function listEntries(db: SQLiteDatabase, filters: EntryFilters = {}): Promise<ArchiveEntry[]> {
-  const where: string[] = [];
-  const args: (string | number)[] = [];
-  if (filters.area && filters.area !== "All") { where.push("area = ?"); args.push(filters.area); }
-  if (filters.kind && filters.kind !== "All") { where.push("kind = ?"); args.push(filters.kind); }
-  if (filters.status && filters.status !== "All") { where.push("status = ?"); args.push(filters.status); }
-  const query = filters.query?.trim();
-  if (query) { where.push("(title LIKE ? ESCAPE '\\' OR note LIKE ? ESCAPE '\\')"); const escaped = `%${query.replace(/[\\%_]/g, "\\$&")}%`; args.push(escaped, escaped); }
-  const sql = `SELECT id, title, note, area, kind, status, progress, date, updated_at FROM entries${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY date DESC, updated_at DESC`;
-  const rows = await db.getAllAsync<EntryRow>(sql, ...args);
-  const histories = await db.getAllAsync<HistoryItem>("SELECT id, entry_id AS entryId, date, text FROM activity_updates ORDER BY date DESC, rowid DESC");
-  return rows.map(row => ({
-    id: row.id, title: row.title, note: row.note, area: row.area, kind: row.kind,
-    status: row.status, progress: row.progress, date: row.date, updatedAt: row.updated_at,
-    history: histories.filter(item => (item as HistoryItem & { entryId: string }).entryId === row.id),
-  }));
+const entryColumns = "id, title, note, area, kind, status, progress, date, updated_at";
+function toEntry({ updated_at, ...row }: EntryRow, history: HistoryItem[]): ArchiveEntry {
+  return { ...row, updatedAt: updated_at, history };
 }
 
-export async function saveEntry(db: SQLiteDatabase, entry: ArchiveEntry, updates: HistoryItem[] = entry.history) {
+/** All entries, newest first, each with its history newest first. */
+export async function listEntries(db: SQLiteDatabase): Promise<ArchiveEntry[]> {
+  const rows = await db.getAllAsync<EntryRow>(`SELECT ${entryColumns} FROM entries ORDER BY date DESC, updated_at DESC`);
+  const updates = await db.getAllAsync<HistoryItem & { entry_id: string }>("SELECT id, entry_id, date, text FROM activity_updates ORDER BY date DESC, rowid DESC");
+  const histories = new Map<string, HistoryItem[]>();
+  for (const { entry_id, ...item } of updates) histories.set(entry_id, [...(histories.get(entry_id) ?? []), item]);
+  return rows.map(row => toEntry(row, histories.get(row.id) ?? []));
+}
+
+export async function getEntry(db: SQLiteDatabase, id: string): Promise<ArchiveEntry | null> {
+  const row = await db.getFirstAsync<EntryRow>(`SELECT ${entryColumns} FROM entries WHERE id = ?`, id);
+  if (!row) return null;
+  return toEntry(row, await db.getAllAsync<HistoryItem>("SELECT id, date, text FROM activity_updates WHERE entry_id = ? ORDER BY date DESC, rowid DESC", id));
+}
+
+/** Saves an entry and appends to its history. Existing history is never rewritten. */
+export async function saveEntry(db: SQLiteDatabase, entry: ArchiveEntry, updates: HistoryItem[]) {
   await db.withTransactionAsync(async () => {
     await db.runAsync(
       `INSERT INTO entries (id, title, note, area, kind, status, progress, date, updated_at, sync_state)
@@ -54,7 +56,7 @@ export async function saveEntry(db: SQLiteDatabase, entry: ArchiveEntry, updates
       entry.progress, entry.date, entry.updatedAt,
     );
     for (const update of updates) {
-      await db.runAsync("INSERT OR IGNORE INTO activity_updates (id, entry_id, date, text) VALUES (?, ?, ?, ?)", update.id, entry.id, update.date, update.text);
+      await db.runAsync("INSERT INTO activity_updates (id, entry_id, date, text) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING", update.id, entry.id, update.date, update.text);
     }
   });
 }

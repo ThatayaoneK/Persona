@@ -1,0 +1,16 @@
+import type { ArchiveEntry } from "@/types/entry";
+
+export type EntryFields = Omit<ArchiveEntry, "id" | "history" | "updatedAt">;
+
+/** Describes an edit for the entry's history. Empty when nothing changed. */
+export function describeChanges(before: EntryFields, after: EntryFields): string {
+  const changes: string[] = [];
+  if (before.title !== after.title) changes.push(`Title: ${before.title} → ${after.title}`);
+  if (before.note !== after.note) changes.push("Updated notes");
+  if (before.area !== after.area) changes.push(`Workspace: ${before.area} → ${after.area}`);
+  if (before.kind !== after.kind) changes.push(`Type: ${before.kind} → ${after.kind}`);
+  if (before.status !== after.status) changes.push(`Status: ${before.status} → ${after.status}`);
+  if (before.progress !== after.progress) changes.push(`Progress: ${before.progress}% → ${after.progress}%`);
+  if (before.date !== after.date) changes.push(`Date: ${before.date} → ${after.date}`);
+  return changes.join(" · ");
+}

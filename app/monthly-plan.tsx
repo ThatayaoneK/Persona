@@ -1,15 +1,17 @@
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
+import { useBack } from "@/hooks/useBack";
 import { Ionicons } from "@expo/vector-icons";
 import { useArchive } from "@/hooks/useArchive";
 import { EntryCard } from "@/components/EntryCard";
-import { palette } from "@/lib/theme";
+import { palette, serif } from "@/lib/theme";
 import type { ArchiveEntry } from "@/types/entry";
 
 const month = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
 export default function MonthlyPlanRoute() {
   const router = useRouter();
+  const back = useBack();
   const { width } = useWindowDimensions();
   const wide = width >= 900;
   const { entries, loading, error, refresh } = useArchive();
@@ -24,7 +26,7 @@ export default function MonthlyPlanRoute() {
 
   return <View style={styles.root}>
     <ScrollView contentContainerStyle={[styles.content, wide && styles.contentWide]}>
-      <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
+      <Pressable accessibilityRole="button" onPress={back} style={styles.back}>
         <Ionicons name="chevron-back" size={19} color={palette.green} />
         <Text style={styles.backText}>Back to archive</Text>
       </Pressable>
@@ -62,14 +64,14 @@ const styles = StyleSheet.create({
   back: { minHeight: 42, flexDirection: "row", alignItems: "center", gap: 6 },
   backText: { color: palette.green, fontWeight: "700" },
   eyebrow: { color: palette.green, fontSize: 12, fontWeight: "700", letterSpacing: 1.3, textTransform: "uppercase", marginTop: 8 },
-  title: { color: palette.ink, fontSize: 38, lineHeight: 44, fontWeight: "600", letterSpacing: -1, fontFamily: "Source Serif 4" },
+  title: { color: palette.ink, fontSize: 38, lineHeight: 44, fontWeight: "600", letterSpacing: -1, fontFamily: serif },
   copy: { color: palette.muted, fontSize: 14, lineHeight: 22 },
   summary: { flexDirection: "row", alignItems: "center", gap: 16, padding: 18, borderRadius: 18, backgroundColor: palette.wash },
   count: { color: palette.green, fontSize: 38, fontWeight: "600" },
   summaryTitle: { color: palette.ink, fontWeight: "700", fontSize: 15 },
   summaryCopy: { color: palette.muted, fontSize: 12, lineHeight: 18, marginTop: 3 },
   panel: { borderWidth: 1, borderColor: palette.line, borderRadius: 18, backgroundColor: palette.panel, padding: 16, gap: 8 },
-  emptyTitle: { color: palette.ink, fontSize: 22, fontWeight: "600", fontFamily: "Source Serif 4" },
+  emptyTitle: { color: palette.ink, fontSize: 22, fontWeight: "600", fontFamily: serif },
   action: { minHeight: 48, borderRadius: 13, backgroundColor: palette.green, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
   actionText: { color: "white", fontWeight: "700" },
   footnote: { color: palette.muted, fontSize: 12, lineHeight: 18, marginTop: 6 },

@@ -1,2 +1,2 @@
-import { PersonaScreen } from "@/components/PersonaScreen";
-export default function PersonalRoute() { return <PersonaScreen screen="Personal" />; }
+import { ArchiveScreen } from "@/features/archive/ArchiveScreen";
+export default function PersonalRoute() { return <ArchiveScreen screen="Personal" />; }

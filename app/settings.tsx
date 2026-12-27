@@ -1,14 +1,16 @@
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
+import { useBack } from "@/hooks/useBack";
 import { Ionicons } from "@expo/vector-icons";
-import { palette } from "@/lib/theme";
+import { palette, serif } from "@/lib/theme";
 
 export default function SettingsRoute() {
   const router = useRouter();
+  const back = useBack();
   const { width } = useWindowDimensions();
   const wide = width >= 900;
   return <View style={styles.root}><ScrollView contentContainerStyle={[styles.content, wide && styles.wide]}>
-    <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}><Ionicons name="chevron-back" size={19} color={palette.green}/><Text style={styles.backText}>Back to archive</Text></Pressable>
+    <Pressable accessibilityRole="button" onPress={back} style={styles.back}><Ionicons name="chevron-back" size={19} color={palette.green}/><Text style={styles.backText}>Back to archive</Text></Pressable>
     <Text style={styles.eyebrow}>PERSONA</Text><Text style={styles.title}>Settings</Text>
     <Text style={styles.intro}>Manage the foundations of your private archive.</Text>
     <Text style={styles.section}>Your data</Text>
@@ -42,8 +44,8 @@ const styles = StyleSheet.create({
   wide: { maxWidth: 900, width: "100%", alignSelf: "center", paddingHorizontal: 36, paddingTop: 32, paddingBottom: 64 },
   back: { minHeight: 42, flexDirection: "row", alignItems: "center", gap: 6 }, backText: { color: palette.green, fontWeight: "700" },
   eyebrow: { color: palette.green, fontSize: 12, fontWeight: "700", letterSpacing: 1.4, marginTop: 8 },
-  title: { color: palette.ink, fontSize: 38, lineHeight: 44, fontWeight: "600", letterSpacing: -1, fontFamily: "Source Serif 4" },
-  intro: { color: palette.muted, fontSize: 14, lineHeight: 22 }, section: { color: palette.ink, fontSize: 20, fontWeight: "600", marginTop: 12, fontFamily: "Source Serif 4" },
+  title: { color: palette.ink, fontSize: 38, lineHeight: 44, fontWeight: "600", letterSpacing: -1, fontFamily: serif },
+  intro: { color: palette.muted, fontSize: 14, lineHeight: 22 }, section: { color: palette.ink, fontSize: 20, fontWeight: "600", marginTop: 12, fontFamily: serif },
   card: { borderWidth: 1, borderColor: palette.line, borderRadius: 18, backgroundColor: palette.panel, paddingHorizontal: 16 },
   row: { flexDirection: "row", gap: 12, paddingVertical: 16 }, divider: { borderBottomWidth: 1, borderBottomColor: palette.line },
   icon: { width: 36, height: 36, borderRadius: 11, backgroundColor: palette.wash, alignItems: "center", justifyContent: "center" },

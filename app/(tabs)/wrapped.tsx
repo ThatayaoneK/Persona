@@ -1,2 +1,2 @@
-import { PersonaScreen } from "@/components/PersonaScreen";
-export default function WrappedRoute() { return <PersonaScreen screen="Wrapped" />; }
+import { WrappedScreen } from "@/features/wrapped/WrappedScreen";
+export default function WrappedRoute() { return <WrappedScreen />; }

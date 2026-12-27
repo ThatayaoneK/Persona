@@ -1,2 +1,2 @@
-import { PersonaScreen } from "@/components/PersonaScreen";
-export default function OverviewRoute() { return <PersonaScreen screen="Overview" />; }
+import { OverviewScreen } from "@/features/overview/OverviewScreen";
+export default function OverviewRoute() { return <OverviewScreen />; }

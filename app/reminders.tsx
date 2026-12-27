@@ -1,14 +1,14 @@
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { useRouter } from "expo-router";
+import { useBack } from "@/hooks/useBack";
 import { Ionicons } from "@expo/vector-icons";
-import { palette } from "@/lib/theme";
+import { palette, serif } from "@/lib/theme";
 
 export default function RemindersRoute() {
-  const router = useRouter();
+  const back = useBack();
   const { width } = useWindowDimensions();
   const wide = width >= 900;
   return <View style={styles.root}><ScrollView contentContainerStyle={[styles.content, wide && styles.wide]}>
-    <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}><Ionicons name="chevron-back" size={19} color={palette.green}/><Text style={styles.backText}>Back to settings</Text></Pressable>
+    <Pressable accessibilityRole="button" onPress={back} style={styles.back}><Ionicons name="chevron-back" size={19} color={palette.green}/><Text style={styles.backText}>Back to settings</Text></Pressable>
     <Text style={styles.eyebrow}>YOUR EXPERIENCE</Text><Text style={styles.title}>Reminders</Text>
     <Text style={styles.intro}>Gentle prompts can help you return to your archive when you choose. They should never turn your life into a list of overdue tasks.</Text>
     <View style={styles.card}>
@@ -33,13 +33,13 @@ const styles = StyleSheet.create({
   wide: { maxWidth: 900, width: "100%", alignSelf: "center", paddingHorizontal: 36, paddingTop: 32, paddingBottom: 64 },
   back: { minHeight: 42, flexDirection: "row", alignItems: "center", gap: 6 }, backText: { color: palette.green, fontWeight: "700" },
   eyebrow: { color: palette.green, fontSize: 12, fontWeight: "700", letterSpacing: 1.4, marginTop: 8 },
-  title: { color: palette.ink, fontSize: 38, lineHeight: 44, fontWeight: "600", letterSpacing: -1, fontFamily: "Source Serif 4" },
+  title: { color: palette.ink, fontSize: 38, lineHeight: 44, fontWeight: "600", letterSpacing: -1, fontFamily: serif },
   intro: { color: palette.muted, fontSize: 14, lineHeight: 22 },
   card: { borderWidth: 1, borderColor: palette.line, borderRadius: 18, backgroundColor: palette.wash, padding: 22, gap: 10, marginTop: 8 },
   statusIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: palette.panel, alignItems: "center", justifyContent: "center" },
-  cardTitle: { color: palette.ink, fontSize: 22, fontWeight: "600", fontFamily: "Source Serif 4" },
+  cardTitle: { color: palette.ink, fontSize: 22, fontWeight: "600", fontFamily: serif },
   copy: { color: palette.muted, fontSize: 12, lineHeight: 19 },
-  section: { color: palette.ink, fontSize: 20, fontWeight: "600", marginTop: 10, fontFamily: "Source Serif 4" },
+  section: { color: palette.ink, fontSize: 20, fontWeight: "600", marginTop: 10, fontFamily: serif },
   list: { borderWidth: 1, borderColor: palette.line, borderRadius: 18, backgroundColor: palette.panel, paddingHorizontal: 16 },
   item: { flexDirection: "row", gap: 12, paddingVertical: 16 }, divider: { borderBottomWidth: 1, borderBottomColor: palette.line },
   smallIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: palette.wash, alignItems: "center", justifyContent: "center" },

@@ -1,81 +1,131 @@
 import { useEffect, useState } from "react";
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { ActivityIndicator, Text, TextInput, View } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import { Ionicons } from "@expo/vector-icons";
-import { palette } from "@/lib/theme";
-import { deleteEntry, listEntries, saveEntry } from "@/services/database";
-import { entryKinds, entryStatuses, type ArchiveEntry, type EntryKind, type EntryStatus, type Workspace } from "@/types/entry";
+import { Button, Choices, Confirm, DateField, Page, Section, field } from "@/components/ui";
+import { describeChanges, type EntryFields } from "@/features/archive/changes";
 import { validateEntryDraft } from "@/features/archive/validation";
-const field = { minHeight: 48, borderWidth: 1, borderColor: palette.line, borderRadius: 12, paddingHorizontal: 12, color: palette.ink, backgroundColor: palette.panel } as const;
+import { useBack } from "@/hooks/useBack";
+import { shortDate, todayKey } from "@/lib/dates";
+import { newId } from "@/lib/ids";
+import { card, palette, text } from "@/lib/theme";
+import { deleteEntry, getEntry, saveEntry } from "@/services/database";
+import { entryKinds, entryStatuses, type ArchiveEntry, type EntryKind, type EntryStatus } from "@/types/entry";
+
+const kindHints: Record<EntryKind, string> = {
+  Interest: "Something you are curious about. An interest is not an unfinished task.",
+  Intention: "A direction you would like to move in.",
+  Commitment: "Something you have decided to follow through on.",
+  Activity: "Something you did or are doing.",
+  Achievement: "A milestone you reached, planned or not.",
+  Reflection: "Something you noticed about yourself or your life.",
+  Learning: "A skill, idea or lesson you are exploring.",
+};
+/** Moments that have already happened start as completed. */
+const startsCompleted = (kind: EntryKind) => kind === "Achievement" || kind === "Reflection";
+type Draft = Omit<EntryFields, "progress"> & { progress: string };
+const toDraft = ({ id: _id, history: _history, updatedAt: _updatedAt, ...entry }: ArchiveEntry): Draft => ({ ...entry, progress: String(entry.progress) });
+function blankDraft(area?: string, kindParam?: string): Draft {
+  const kind = entryKinds.find(value => value === kindParam) ?? "Activity";
+  return { title: "", note: "", area: area === "Work" ? "Work" : "Personal", kind, status: startsCompleted(kind) ? "Completed" : "Planned", progress: startsCompleted(kind) ? "100" : "0", date: todayKey() };
+}
+
 export default function EntryRoute() {
-  const { id, area: areaParam, kind: kindParam } = useLocalSearchParams<{ id: string; area?: string; kind?: string }>();
-  const db = useSQLiteContext(); const router = useRouter();
-  const { width } = useWindowDimensions();
-  const isWide = width >= 900;
-  const [entry, setEntry] = useState<ArchiveEntry | null>(null);
-  const [title, setTitle] = useState(""); const [note, setNote] = useState("");
-  const [area, setArea] = useState<Workspace>((areaParam === "Work" ? "Work" : "Personal"));
-  const [kind, setKind] = useState<EntryKind>(entryKinds.includes(kindParam as EntryKind) ? kindParam as EntryKind : "Activity");
-  const [status, setStatus] = useState<EntryStatus>("Planned"); const [progress, setProgress] = useState("0");
-  const [error, setError] = useState("");
+  const params = useLocalSearchParams<{ id: string; area?: string; kind?: string }>();
+  // A different entry gets a fresh form, so nothing typed for one can be saved to another.
+  return <EntryForm key={params.id} {...params} />;
+}
+
+function EntryForm({ id, area, kind }: { id: string; area?: string; kind?: string }) {
+  const db = useSQLiteContext();
+  const goBack = useBack();
   const isNew = id === "new";
+  const [entry, setEntry] = useState<ArchiveEntry | null>(null);
+  const [initial, setInitial] = useState<Draft>(() => blankDraft(area, kind));
+  const [draft, setDraft] = useState(initial);
+  const [load, setLoad] = useState<"loading" | "ready" | "missing" | "failed">(isNew ? "ready" : "loading");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [asking, setAsking] = useState<"delete" | "discard" | null>(null);
+  const change = (next: Partial<Draft>) => { setError(""); setDraft(now => ({ ...now, ...next })); };
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+
   useEffect(() => {
-    if (isNew) return;
+    if (isNew || load !== "loading") return;
     let active = true;
-    void listEntries(db).then(items => {
+    getEntry(db, id).then(found => {
       if (!active) return;
-      const found = items.find(item => item.id === id);
-      if (!found) { setError("This entry is not available on this device."); return; }
-      setEntry(found); setTitle(found.title); setNote(found.note); setArea(found.area); setKind(found.kind); setStatus(found.status); setProgress(String(found.progress));
-    }).catch(() => { if (active) setError("This entry could not be loaded. Try again."); });
+      if (!found) { setLoad("missing"); return; }
+      const loaded = toDraft(found);
+      setEntry(found); setInitial(loaded); setDraft(loaded); setLoad("ready");
+    }).catch(() => { if (active) setLoad("failed"); });
     return () => { active = false; };
-  }, [db, id, isNew]);
+  }, [db, id, isNew, load]);
+
+  function setStatus(status: EntryStatus) {
+    change({ status, progress: status === "Completed" ? "100" : draft.progress === "100" ? "0" : draft.progress });
+  }
+  function setKind(next: EntryKind) {
+    // Only follow the type while the status is still the one it started with.
+    const untouched = isNew && draft.status === (startsCompleted(draft.kind) ? "Completed" : "Planned");
+    change(untouched ? { kind: next, status: startsCompleted(next) ? "Completed" : "Planned", progress: startsCompleted(next) ? "100" : "0" } : { kind: next });
+  }
+  function setProgress(value: string) {
+    const digits = value.replace(/\D/g, "").slice(0, 3);
+    const percent = Number(digits);
+    const status = percent === 100 ? "Completed" : draft.status === "Completed" || (draft.status === "Planned" && percent > 0) ? "In progress" : draft.status;
+    change({ progress: digits, status });
+  }
   async function save() {
-    const pct = Number(progress);
-    const validationError = validateEntryDraft({ title, progress: pct });
-    if (validationError) { setError(validationError); return; }
-    const current = new Date(); const now = current.toISOString();
-    const date = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, "0")}-${String(current.getDate()).padStart(2, "0")}`;
-    const changes: string[] = [];
-    if (entry) {
-      if (entry.title !== title.trim()) changes.push(`Title: ${entry.title} → ${title.trim()}`);
-      if (entry.note !== note.trim()) changes.push("Updated notes");
-      if (entry.area !== area) changes.push(`Workspace: ${entry.area} → ${area}`);
-      if (entry.kind !== kind) changes.push(`Type: ${entry.kind} → ${kind}`);
-      if (entry.status !== status) changes.push(`Status: ${entry.status} → ${status}`);
-      if (entry.progress !== pct) changes.push(`Progress: ${entry.progress}% → ${pct}%`);
-    }
-    const addedUpdates = changes.length ? [{ id: `${entry?.id ?? "entry"}-${Date.now()}`, date, text: changes.join(" · ") }] : [];
-    const item: ArchiveEntry = { id: entry?.id ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`, title: title.trim(), note: note.trim(), area, kind, status, progress: pct, date: entry?.date ?? date, updatedAt: now, history: [...(entry?.history ?? [{ id: `${Date.now()}-created`, date, text: `Added as ${kind.toLowerCase()} · ${status}` }]), ...addedUpdates] };
-    setError("");
+    const fields: EntryFields = { ...draft, title: draft.title.trim(), note: draft.note.trim(), progress: draft.progress ? Number(draft.progress) : 0 };
+    const problem = validateEntryDraft(fields);
+    if (problem) { setError(problem); return; }
+    const change = entry ? describeChanges(entry, fields) : `Added as ${fields.kind.toLowerCase()} · ${fields.status}`;
+    const updates = change ? [{ id: newId(), date: todayKey(), text: change }] : [];
+    if (entry && !change) { goBack(); return; }
+    setSaving(true); setError("");
     try {
-      await saveEntry(db, item, entry ? addedUpdates : item.history);
-      router.back();
+      await saveEntry(db, { ...fields, id: entry?.id ?? newId(), updatedAt: new Date().toISOString(), history: [] }, updates);
+      goBack();
     } catch {
       setError("This entry could not be saved. Your changes are still on this screen.");
+      setSaving(false);
     }
   }
-  function updateProgress(value: string) {
-    setProgress(value);
-    const percent = Number(value);
-    if (!Number.isFinite(percent) || percent < 0 || percent > 100) return;
-    setStatus(percent === 100 ? "Completed" : percent > 0 && status === "Planned" ? "In progress" : status === "Completed" ? "In progress" : status);
+  async function remove() {
+    try { await deleteEntry(db, id); goBack(); }
+    catch { setAsking(null); setError("This entry could not be deleted. It is still in your archive."); }
   }
-  return <ScrollView style={styles.root} contentContainerStyle={[styles.content, isWide && styles.contentWide]} keyboardShouldPersistTaps="handled">
-    <Pressable onPress={() => router.back()} style={styles.back}><Ionicons name="chevron-back" size={20} color={palette.green}/><Text style={styles.backText}>Back</Text></Pressable>
-    <Text style={styles.title}>{isNew ? "Capture a moment" : title || "Entry details"}</Text>
-    {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-    <Text style={styles.label}>Title</Text><TextInput value={title} onChangeText={setTitle} maxLength={100} placeholder="Give this moment a name" placeholderTextColor={palette.muted} style={field} />
-    <Text style={styles.label}>Notes</Text><TextInput value={note} onChangeText={setNote} multiline textAlignVertical="top" placeholder="What would you like to remember?" placeholderTextColor={palette.muted} style={[field, { minHeight: 110, paddingTop: 12 }]} />
-    <Text style={styles.label}>Workspace</Text><View style={styles.row}>{(["Personal", "Work"] as const).map(value => <Choice key={value} label={value} selected={area === value} onPress={() => setArea(value)} />)}</View>
-    <Text style={styles.label}>Record type</Text><Text style={styles.hint}>{kind === "Interest" ? "Something you are curious about. An interest is not an unfinished task." : kind === "Intention" ? "A direction you would like to move in." : kind === "Commitment" ? "Something you have decided to pursue." : "Choose the kind of moment you want to keep."}</Text><View style={styles.wrap}>{entryKinds.map(value => <Choice key={value} label={value} selected={kind === value} onPress={() => setKind(value)} />)}</View>
-    <Text style={styles.label}>Status</Text><View style={styles.wrap}>{entryStatuses.map(value => <Choice key={value} label={value} selected={status === value} onPress={() => { setStatus(value); setProgress(value === "Completed" ? "100" : progress === "100" ? "0" : progress); }} />)}</View>
-    <Text style={styles.label}>Progress percentage</Text><TextInput value={progress} onChangeText={updateProgress} keyboardType="number-pad" style={field} />
-    {!isNew && <><Text style={styles.section}>Activity history</Text>{entry?.history.map(item => <Text key={item.id} style={styles.history}>{item.date} · {item.text}</Text>)}</>}
-    {!isNew && <Pressable accessibilityRole="button" onPress={() => Alert.alert("Delete this entry?", "This also removes its saved activity history from this device.", [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => { void deleteEntry(db, id).then(() => router.back()).catch(() => setError("This entry could not be deleted.")); } }])} style={styles.delete}><Text style={styles.deleteText}>Delete entry</Text></Pressable>}
-    <Pressable accessibilityRole="button" onPress={() => void save()} style={styles.save}><Text style={styles.saveText}>Save private entry</Text></Pressable>
-  </ScrollView>;
+
+  const leave = () => { if (dirty && asking !== "discard") setAsking("discard"); else goBack(); };
+  if (load !== "ready") return <Page backLabel="Back" onBack={goBack} title={load === "missing" ? "Entry not found" : load === "failed" ? "Entry not loaded" : "Opening entry"}>
+    {load === "loading" ? <ActivityIndicator color={palette.green} /> : <Text accessibilityRole="alert" style={text.body}>{load === "missing" ? "This entry is not on this device. It may have been deleted." : "This entry could not be loaded. It is still on this device."}</Text>}
+    {load === "failed" && <Button title="Try again" onPress={() => setLoad("loading")} />}
+  </Page>;
+
+  return <Page backLabel="Back" onBack={leave} title={isNew ? "Capture a moment" : entry?.title ?? ""}>
+    {asking === "discard" && <Confirm question="Leave without saving?" detail="What you typed on this screen will be lost." action="Discard changes" cancel="Keep editing" onConfirm={goBack} onCancel={() => setAsking(null)} />}
+    <Text style={text.label}>Title</Text>
+    <TextInput accessibilityLabel="Title" value={draft.title} onChangeText={title => change({ title })} maxLength={100} placeholder="Give this moment a name" placeholderTextColor={palette.muted} style={field} />
+    <Text style={text.label}>Notes</Text>
+    <TextInput accessibilityLabel="Notes" value={draft.note} onChangeText={note => change({ note })} multiline textAlignVertical="top" placeholder="What would you like to remember?" placeholderTextColor={palette.muted} style={[field, { minHeight: 120, paddingTop: 12 }]} />
+    <DateField label="Date" value={draft.date} onChange={date => change({ date })} />
+    <Text style={text.label}>Workspace</Text>
+    <Choices label="Workspace" values={["Personal", "Work"]} selected={draft.area} onSelect={value => change({ area: value })} />
+    <Text style={text.label}>Record type</Text>
+    <Choices label="Record type" values={entryKinds} selected={draft.kind} onSelect={setKind} />
+    <Text style={text.small}>{kindHints[draft.kind]}</Text>
+    <Text style={text.label}>Status</Text>
+    <Choices label="Status" values={entryStatuses} selected={draft.status} onSelect={setStatus} />
+    <Text style={text.label}>Progress percentage</Text>
+    <TextInput accessibilityLabel="Progress percentage" value={draft.progress} onChangeText={setProgress} keyboardType="number-pad" inputMode="numeric" style={field} />
+    {!!error && <Text accessibilityRole="alert" style={text.error}>{error}</Text>}
+    <Button title={saving ? "Saving…" : isNew ? "Save private entry" : "Save changes"} disabled={saving} onPress={() => void save()} />
+    {entry && <>
+      <Section title="Activity history"><View style={card}>{entry.history.map((item, i) => <Text key={item.id} style={[text.body, { padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: palette.line }]}><Text style={text.label}>{shortDate(item.date)}</Text> · {item.text}</Text>)}</View></Section>
+      {asking === "delete"
+        ? <Confirm question="Delete this entry?" detail="This also removes its history from this device. It can’t be undone." action="Delete entry" cancel="Keep it" onConfirm={() => void remove()} onCancel={() => setAsking(null)} />
+        : <Button tone="plain" icon="trash-outline" title="Delete entry" onPress={() => setAsking("delete")} />}
+    </>}
+  </Page>;
 }
-function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) { return <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={onPress} style={[styles.choice, selected && styles.choiceSelected]}><Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text></Pressable>; }
-const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: palette.paper }, content: { width: "100%", padding: 20, gap: 10, paddingBottom: 42 }, contentWide: { maxWidth: 760, alignSelf: "center", paddingHorizontal: 36, paddingTop: 32, paddingBottom: 64 }, back: { flexDirection: "row", alignItems: "center", minHeight: 44 }, backText: { color: palette.green, fontWeight: "700" }, title: { color: palette.ink, fontSize: 32, fontWeight: "600", letterSpacing: -0.8, marginBottom: 8, fontFamily: Platform.OS === "web" ? "Source Serif 4" : undefined }, label: { color: palette.ink, fontWeight: "700", marginTop: 8 }, hint: { color: palette.muted, lineHeight: 20 }, row: { flexDirection: "row", gap: 8 }, wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 }, choice: { borderWidth: 1, borderColor: palette.line, borderRadius: 20, paddingVertical: 9, paddingHorizontal: 13 }, choiceSelected: { backgroundColor: palette.wash, borderColor: palette.green }, choiceText: { color: palette.muted, fontWeight: "600" }, choiceTextSelected: { color: palette.green }, section: { color: palette.ink, fontSize: 22, fontWeight: "600", marginTop: 18 }, history: { color: palette.muted, padding: 12, backgroundColor: palette.panel, borderRadius: 10 }, save: { minHeight: 50, backgroundColor: palette.green, borderRadius: 13, alignItems: "center", justifyContent: "center", marginTop: 18 }, saveText: { color: "white", fontWeight: "700" }, delete: { minHeight: 48, borderRadius: 13, borderWidth: 1, borderColor: "#a43e32", alignItems: "center", justifyContent: "center", marginTop: 8 }, deleteText: { color: "#a43e32", fontWeight: "700" }, error: { color: "#a43e32", marginVertical: 8 } });
