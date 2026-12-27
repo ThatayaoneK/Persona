@@ -1,8 +1,8 @@
 import { useState, type PropsWithChildren, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { WIDE, card, palette, text } from "@/lib/theme";
-import { addMonths, isDateKey, longDate, monthGrid, monthLabel, monthOf, todayKey } from "@/lib/dates";
+import { addMonths, isDateKey, longDate, monthGrid, monthLabel, monthOf, timeLabel, todayKey } from "@/lib/dates";
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -96,3 +96,20 @@ const styles = StyleSheet.create({
   dateButton: { ...field, flexDirection: "row", alignItems: "center", gap: 10 },
   day: { flex: 1, height: 42, borderRadius: 10, alignItems: "center", justifyContent: "center" },
 });
+
+export function ToggleRow({ title, detail, value, onChange }: { title: string; detail?: string; value: boolean; onChange: (value: boolean) => void }) {
+  return <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 12 }}>
+    <View style={{ flex: 1, gap: 3 }}><Text style={text.label}>{title}</Text>{!!detail && <Text style={text.small}>{detail}</Text>}</View>
+    <Switch accessibilityLabel={title} value={value} onValueChange={onChange} trackColor={{ true: palette.green, false: palette.line }} thumbColor="white" />
+  </View>;
+}
+/** Steps through the day in half hours. `value` is minutes after midnight. */
+export function TimeStepper({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+  const step = (by: number) => onChange((value + by + 1440) % 1440);
+  return <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+    <Text style={[text.label, { flex: 1 }]}>{label}</Text>
+    <IconButton icon="remove" label={`${label} earlier`} onPress={() => step(-30)} />
+    <Text accessibilityLiveRegion="polite" style={[text.label, { width: 76, textAlign: "center" }]}>{timeLabel(value)}</Text>
+    <IconButton icon="add" label={`${label} later`} onPress={() => step(30)} />
+  </View>;
+}

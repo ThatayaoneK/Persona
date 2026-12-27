@@ -31,3 +31,8 @@ export function monthGrid(month: string): (string | null)[][] {
   while (cells.length % 7) cells.push(null);
   return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
 }
+/** Minutes after midnight, as a clock time. */
+export function timeLabel(at: number): string {
+  const hour = Math.floor(at / 60);
+  return `${hour % 12 || 12}:${String(at % 60).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
+}

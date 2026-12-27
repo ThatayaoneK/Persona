@@ -4,14 +4,17 @@ import { AppShell } from "@/components/AppShell";
 import { ArchiveStatus, EntryList } from "@/components/EntryList";
 import { MonthlyReflection } from "@/components/MonthlyReflection";
 import { Button, Section } from "@/components/ui";
+import { ReminderCards } from "@/features/reminders/ReminderCards";
 import { useArchive } from "@/hooks/useArchive";
-import { longDate, monthLabel, monthOf, todayKey } from "@/lib/dates";
+import { useNow } from "@/hooks/useNow";
+import { longDate, monthLabel, monthOf, toDateKey } from "@/lib/dates";
 import { card, palette, serif, text } from "@/lib/theme";
 
 export function OverviewScreen() {
   const router = useRouter();
   const { entries, loading, error, refresh } = useArchive();
-  const today = todayKey();
+  const now = useNow();
+  const today = toDateKey(now);
   const month = monthOf(today);
   const thisMonth = entries.filter(entry => monthOf(entry.date) === month).length;
   const showTimeline = (show: "all" | "inProgress" | "achievements") => router.navigate({ pathname: "/(tabs)/timeline", params: { show, request: String(Date.now()) } });
@@ -24,6 +27,7 @@ export function OverviewScreen() {
     <View style={styles.hero}><Text style={text.eyebrow}>{longDate(today)}</Text><Text accessibilityRole="header" style={text.title}>Welcome to <Text style={{ color: palette.green, fontStyle: "italic" }}>Persona.</Text></Text><Text style={text.body}>A quiet space for the moments, goals, and little things that make up your life.</Text></View>
     <ArchiveStatus loading={loading} error={error} retry={() => void refresh()} />
     {!loading && !error && <>
+      <ReminderCards entries={entries} now={now} />
       <Section title="At a glance"><View style={{ flexDirection: "row", gap: 8 }}>{stats.map(item => <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={`${item.count} ${item.label}. Show in timeline`} onPress={() => showTimeline(item.show)} style={[card, styles.stat]}><Text style={styles.number}>{item.count}</Text><Text style={text.small}>{item.label}</Text></Pressable>)}</View></Section>
       <Section title="Recent entries"><EntryList entries={entries.slice(0, 4)} empty="Your archive is ready for its first moment." /><Button tone="plain" title="View timeline" onPress={() => showTimeline("all")} /></Section>
       <View style={styles.month}><Text style={[text.eyebrow, { color: palette.onDeepMuted }]}>{monthLabel(month)}</Text><Text style={styles.monthTitle}>{thisMonth} {thisMonth === 1 ? "entry" : "entries"} this month</Text><Button tone="plain" title="Open monthly plan" onPress={() => router.push("/monthly-plan")} /></View>

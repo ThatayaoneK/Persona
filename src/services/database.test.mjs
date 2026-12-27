@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { carryForward, deleteEntry, getEntry, getMonthlyReflection, getVoiceAudio, initializeDatabase, listEntries, listVoiceNotes, saveEntry, saveMonthlyReflection } from "./database.ts";
+import { carryForward, deleteEntry, getEntry, getMonthlyReflection, getSetting, getVoiceAudio, initializeDatabase, listEntries, listVoiceNotes, saveEntry, saveMonthlyReflection, setSetting } from "./database.ts";
 import { openTestDatabase } from "./testDatabase.mjs";
 
 const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], ...over });
@@ -82,4 +82,13 @@ test("recordings are kept exactly, and go when removed or when their entry is de
   assert.deepEqual((await listVoiceNotes(db, "a")).map(item => item.id), ["v2"]);
   await deleteEntry(db, "a");
   assert.equal(await getVoiceAudio(db, "v2"), null);
+});
+
+test("settings keep their defaults for anything missing or unreadable", async () => {
+  const db = await open();
+  assert.deepEqual(await getSetting(db, "r", { a: 1, b: 2 }), { a: 1, b: 2 });
+  await setSetting(db, "r", { a: 5 });
+  assert.deepEqual(await getSetting(db, "r", { a: 1, b: 2 }), { a: 5, b: 2 });
+  db.raw.exec("UPDATE settings SET value = '{bad'");
+  assert.deepEqual(await getSetting(db, "r", { a: 1 }), { a: 1 });
 });

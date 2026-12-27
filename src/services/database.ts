@@ -30,6 +30,7 @@ const migrations = [
      recorded_at TEXT NOT NULL, duration_ms INTEGER NOT NULL, mime_type TEXT NOT NULL, audio BLOB NOT NULL
    );
    CREATE INDEX voice_entries_entry ON voice_entries (entry_id);`,
+  "CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);",
 ];
 
 export async function initializeDatabase(db: SQLiteDatabase) {
@@ -140,4 +141,18 @@ export async function saveMonthlyReflection(db: SQLiteDatabase, month: string, n
 
 export async function getMonthlyReflection(db: SQLiteDatabase, month: string): Promise<MonthlyReflection | null> {
   return db.getFirstAsync<MonthlyReflection>("SELECT id, month, note, updated_at AS updatedAt FROM monthly_reflections WHERE month = ?", month);
+}
+
+/** Reads a saved preference, laid over its default so new options get a value. Anything unreadable falls back to the default. */
+export async function getSetting<T>(db: SQLiteDatabase, key: string, fallback: T): Promise<T> {
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = ?", key);
+  if (!row) return fallback;
+  try {
+    const value: unknown = JSON.parse(row.value);
+    if (typeof value !== typeof fallback || value === null || Array.isArray(value) !== Array.isArray(fallback)) return fallback;
+    return (typeof value === "object" && !Array.isArray(value) ? { ...fallback, ...value } : value) as T;
+  } catch { return fallback; }
+}
+export async function setSetting(db: SQLiteDatabase, key: string, value: unknown): Promise<void> {
+  await db.runAsync("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, JSON.stringify(value));
 }
