@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 import { createClient, isAuthError, isAuthRetryableFetchError, type Session, type SupabaseClient } from "@supabase/supabase-js";
+import { newId } from "@/lib/ids";
 import type { PushResult, RemoteChange, Transport, VoiceTransport } from "@/types/sync";
 
 /** The publishable key only identifies the project. Row level security decides what a signed-in person can reach. Never put a secret key here. */
@@ -73,10 +74,11 @@ const voiceTransport = (userId: string): VoiceTransport => ({
     }
     return found.map(row => ({ id: row.id, entryId: row.entry_id, recordedAt: new Date(row.recorded_at).toISOString(), durationMs: row.duration_ms, mimeType: row.mime_type, deleted: row.deleted }));
   },
+  // Recordings are private, so no copy may stay in a cache after they are removed.
   async upload(note) {
     const { access_token } = await requireSession(userId);
     const response = await within(audioTimeout, signal => fetch(`${url}/storage/v1/object/${bucket}/${userId}/${note.id}`, {
-      method: "POST", signal, headers: { authorization: `Bearer ${access_token}`, apikey: publishableKey, "content-type": note.mimeType }, body: note.audio.slice().buffer,
+      method: "POST", signal, headers: { authorization: `Bearer ${access_token}`, apikey: publishableKey, "content-type": note.mimeType, "cache-control": "no-store" }, body: note.audio.slice().buffer,
     }));
     if (!response.ok) {
       const problem = await response.json().catch(() => null) as { statusCode?: string; error?: string } | null;
@@ -90,8 +92,9 @@ const voiceTransport = (userId: string): VoiceTransport => ({
   },
   async download(id) {
     const { access_token } = await requireSession(userId);
+    // Supabase's network keeps a copy of what it serves for a while, even after the file is removed. A new address each time means that copy is never served again.
     return within(audioTimeout, async signal => {
-      const response = await fetch(`${url}/storage/v1/object/authenticated/${bucket}/${userId}/${id}`, { signal, headers: { authorization: `Bearer ${access_token}`, apikey: publishableKey } });
+      const response = await fetch(`${url}/storage/v1/object/authenticated/${bucket}/${userId}/${id}?once=${newId()}`, { signal, cache: "no-store", headers: { authorization: `Bearer ${access_token}`, apikey: publishableKey } });
       if (response.ok) return new Uint8Array(await response.arrayBuffer());
       if (response.status === 404 || response.status === 400) return null;
       throw new Error("The recording could not be fetched.");
