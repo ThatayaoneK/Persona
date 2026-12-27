@@ -8,15 +8,14 @@
 - Strong types, validated inputs, clear service boundaries, centralized error handling, structured logs, and automated tests.
 
 ## Backend architecture decision
-Use Cognito for identity; API Gateway HTTP API and Lambda for application operations; PostgreSQL on RDS as the system of record, with RDS Proxy where connection load requires it; private S3 for attachments and audio. All AI and transcription calls go through backend services and a provider abstraction. Start search with PostgreSQL full-text search. Use CDK or equivalent infrastructure as code. Amplify may host the frontend/build workflow, but Amplify Data/DynamoDB must not replace PostgreSQL.
+Supabase, chosen by the product owner on 27 December 2026 in place of AWS. Supabase Auth for identity, Supabase Postgres as the system of record, and private Supabase Storage for attachments and audio when those are built. The app talks to Postgres through the functions in `supabase/migrations`. AI and transcription calls go through a server function and a provider abstraction, never from the app. Start search with PostgreSQL full-text search.
 
-No cloud resources are provisioned by this plan. Service accounts, costs, and deployment require explicit user approval.
+Stay within the free plan unless the owner approves a cost.
 
 ## Identity, authorization, and database safety
-- Map verified Cognito identity to the server-side user ID; never trust a client-supplied owner ID.
-- Check ownership in backend handlers and PostgreSQL Row Level Security (RLS).
-- Set per-request database identity safely and reset it in pooled connections to prevent context leakage.
-- Use UUIDs, parameterized SQL, validation, least privilege, and private S3 objects.
+- Use the verified Supabase Auth identity; never trust a client-supplied owner ID.
+- Check ownership with PostgreSQL Row Level Security (RLS).
+- Use UUIDs, parameterized SQL, validation, least privilege, and private storage objects.
 - Keep credentials and provider keys out of the mobile bundle.
 
 ## Data and sync
@@ -27,7 +26,7 @@ No cloud resources are provisioned by this plan. Service accounts, costs, and de
 
 ## Services
 - Backend AI provider abstraction handles transcription, categorisation, extraction, progress/achievement extraction, and summaries. User reviews suggestions before saving.
-- S3 stores file bytes; PostgreSQL stores attachment metadata and relationships.
+- Supabase Storage stores file bytes; PostgreSQL stores attachment metadata and relationships.
 - Notifications start in-app. Push requires a separate design/validation decision.
 
 ## Engineering and delivery

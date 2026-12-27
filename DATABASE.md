@@ -3,25 +3,26 @@
 ## Source of truth
 SQLite is the local mobile store. PostgreSQL is the remote source of truth. The app must remain useful offline and must not silently discard unsynced data.
 
-## Core relational entities
-- `users`: identity mapping and preferences.
-- `projects`: professional projects/clients.
-- `activities`: personal/professional records, workspace, type, status, dates, description, optional project relationship.
-- `activity_updates`: append-only dated history.
-- `reflections` and `reflection_activities`: reflection records and links to activities.
-- `evidence`: metadata and private object references; file bytes live in private S3.
-- `voice_entries`: recording/transcription metadata and storage references.
-- `reminders`: user configuration.
-- `shares` and `share_records`: explicit sharing grants and selected records.
-- `exports` and `export_files`: export jobs and generated file metadata.
+## Built
+Supabase Postgres, defined in `supabase/migrations`:
+- `entries`: one row per record. A deleted entry leaves an emptied marker so other devices learn about it.
+- `activity_updates`: append-only dated history. Devices have no right to update it.
+- `month_plans`: the months an entry was planned for or carried into.
+- `monthly_reflections`: one per month.
+- `sync_heads`: a counter per account that numbers every accepted change.
 
-Use UUID identifiers. Activity fields include owner, workspace, type, status, start date, target date, completion date, description, and optional project. Preserve activity updates rather than overwriting history. Keep evidence metadata separate from file bytes and voice metadata separate from audio objects.
+Every row has an `owner_id`, and primary keys start with it, so two people's records never collide. On the device, SQLite holds the same records plus `voice_entries`, `settings` and `deleted_entries`.
+
+## Planned, not built
+`projects`, `evidence` (metadata, with file bytes in private Supabase Storage), voice note storage and transcription, `shares`, and export history.
 
 ## Security
-Enable PostgreSQL Row Level Security. Validate ownership in application services and database policies. Derive user context from verified Cognito identity, not client input. Set/reset request context safely for pooled connections. Validate polymorphic share record references in backend logic or use typed relational links.
+Row level security limits every table to its owner, using the verified id from Supabase Auth and never an id the app sends. Signed-out callers have no rights to any table or function. The app holds only the publishable key.
 
 ## Offline synchronization
-Local records use stable client UUIDs, original timestamps, an outbox, idempotency keys, retries, server versions, conflict detection, and explicit safe resolution. Keep local changes until confirmed. Sync state values: local-only, pending, syncing, synced, needs-attention.
+Each local change gets a `change_id`. `push_changes` accepts a change only when it was based on the newest version, and recognises one it already has, so a retry is harmless. `pull_changes` returns what is newer than the device's last position. A record changed in two places keeps both versions until the person chooses. History and planned months from both sides are always kept. An archive belongs to one account until it is erased or that account is deleted.
+
+States shown: Local only, Pending, Syncing, Synced, Needs attention.
 
 ## Schema migration
 Version all SQLite and PostgreSQL schema changes. Test upgrades against existing local data. Never reset a user's local database as a migration strategy.

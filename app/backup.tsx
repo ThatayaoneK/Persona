@@ -36,7 +36,7 @@ export default function BackupRoute() {
     } catch (error) { setResult({ ok: false, message: error instanceof BackupError ? error.message : "The backup could not be restored. Your archive is unchanged." }); }
     finally { setBusy(""); }
   }
-  return <Page backLabel="Back" onBack={back} eyebrow="Your data" title="Backup and restore" intro="Your archive lives only on this device. A backup is the way to keep a copy or move it to another one.">
+  return <Page backLabel="Back" onBack={back} eyebrow="Your data" title="Backup and restore" intro="A backup is a file with everything in it, including voice notes. Use it to keep a copy or move to another device.">
     <Section title="Make a backup"><View style={[base.card, { padding: 16, gap: 12 }]}><Text style={text.body}>One ZIP file with every entry, its history, your monthly reflections and voice notes. It is not encrypted, so keep it somewhere private.</Text><Button icon="download-outline" title={busy === "export" ? "Making your backup…" : "Export everything"} disabled={!!busy} onPress={() => void backUp()} /></View></Section>
     <Section title="Restore a backup"><View style={[base.card, { padding: 16, gap: 12 }]}><Text style={text.body}>Adds what is missing here. Nothing already on this device is changed or removed.</Text><Button tone="plain" icon="folder-open-outline" title={busy === "restore" ? "Restoring…" : "Choose a backup file"} disabled={!!busy} onPress={() => void restore()} /></View></Section>
     {result && <Text accessibilityRole="alert" style={result.ok ? text.link : text.error}>{result.message}</Text>}

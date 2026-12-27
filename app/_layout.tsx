@@ -4,6 +4,7 @@ import { Stack } from "expo-router";
 import { SQLiteProvider } from "expo-sqlite";
 import { Button } from "@/components/ui";
 import { PreferencesProvider } from "@/features/preferences/Preferences";
+import { SyncProvider } from "@/features/sync/SyncProvider";
 import { palette, text } from "@/lib/theme";
 import { initializeDatabase } from "@/services/database";
 
@@ -22,9 +23,9 @@ export default function RootLayout() {
       <Button title="Try again" onPress={retry} />
     </View>;
   return <SQLiteProvider key={attempt} databaseName="persona.db" onInit={initializeDatabase} onError={onError}>
-    <PreferencesProvider><Stack screenOptions={{ headerShown: false, animation: "fade", contentStyle: { backgroundColor: palette.paper } }}>
+    <SyncProvider><PreferencesProvider><Stack screenOptions={{ headerShown: false, animation: "fade", contentStyle: { backgroundColor: palette.paper } }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="entry/[id]" />
-    </Stack></PreferencesProvider>
+    </Stack></PreferencesProvider></SyncProvider>
   </SQLiteProvider>;
 }

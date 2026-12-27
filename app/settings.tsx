@@ -6,6 +6,7 @@ import { useSQLiteContext } from "expo-sqlite";
 import { Ionicons } from "@expo/vector-icons";
 import { Button, Choices, Confirm, Page, Section, type IconName } from "@/components/ui";
 import { usePreferences } from "@/features/preferences/Preferences";
+import { useSync } from "@/features/sync/SyncProvider";
 import { useBack } from "@/hooks/useBack";
 import { base, palette, text } from "@/lib/theme";
 import { eraseEverything } from "@/services/database";
@@ -15,12 +16,13 @@ export default function SettingsRoute() {
   const router = useRouter();
   const back = useBack();
   const preferences = usePreferences();
+  const sync = useSync();
   const [name, setName] = useState(preferences.name);
   const [message, setMessage] = useState("");
   const [erasing, setErasing] = useState(false);
   const saveName = async () => setMessage(await preferences.save({ name: name.trim() }) ? "Name saved." : "Your name could not be saved.");
   async function erase() {
-    try { await eraseEverything(db); router.dismissTo("/"); preferences.reset(); }
+    try { await sync.signOut(); await eraseEverything(db); sync.syncNow(); router.dismissTo("/"); preferences.reset(); }
     catch { setErasing(false); setMessage("Your archive could not be fully erased. Please try again."); }
   }
   return <Page backLabel="Back to archive" onBack={back} eyebrow="Persona" title="Settings">
@@ -31,17 +33,20 @@ export default function SettingsRoute() {
       <Choices label="Appearance" values={["System", "Light", "Dark"]} selected={preferences.appearance} onSelect={appearance => void preferences.save({ appearance }).then(ok => { if (!ok) setMessage("The appearance could not be saved."); })} />
     </View></Section>
     {!!message && <Text accessibilityRole="alert" style={text.link}>{message}</Text>}
+    <Section title="Account"><View style={[base.card, { paddingHorizontal: 16 }]}>
+      <LinkRow icon="cloud-outline" title={sync.email ? "Account and sync" : "Sync your devices"} detail={sync.email ? `${sync.email} · ${sync.state}` : sync.owner ? `Signed out of ${sync.owner}.` : "Optional. Keep a private copy online with an account."} href="/account" last />
+    </View></Section>
     <Section title="Your archive"><View style={[base.card, { paddingHorizontal: 16 }]}>
       <LinkRow icon="notifications-outline" title="Reminders" detail="Choose gentle prompts inside Persona." href="/reminders" />
       <LinkRow icon="download-outline" title="Backup and restore" detail="Keep a copy of everything, or bring one back." href="/backup" />
       <LinkRow icon="briefcase-outline" title="Professional export" detail="Excel or PDF from the Work records you choose." href="/export-work" last />
     </View></Section>
     <Section title="Privacy"><View style={[base.card, { padding: 16, gap: 8 }]}>
-      <Text style={text.body}>Your archive is stored on this device only. There is no account, and nothing is synced or backed up for you. Persona has no analytics.</Text>
-      <Text style={text.body}>It is not separately encrypted, so anyone who can unlock this device or use this browser profile can open it.</Text>
+      <Text style={text.body}>{sync.email ? "Your archive is on this device and in your account, where only you can read it through Persona. It is not end-to-end encrypted. Voice notes stay on this device. Persona has no analytics." : "Your archive is stored on this device. Nothing is sent anywhere unless you sign in to an account. Persona has no analytics."}</Text>
+      <Text style={text.body}>The copy on this device is not separately encrypted, so anyone who can unlock this device or use this browser profile can open it.</Text>
     </View></Section>
     <Section title="Erase">
-      {erasing ? <Confirm question="Erase your whole archive?" detail="Every entry, reflection, voice note and setting on this device will be removed. It can’t be undone unless you have a backup." action="Erase everything" cancel="Keep my archive" onConfirm={() => void erase()} onCancel={() => setErasing(false)} /> : <Button tone="plain" icon="trash-outline" title="Erase everything on this device" onPress={() => setErasing(true)} />}
+      {erasing ? <Confirm question="Erase your whole archive?" detail={`Every entry, reflection, voice note and setting on this device will be removed. ${sync.email ? `You will be signed out. What reached your account stays there${sync.counts.waiting ? `, but ${sync.counts.waiting} ${sync.counts.waiting === 1 ? "change has" : "changes have"} not been sent yet` : ""}. To remove that too, delete your account first.` : "It can’t be undone unless you have a backup."}`} action="Erase everything" cancel="Keep my archive" onConfirm={() => void erase()} onCancel={() => setErasing(false)} /> : <Button tone="plain" icon="trash-outline" title="Erase everything on this device" onPress={() => setErasing(true)} />}
     </Section>
     <Text style={text.small}>Persona {Constants.expoConfig?.version ?? ""}</Text>
   </Page>;

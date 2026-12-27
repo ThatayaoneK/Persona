@@ -23,17 +23,17 @@ Acceptance means verified behavior, not a rendered screen. Cloud work waits for 
 - Acceptance: processing failure preserves original; unknown facts remain blank; user can dismiss/edit/approve; no AI call originates in mobile code.
 
 ## Phase 4 — Identity and backend persistence
-**Depends on:** architecture approval and cloud setup.
-- Cognito, API Gateway/Lambda, PostgreSQL/RDS, RLS and backend ownership checks, migrations.
+**Depends on:** architecture approval and cloud setup. **Status:** built and tested locally. Waiting for the live Supabase project.
+- Supabase Auth, Supabase Postgres, RLS and backend ownership checks, migrations.
 - Acceptance: authenticated operations work; cross-user reads/writes fail; client owner IDs are ignored; secrets stay server-side; migration and access tests pass.
 
 ## Phase 5 — Offline synchronization
-**Depends on:** Phases 1 and 4.
+**Depends on:** Phases 1 and 4. **Status:** built and tested locally. Voice notes do not sync yet.
 - Durable outbox, retries, idempotency, connectivity recovery, conflict detection/resolution, sync status.
 - Acceptance: offline edits persist; reconnect syncs once; failures retain local data; conflicts cannot silently overwrite newer changes; status is visible.
 
 ## Phase 6 — Evidence and reflection links
-**Depends on:** Phases 1, 4, 5; private S3 setup.
+**Depends on:** Phases 1, 4, 5; private Supabase Storage setup.
 - Metadata and private uploads for photos, screenshots, URLs, documents, voice notes, written reflections; link reflections to activities.
 - Acceptance: unauthorized download is denied; upload failure preserves local record; attached evidence is not labelled independently confirmed.
 
@@ -58,4 +58,4 @@ Acceptance means verified behavior, not a rendered screen. Cloud work waits for 
 - Acceptance: critical flows tested on Android/iOS; security and data integrity checks pass; production claims match verified evidence.
 
 ## External dependencies
-AWS CLI/sign-in and Amplify permissions are not currently verified. Cognito, API Gateway, Lambda, RDS/PostgreSQL, S3, AI/transcription providers, service credentials, cost approvals, and push notification architecture require setup and explicit approval. Approved Figma exports and Canva workbook reference are needed for detailed design matching.
+The backend is the Persona project on Supabase, on its free plan. AI/transcription providers, service credentials, cost approvals, and push notification architecture require setup and explicit approval. Approved Figma exports and Canva workbook reference are needed for detailed design matching.

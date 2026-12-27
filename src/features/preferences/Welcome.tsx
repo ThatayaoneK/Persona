@@ -7,7 +7,7 @@ import { base, palette, text } from "@/lib/theme";
 
 const points: { icon: IconName; title: string; detail: string }[] = [
   { icon: "leaf-outline", title: "Document your life", detail: "Keep what you do, learn, reach and notice. It is not a task list, and nothing here is ever overdue." },
-  { icon: "lock-closed-outline", title: "Private to this device", detail: "Your archive is stored here only. There is no account, and nothing is uploaded or shared unless you do it yourself." },
+  { icon: "lock-closed-outline", title: "Private by default", detail: "Your archive is stored on this device. You do not need an account. You can add one in Settings to sync your devices." },
   { icon: "download-outline", title: "Keep a copy", detail: "If you remove Persona or clear its data, your archive goes too. You can make a backup in Settings." },
 ];
 export function Welcome() {

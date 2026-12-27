@@ -31,6 +31,12 @@
       ["expo-notifications", { "defaultChannel": "persona-reminders" }],
       "expo-sqlite"
     ],
+    "extra": {
+      "supabase": {
+        "url": "https://pkeedrcpakfgpquekeow.supabase.co",
+        "publishableKey": "sb_publishable_cNiJxcDhy9VdP9Za1nK1XA_oKwn5Bfv"
+      }
+    },
     "web": { "output": "static" },
     "experiments": { "typedRoutes": true }
   }
