@@ -49,6 +49,10 @@ const migrations = [
    CREATE TABLE deleted_entries (
      id TEXT PRIMARY KEY NOT NULL, server_version INTEGER NOT NULL, change_id TEXT NOT NULL, sent_id TEXT NOT NULL
    );`,
+  // uploaded: 0 never sent, 1 may have been sent, 2 in the account. Empty audio means it has not arrived from the account yet.
+  // deleted_voice.with_entry marks recordings that went because their whole entry was deleted.
+  `ALTER TABLE voice_entries ADD COLUMN uploaded INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE deleted_voice (id TEXT PRIMARY KEY NOT NULL, entry_id TEXT NOT NULL, with_entry INTEGER NOT NULL);`,
 ];
 /** A fresh change_id, made by SQLite. */
 export const newChange = "lower(hex(randomblob(16)))";
@@ -155,7 +159,9 @@ export async function writeEntry(db: SQLiteDatabase, entry: ArchiveEntry, update
   await db.runAsync("UPDATE entries SET (server_version, sent_id) = (SELECT server_version, sent_id FROM deleted_entries d WHERE d.id = entries.id) WHERE id = ? AND id IN (SELECT id FROM deleted_entries)", entry.id);
   await db.runAsync("DELETE FROM deleted_entries WHERE id = ?", entry.id);
   for (const month of entry.plannedMonths) await addPlannedMonth(db, entry.id, month);
+  for (const note of voice.added) await db.runAsync("DELETE FROM deleted_voice WHERE id = ?", note.id);
   for (const note of voice.added) await db.runAsync("INSERT INTO voice_entries (id, entry_id, recorded_at, duration_ms, mime_type, audio) VALUES (?, ?, ?, ?, ?, ?)", note.id, entry.id, note.recordedAt, note.durationMs, note.mimeType, note.audio);
+  for (const id of voice.removedIds) await db.runAsync("INSERT INTO deleted_voice (id, entry_id, with_entry) SELECT id, entry_id, 0 FROM voice_entries WHERE id = ? AND entry_id = ? AND uploaded > 0", id, entry.id);
   for (const id of voice.removedIds) await db.runAsync("DELETE FROM voice_entries WHERE id = ? AND entry_id = ?", id, entry.id);
   await addUpdates(db, entry.id, updates);
 }
@@ -181,6 +187,7 @@ export async function deleteEntry(db: SQLiteDatabase, id: string): Promise<void>
   await change(db, async () => {
     // Remembers the deletion only when the entry may already be in the account, so other devices can be told.
     await db.runAsync(`INSERT INTO deleted_entries (id, server_version, change_id, sent_id) SELECT id, server_version, ${newChange}, sent_id FROM entries WHERE id = ? AND (server_version > 0 OR sent_id <> '')`, id);
+    await db.runAsync("INSERT INTO deleted_voice (id, entry_id, with_entry) SELECT id, entry_id, 1 FROM voice_entries WHERE entry_id = ? AND uploaded > 0", id);
     await removeEntry(db, id);
   });
 }
@@ -192,6 +199,10 @@ export async function removeEntry(db: SQLiteDatabase, id: string): Promise<void>
   await db.runAsync("DELETE FROM entries WHERE id = ?", id);
 }
 
+/** Recordings that are known here but whose audio has not arrived from the account yet. */
+export async function countMissingAudio(db: SQLiteDatabase): Promise<number> {
+  return (await db.getFirstAsync<{ n: number }>("SELECT count(*) AS n FROM voice_entries WHERE length(audio) = 0"))?.n ?? 0;
+}
 /** Recordings kept with an entry, without their audio, which can be large. */
 export async function listVoiceNotes(db: SQLiteDatabase, entryId: string): Promise<VoiceNote[]> {
   return db.getAllAsync<VoiceNote>("SELECT id, recorded_at AS recordedAt, duration_ms AS durationMs, mime_type AS mimeType FROM voice_entries WHERE entry_id = ? ORDER BY recorded_at", entryId);
@@ -236,7 +247,7 @@ export async function getMonthlyReflection(db: SQLiteDatabase, month: string): P
 export async function exportArchive(db: SQLiteDatabase): Promise<Backup> {
   const entries = await listEntries(db);
   const reflections = (await listMonthlyReflections(db)).map(({ month, note, updatedAt }) => ({ month, note, updatedAt }));
-  const voice = await db.getAllAsync<Backup["voice"][number]>("SELECT id, entry_id AS entryId, recorded_at AS recordedAt, duration_ms AS durationMs, mime_type AS mimeType, audio FROM voice_entries ORDER BY recorded_at");
+  const voice = await db.getAllAsync<Backup["voice"][number]>("SELECT id, entry_id AS entryId, recorded_at AS recordedAt, duration_ms AS durationMs, mime_type AS mimeType, audio FROM voice_entries WHERE length(audio) > 0 ORDER BY recorded_at");
   return { entries, reflections, voice };
 }
 /** Adds records that are not here yet, all or nothing. A record that exists is kept as it is, because it may be newer. */
@@ -273,7 +284,7 @@ export async function writeSetting(db: SQLiteDatabase, key: string, value: unkno
 /** Empties every table on this device. */
 export async function eraseEverything(db: SQLiteDatabase): Promise<void> {
   await transaction(db, async () => {
-    for (const table of ["deleted_entries", "voice_entries", "month_plans", "activity_updates", "entries", "monthly_reflections", "settings"]) await db.runAsync(`DELETE FROM ${table}`);
+    for (const table of ["deleted_entries", "deleted_voice", "voice_entries", "month_plans", "activity_updates", "entries", "monthly_reflections", "settings"]) await db.runAsync(`DELETE FROM ${table}`);
   });
   // Rewrites the file, so erased words do not linger in its unused space.
   await inTurn(() => db.execAsync("PRAGMA wal_checkpoint(TRUNCATE); VACUUM; PRAGMA wal_checkpoint(TRUNCATE);"));

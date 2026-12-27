@@ -42,7 +42,7 @@ export default function SettingsRoute() {
       <LinkRow icon="briefcase-outline" title="Professional export" detail="Excel or PDF from the Work records you choose." href="/export-work" last />
     </View></Section>
     <Section title="Privacy"><View style={[base.card, { padding: 16, gap: 8 }]}>
-      <Text style={text.body}>{sync.email ? "Your archive is on this device and in your account, where only you can read it through Persona. It is not end-to-end encrypted. Voice notes stay on this device. Persona has no analytics." : "Your archive is stored on this device. Nothing is sent anywhere unless you sign in to an account. Persona has no analytics."}</Text>
+      <Text style={text.body}>{sync.email ? "Your archive is on this device and in your account, where only you can read it through Persona. It is not end-to-end encrypted. Persona has no analytics." : "Your archive is stored on this device. Nothing is sent anywhere unless you sign in to an account. Persona has no analytics."}</Text>
       <Text style={text.body}>The copy on this device is not separately encrypted, so anyone who can unlock this device or use this browser profile can open it.</Text>
     </View></Section>
     <Section title="Erase">

@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 import { createClient, isAuthError, isAuthRetryableFetchError, type Session, type SupabaseClient } from "@supabase/supabase-js";
-import type { PushResult, RemoteChange, Transport } from "@/types/sync";
+import type { PushResult, RemoteChange, Transport, VoiceTransport } from "@/types/sync";
 
 /** The publishable key only identifies the project. Row level security decides what a signed-in person can reach. Never put a secret key here. */
 const project = Constants.expoConfig?.extra?.supabase as { url?: string; publishableKey?: string } | undefined;
@@ -35,20 +35,79 @@ export class OfflineError extends Error {}
 /** The account was deleted from another device. This device's sign-in can outlive it by up to an hour. */
 export class AccountGoneError extends Error {}
 
-async function call<T>(userId: string, name: string, args?: Record<string, unknown>): Promise<T> {
+async function requireSession(userId: string): Promise<Session> {
   const session = await currentSession();
   if (session === "offline") throw new OfflineError();
   if (session?.user.id !== userId) throw new SignInNeededError();
+  return session;
+}
+/** Runs a request that is given up after a while. */
+async function within<T>(ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30_000);
-  try {
-    const { data, error, status } = await supabase().rpc(name, args).abortSignal(controller.signal);
+  const timer = setTimeout(() => controller.abort(), ms);
+  try { return await work(controller.signal); } finally { clearTimeout(timer); }
+}
+async function call<T>(userId: string, name: string, args?: Record<string, unknown>): Promise<T> {
+  await requireSession(userId);
+  return within(30_000, async signal => {
+    const { data, error, status } = await supabase().rpc(name, args).abortSignal(signal);
     if (!error) return data as T;
     if (status === 0) throw new OfflineError();
     if (status === 401 || status === 403) throw new SignInNeededError();
     throw new Error(error.message);
-  } finally { clearTimeout(timer); }
+  });
 }
+
+const bucket = "voice-notes";
+const audioTimeout = 5 * 60_000;
+type VoiceRow = { id: string; entry_id: string; recorded_at: string; duration_ms: number; mime_type: string; deleted: boolean };
+const voiceTransport = (userId: string): VoiceTransport => ({
+  async list() {
+    await requireSession(userId);
+    const found: VoiceRow[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase().from("voice_notes").select("id, entry_id, recorded_at, duration_ms, mime_type, deleted").order("id").range(from, from + 999);
+      if (error) throw new Error(error.message);
+      found.push(...data);
+      if (data.length < 1000) break;
+    }
+    return found.map(row => ({ id: row.id, entryId: row.entry_id, recordedAt: new Date(row.recorded_at).toISOString(), durationMs: row.duration_ms, mimeType: row.mime_type, deleted: row.deleted }));
+  },
+  async upload(note) {
+    const { access_token } = await requireSession(userId);
+    const response = await within(audioTimeout, signal => fetch(`${url}/storage/v1/object/${bucket}/${userId}/${note.id}`, {
+      method: "POST", signal, headers: { authorization: `Bearer ${access_token}`, apikey: publishableKey, "content-type": note.mimeType }, body: note.audio.slice().buffer,
+    }));
+    if (!response.ok) {
+      const problem = await response.json().catch(() => null) as { statusCode?: string; error?: string } | null;
+      const code = Number(problem?.statusCode) || response.status;
+      // An earlier try may have stored the file before its confirmation was lost.
+      if (code !== 409) { if (code === 400 || code === 413 || code === 415) return false; throw new Error("The recording could not be sent."); }
+    }
+    const { error } = await supabase().from("voice_notes").upsert({ id: note.id, entry_id: note.entryId, recorded_at: note.recordedAt, duration_ms: Math.round(note.durationMs), mime_type: note.mimeType }, { onConflict: "owner_id,id", ignoreDuplicates: true });
+    if (error) throw new Error(error.message);
+    return true;
+  },
+  async download(id) {
+    const { access_token } = await requireSession(userId);
+    return within(audioTimeout, async signal => {
+      const response = await fetch(`${url}/storage/v1/object/authenticated/${bucket}/${userId}/${id}`, { signal, headers: { authorization: `Bearer ${access_token}`, apikey: publishableKey } });
+      if (response.ok) return new Uint8Array(await response.arrayBuffer());
+      if (response.status === 404 || response.status === 400) return null;
+      throw new Error("The recording could not be fetched.");
+    });
+  },
+  async remove(ids) {
+    await requireSession(userId);
+    for (let i = 0; i < ids.length; i += 100) {
+      const some = ids.slice(i, i + 100);
+      const { error } = await supabase().from("voice_notes").update({ deleted: true }).in("id", some);
+      if (error) throw new Error(error.message);
+      const files = await supabase().storage.from(bucket).remove(some.map(id => `${userId}/${id}`));
+      if (files.error) throw files.error;
+    }
+  },
+});
 export const accountTransport = (userId: string): Transport => ({
   pull: async since => {
     const page = await call<{ more: boolean; changes: RemoteChange[] }>(userId, "pull_changes", { since });
@@ -61,8 +120,22 @@ export const accountTransport = (userId: string): Transport => ({
     return page;
   },
   push: changes => call<PushResult[]>(userId, "push_changes", { changes }),
+  voice: voiceTransport(userId),
 });
-export const deleteAccount = (userId: string) => call<void>(userId, "delete_account");
+/** Deletes the recordings first, because deleting the account only reaches the database. */
+export async function deleteAccount(userId: string): Promise<void> {
+  await requireSession(userId);
+  const files = supabase().storage.from(bucket);
+  for (;;) {
+    const { data, error } = await files.list(userId, { limit: 100 });
+    if (error) throw error;
+    if (!data.length) break;
+    const removed = await files.remove(data.map(file => `${userId}/${file.name}`));
+    if (removed.error) throw removed.error;
+    if (!removed.data.length) throw new Error("Some recordings could not be removed.");
+  }
+  await call<void>(userId, "delete_account");
+}
 
 /** Says what went wrong with an account request in plain words. */
 export function accountProblem(error: unknown): string {

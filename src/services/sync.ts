@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from "expo-sqlite";
-import type { ArchiveEntry } from "@/types/entry";
-import type { EntryChange, OutgoingChange, PushResult, ReflectionChange, RemoteChange, Transport } from "@/types/sync";
+import type { ArchiveEntry, VoiceRecording } from "@/types/entry";
+import type { EntryChange, OutgoingChange, PushResult, ReflectionChange, RemoteChange, Transport, VoiceTransport } from "@/types/sync";
 import { addPlannedMonth, addUpdates, getEntry, getSetting, newChange, onArchiveChange, readEntryChange, readReflectionChange, removeEntry, transaction, writeEntry, writeSetting } from "./database.ts";
 
 export { onArchiveChange };
@@ -31,6 +31,9 @@ export async function unlinkAccount(db: SQLiteDatabase): Promise<void> {
   await transaction(db, async () => {
     for (const { table } of Object.values(stores)) await db.runAsync(`UPDATE ${table} SET sync_state = 'local_only', server_version = 0, sent_id = '', conflict = '', change_id = ${newChange}`);
     await db.runAsync("DELETE FROM deleted_entries");
+    await db.runAsync("DELETE FROM deleted_voice");
+    await db.runAsync("DELETE FROM voice_entries WHERE length(audio) = 0");
+    await db.runAsync("UPDATE voice_entries SET uploaded = 0");
     await db.runAsync("DELETE FROM settings WHERE key = 'account'");
   });
 }
@@ -61,7 +64,8 @@ async function applyRemote(db: SQLiteDatabase, change: RemoteChange): Promise<bo
       }
       await db.runAsync("DELETE FROM deleted_entries WHERE id = ?", change.id);
       if (change.deleted) return false;
-      // It was edited elsewhere after this device last saw it, so the newer words are brought back rather than lost.
+      // It was edited elsewhere after this device last saw it, so the newer words are brought back rather than lost, with its recordings.
+      await db.runAsync("DELETE FROM deleted_voice WHERE entry_id = ? AND with_entry = 1", change.id);
     }
   }
   const row = await syncRow(db, change.type, change.id);
@@ -79,8 +83,8 @@ async function applyRemote(db: SQLiteDatabase, change: RemoteChange): Promise<bo
   let same = false;
   if (change.type === "reflection") same = (await readReflectionChange(db, change.id))?.note === change.note;
   else if (change.deleted) {
-    // Voice notes are only on this device, so they are not removed without asking.
-    const voice = await db.getFirstAsync("SELECT 1 FROM voice_entries WHERE entry_id = ?", change.id);
+    // A recording that never reached the account is only here, so it is not removed without asking.
+    const voice = await db.getFirstAsync("SELECT 1 FROM voice_entries WHERE entry_id = ? AND uploaded < 2", change.id);
     if (clean && !voice) { await removeEntry(db, change.id); return true; }
   } else {
     // History and planned months only ever grow, so both sides' are kept.
@@ -134,6 +138,60 @@ async function settle(db: SQLiteDatabase, sent: OutgoingChange, result: PushResu
   return false;
 }
 
+type Linked = <T>(work: () => Promise<T>) => Promise<T>;
+/** Gives recordings a new identity, so they can be sent again after the account was told they were removed. */
+const renewVoice = (db: SQLiteDatabase, column: "id" | "entry_id", value: string) =>
+  db.runAsync(`UPDATE voice_entries SET id = lower(hex(randomblob(16))), uploaded = 0 WHERE ${column} = ? AND length(audio) > 0`, value);
+
+/** Matches recordings with the account. They never change once made, so each one is only ever added or removed. */
+async function syncVoice(db: SQLiteDatabase, linked: Linked, voice: VoiceTransport): Promise<SyncOutcome> {
+  let changed = false;
+  let rejected = 0;
+  const removed = (await db.getAllAsync<{ id: string }>("SELECT id FROM deleted_voice")).map(row => row.id);
+  if (removed.length) {
+    await voice.remove(removed);
+    await linked(async () => { for (const id of removed) await db.runAsync("DELETE FROM deleted_voice WHERE id = ?", id); });
+  }
+  const remote = new Map((await voice.list()).map(note => [note.id, note]));
+  await linked(async () => {
+    const local = await db.getAllAsync<{ id: string; uploaded: number; conflict: string }>("SELECT v.id, v.uploaded, e.conflict FROM voice_entries v JOIN entries e ON e.id = v.entry_id");
+    for (const note of local) {
+      const known = remote.get(note.id);
+      remote.delete(note.id);
+      if (!known) { if (note.uploaded === 2) await db.runAsync("UPDATE voice_entries SET uploaded = 1 WHERE id = ?", note.id); }
+      else if (!known.deleted) { if (note.uploaded !== 2) await db.runAsync("UPDATE voice_entries SET uploaded = 2 WHERE id = ?", note.id); }
+      // While the person is choosing between two versions of the entry, its recordings stay.
+      else if (!note.conflict) {
+        // One restored from a backup is wanted again. One that was in the account was removed on another device.
+        if (note.uploaded === 0) await renewVoice(db, "id", note.id);
+        else { await db.runAsync("DELETE FROM voice_entries WHERE id = ?", note.id); changed = true; }
+      }
+    }
+    for (const note of remote.values()) {
+      if (note.deleted) continue;
+      const { changes } = await db.runAsync(`INSERT INTO voice_entries (id, entry_id, recorded_at, duration_ms, mime_type, audio, uploaded)
+        SELECT ?, id, ?, ?, ?, x'', 2 FROM entries WHERE id = ? AND NOT EXISTS (SELECT 1 FROM deleted_voice WHERE id = ?)`, note.id, note.recordedAt, note.durationMs, note.mimeType, note.entryId, note.id);
+      if (changes) changed = true;
+    }
+  });
+  const waiting = await db.getAllAsync<{ id: string }>("SELECT v.id FROM voice_entries v JOIN entries e ON e.id = v.entry_id WHERE v.uploaded < 2 AND length(v.audio) > 0 AND e.conflict = ''");
+  for (const { id } of waiting) {
+    const note = await linked(async () => {
+      // Marked first, so removing it during the upload still tells the account.
+      await db.runAsync("UPDATE voice_entries SET uploaded = 1 WHERE id = ?", id);
+      return db.getFirstAsync<VoiceRecording & { entryId: string }>("SELECT id, entry_id AS entryId, recorded_at AS recordedAt, duration_ms AS durationMs, mime_type AS mimeType, audio FROM voice_entries WHERE id = ?", id);
+    });
+    if (!note) continue;
+    if (await voice.upload(note)) await linked(() => db.runAsync("UPDATE voice_entries SET uploaded = 2 WHERE id = ?", id));
+    else rejected++;
+  }
+  for (const { id } of await db.getAllAsync<{ id: string }>("SELECT id FROM voice_entries WHERE length(audio) = 0")) {
+    const audio = await voice.download(id);
+    if (audio?.length) { await linked(() => db.runAsync("UPDATE voice_entries SET audio = ? WHERE id = ?", audio, id)); changed = true; }
+  }
+  return { changed, rejected };
+}
+
 export type SyncOutcome = { changed: boolean; rejected: number };
 /** Reads what is new in the account, then sends what is new here. Safe to repeat after any failure. */
 export async function syncArchive(db: SQLiteDatabase, userId: string, account: Transport): Promise<SyncOutcome> {
@@ -175,6 +233,9 @@ export async function syncArchive(db: SQLiteDatabase, userId: string, account: T
       }
     });
   }
+  const voice = await syncVoice(db, work => linked(() => work()), account.voice);
+  changed ||= voice.changed;
+  rejected += voice.rejected;
   await linked(link => writeSetting(db, "account", { ...link, lastSyncedAt: new Date().toISOString() }));
   return { changed, rejected };
 }
@@ -182,7 +243,8 @@ export async function syncArchive(db: SQLiteDatabase, userId: string, account: T
 export type SyncCounts = { waiting: number; conflicts: number };
 export async function countUnsynced(db: SQLiteDatabase): Promise<SyncCounts> {
   const row = await db.getFirstAsync<SyncCounts>(`SELECT
-    (SELECT count(*) FROM entries WHERE sync_state <> 'synced' AND conflict = '') + (SELECT count(*) FROM monthly_reflections WHERE sync_state <> 'synced' AND conflict = '') + (SELECT count(*) FROM deleted_entries) AS waiting,
+    (SELECT count(*) FROM entries WHERE sync_state <> 'synced' AND conflict = '') + (SELECT count(*) FROM monthly_reflections WHERE sync_state <> 'synced' AND conflict = '') + (SELECT count(*) FROM deleted_entries) + (SELECT count(*) FROM deleted_voice)
+    + (SELECT count(*) FROM voice_entries v JOIN entries e ON e.id = v.entry_id WHERE v.uploaded < 2 AND length(v.audio) > 0 AND e.conflict = '') AS waiting,
     (SELECT count(*) FROM entries WHERE conflict <> '') + (SELECT count(*) FROM monthly_reflections WHERE conflict <> '') AS conflicts`);
   return row ?? { waiting: 0, conflicts: 0 };
 }
@@ -216,6 +278,8 @@ export async function resolveConflict(db: SQLiteDatabase, { type, mine, theirs }
     if (row?.conflict !== JSON.stringify(theirs)) throw new Error("This record changed again.");
     if (keep === "theirs" && theirs.deleted) { await removeEntry(db, mine.id); return; }
     if (keep === "theirs") await writeRemote(db, theirs);
+    // The other device also removed the recordings from the account, so the ones kept here are sent as new.
+    else if (theirs.deleted) await renewVoice(db, "entry_id", mine.id);
     // Sent again either way, so the account also gets the history written here.
     await db.runAsync(`UPDATE ${table} SET server_version = ?, conflict = '', sync_state = 'local_only', change_id = ${newChange}, sent_id = '' WHERE ${key} = ?`, theirs.version, mine.id);
   });

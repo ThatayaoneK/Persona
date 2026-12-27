@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState, Platform } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import type { Session } from "@supabase/supabase-js";
+import { countMissingAudio } from "@/services/database";
 import { DifferentAccountError, countUnsynced, getAccountLink, linkAccount, onArchiveChange, syncArchive, unlinkAccount, type SyncCounts } from "@/services/sync";
 import { AccountGoneError, SignInNeededError, accountProblem, accountTransport, accountsAvailable, currentSession, deleteAccount, emailLink, supabase } from "@/services/supabase";
 
@@ -196,6 +197,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
     signOut,
     removeAccount: () => attempt(async () => {
       if (!user) throw new SignInNeededError();
+      if (await countMissingAudio(db)) return { ok: false, message: "Some voice notes have not arrived on this device yet. Sync first, so they are not lost with the account." };
       await deleteAccount(user.id);
       await signOut();
       await unlinkAccount(db);

@@ -9,12 +9,13 @@ Supabase Postgres, defined in `supabase/migrations`:
 - `activity_updates`: append-only dated history. Devices have no right to update it.
 - `month_plans`: the months an entry was planned for or carried into.
 - `monthly_reflections`: one per month.
+- `voice_notes`: what is known about each recording. The audio is in the private `voice-notes` storage bucket, in a folder named with the owner's id.
 - `sync_heads`: a counter per account that numbers every accepted change.
 
 Every row has an `owner_id`, and primary keys start with it, so two people's records never collide. On the device, SQLite holds the same records plus `voice_entries`, `settings` and `deleted_entries`.
 
 ## Planned, not built
-`projects`, `evidence` (metadata, with file bytes in private Supabase Storage), voice note storage and transcription, `shares`, and export history.
+`projects`, `evidence` (metadata, with file bytes in private Supabase Storage), voice note transcription, `shares`, and export history.
 
 ## Security
 Row level security limits every table to its owner, using the verified id from Supabase Auth and never an id the app sends. Signed-out callers have no rights to any table or function. The app holds only the publishable key.

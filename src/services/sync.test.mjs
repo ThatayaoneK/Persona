@@ -1,6 +1,6 @@
 import test, { after, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { deleteEntry, eraseEverything, getEntry, getMonthlyReflection, initializeDatabase, listEntries, restoreArchive, saveEntry, saveMonthlyReflection } from "./database.ts";
+import { deleteEntry, eraseEverything, exportArchive, getEntry, getMonthlyReflection, getVoiceAudio, initializeDatabase, listEntries, listVoiceNotes, restoreArchive, saveEntry, saveMonthlyReflection } from "./database.ts";
 import { countUnsynced, getEntrySync, linkAccount, listConflicts, resolveConflict, syncArchive, unlinkAccount } from "./sync.ts";
 import { openTestAccounts } from "./testAccount.mjs";
 import { openTestDatabase } from "./testDatabase.mjs";
@@ -9,13 +9,14 @@ const sam = "00000000-0000-4000-8000-000000000001";
 const alex = "00000000-0000-4000-8000-000000000002";
 const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], ...over });
 const added = id => [{ id, date: "2026-03-04", text: `Update ${id}` }];
+const voice = (id = "v") => ({ id, recordedAt: "2026-03-04T10:00:00.000Z", durationMs: 1200, mimeType: "audio/webm", audio: new Uint8Array([1, 2, 3]) });
 const none = { added: [], removedIds: [] };
 
 let accounts;
 before(async () => { accounts = await openTestAccounts(); });
 after(() => accounts.pg.close());
 beforeEach(async () => {
-  await accounts.pg.exec("DELETE FROM auth.users");
+  await accounts.pg.exec("DELETE FROM auth.users; DELETE FROM storage.objects");
   await accounts.addUser(sam); await accounts.addUser(alex);
 });
 async function device(userId = sam) {
@@ -53,7 +54,7 @@ test("everything arrives when there is more than one page", async () => {
 test("a lost confirmation neither repeats the change nor looks like a conflict", async () => {
   const phone = await device();
   const real = accounts.transport(sam);
-  const lossy = { pull: real.pull, push: async changes => { await real.push(changes); throw new Error("offline"); } };
+  const lossy = { ...real, push: async changes => { await real.push(changes); throw new Error("offline"); } };
   await saveEntry(phone.db, entry(), added("u1"));
   await assert.rejects(phone.sync(lossy), /offline/);
   assert.equal((await countUnsynced(phone.db)).waiting, 1);
@@ -69,7 +70,7 @@ test("an edit made while a change is being sent is still sent next time", async 
   const phone = await device();
   const real = accounts.transport(sam);
   await saveEntry(phone.db, entry(), added("u1"));
-  await phone.sync({ pull: real.pull, push: async changes => { const answer = await real.push(changes); await saveEntry(phone.db, entry({ title: "Newer" }), added("u2")); return answer; } });
+  await phone.sync({ ...real, push: async changes => { const answer = await real.push(changes); await saveEntry(phone.db, entry({ title: "Newer" }), added("u2")); return answer; } });
   assert.equal((await countUnsynced(phone.db)).waiting, 1);
   await phone.sync();
   const laptop = await device(); await laptop.sync();
@@ -101,7 +102,7 @@ test("a race between two devices is caught by the account itself", async () => {
   await saveEntry(phone.db, entry({ title: "First" }), added("u2"));
   await saveEntry(laptop.db, entry({ title: "Second" }), added("u3"));
   const real = accounts.transport(sam);
-  await laptop.sync({ pull: async since => { const page = await real.pull(since); await phone.sync(); return page; }, push: real.push });
+  await laptop.sync({ ...real, pull: async since => { const page = await real.pull(since); await phone.sync(); return page; } });
   assert.equal((await listConflicts(laptop.db))[0].theirs.title, "First");
 });
 
@@ -141,8 +142,10 @@ test("a deletion never removes newer words or a voice note without asking", asyn
   await deleteEntry(phone.db, "a"); await phone.sync();
   assert.equal((await getEntry(phone.db, "a")).title, "Edited here");
   await saveEntry(laptop.db, entry({ title: "Edited here" }), [], { added: [{ id: "v", recordedAt: "2026-03-04T10:00:00.000Z", durationMs: 1, mimeType: "audio/webm", audio: new Uint8Array([1]) }], removedIds: [] });
-  await laptop.sync(); await phone.sync();
-  await deleteEntry(phone.db, "a"); await phone.sync(); await laptop.sync();
+  const real = accounts.transport(sam);
+  const noVoice = { ...real, voice: { ...real.voice, upload: async () => false } };
+  await laptop.sync(noVoice); await phone.sync();
+  await deleteEntry(phone.db, "a"); await phone.sync(); await laptop.sync(noVoice);
   const [conflict] = await listConflicts(laptop.db);
   assert.equal(conflict.theirs.deleted, true);
   await resolveConflict(laptop.db, conflict, "mine");
@@ -196,7 +199,7 @@ test("erasing during a sync does not let records back in", async () => {
   const { laptop } = await pair();
   const fresh = await device();
   const real = accounts.transport(sam);
-  await assert.rejects(fresh.sync({ push: real.push, pull: async since => { const page = await real.pull(since); await eraseEverything(fresh.db); return page; } }));
+  await assert.rejects(fresh.sync({ ...real, pull: async since => { const page = await real.pull(since); await eraseEverything(fresh.db); return page; } }));
   assert.deepEqual(await listEntries(fresh.db), []);
   assert.equal((await listEntries(laptop.db)).length, 1);
 });
@@ -228,4 +231,96 @@ test("deleting an account removes that person's records only", async () => {
   await accounts.as(sam, "SELECT public.delete_account()");
   assert.deepEqual((await accounts.pg.query("SELECT DISTINCT owner_id FROM public.entries")).rows, [{ owner_id: alex }]);
   assert.equal((await accounts.pg.query("SELECT 1 FROM auth.users")).rows.length, 1);
+});
+
+test("a voice note reaches another device with its audio", async () => {
+  const { phone, laptop } = await pair();
+  await saveEntry(phone.db, entry(), added("u2"), { added: [voice()], removedIds: [] });
+  assert.equal((await countUnsynced(phone.db)).waiting, 2);
+  await phone.sync(); await laptop.sync();
+  assert.deepEqual(await listVoiceNotes(laptop.db, "a"), await listVoiceNotes(phone.db, "a"));
+  assert.deepEqual([...await getVoiceAudio(laptop.db, "v")], [1, 2, 3]);
+  assert.deepEqual(await countUnsynced(phone.db), { waiting: 0, conflicts: 0 });
+  assert.equal((await laptop.sync()).changed, false);
+});
+
+test("audio that has not arrived is left out of backups and fetched next time", async () => {
+  const { phone, laptop } = await pair();
+  await saveEntry(phone.db, entry(), added("u2"), { added: [voice()], removedIds: [] });
+  await phone.sync();
+  const real = accounts.transport(sam);
+  await assert.rejects(laptop.sync({ ...real, voice: { ...real.voice, download: async () => { throw new Error("offline"); } } }), /offline/);
+  assert.equal((await getVoiceAudio(laptop.db, "v")).length, 0);
+  assert.equal((await exportArchive(laptop.db)).voice.length, 0);
+  await laptop.sync();
+  assert.equal((await getVoiceAudio(laptop.db, "v")).length, 3);
+});
+
+test("removing a voice note removes its file and the copy on other devices", async () => {
+  const { phone, laptop } = await pair();
+  await saveEntry(phone.db, entry(), added("u2"), { added: [voice(), voice("w")], removedIds: [] });
+  await phone.sync(); await laptop.sync();
+  await saveEntry(laptop.db, entry(), added("u3"), { added: [], removedIds: ["v"] });
+  await laptop.sync(); await phone.sync();
+  assert.deepEqual((await listVoiceNotes(phone.db, "a")).map(note => note.id), ["w"]);
+  await deleteEntry(phone.db, "a"); await phone.sync(); await laptop.sync();
+  assert.deepEqual(await listEntries(laptop.db), []);
+  assert.equal((await accounts.pg.query("SELECT 1 FROM storage.objects")).rows.length, 0);
+});
+
+test("removing a voice note while it is being sent still removes it from the account", async () => {
+  const { phone, laptop } = await pair();
+  await saveEntry(phone.db, entry(), added("u2"), { added: [voice()], removedIds: [] });
+  const real = accounts.transport(sam);
+  await phone.sync({ ...real, voice: { ...real.voice, upload: async note => { await real.voice.upload(note); await saveEntry(phone.db, entry(), added("u3"), { added: [], removedIds: ["v"] }); return true; } } });
+  await phone.sync(); await laptop.sync();
+  assert.deepEqual(await listVoiceNotes(laptop.db, "a"), []);
+  assert.deepEqual(await listVoiceNotes(phone.db, "a"), []);
+});
+
+test("an entry saved by newer words keeps its voice note", async () => {
+  const { phone, laptop } = await pair();
+  await saveEntry(phone.db, entry(), added("u2"), { added: [voice()], removedIds: [] });
+  await phone.sync(); await laptop.sync();
+  await saveEntry(laptop.db, entry({ title: "Newer" }), added("u3")); await laptop.sync();
+  await deleteEntry(phone.db, "a"); await phone.sync(); await laptop.sync();
+  for (const { db } of [phone, laptop]) assert.equal((await getVoiceAudio(db, "v"))?.length, 3);
+});
+
+test("keeping an entry that was deleted elsewhere keeps its voice note everywhere", async () => {
+  const { phone, laptop } = await pair();
+  await saveEntry(phone.db, entry(), added("u2"), { added: [voice()], removedIds: [] });
+  await phone.sync(); await laptop.sync();
+  await deleteEntry(phone.db, "a"); await phone.sync();
+  await saveEntry(laptop.db, entry({ title: "Newer" }), added("u3")); await laptop.sync();
+  assert.equal((await listVoiceNotes(laptop.db, "a")).length, 1);
+  await resolveConflict(laptop.db, (await listConflicts(laptop.db))[0], "mine");
+  await laptop.sync(); await phone.sync();
+  const [note] = await listVoiceNotes(phone.db, "a");
+  assert.equal((await getVoiceAudio(phone.db, note.id)).length, 3);
+});
+
+test("a voice note restored from a backup after removal is sent again", async () => {
+  const { phone, laptop } = await pair();
+  await saveEntry(phone.db, entry(), added("u2"), { added: [voice()], removedIds: [] });
+  await phone.sync();
+  const copy = await exportArchive(phone.db);
+  await deleteEntry(phone.db, "a"); await phone.sync();
+  await restoreArchive(phone.db, copy);
+  await phone.sync();
+  await resolveConflict(phone.db, (await listConflicts(phone.db))[0], "mine");
+  await phone.sync(); await laptop.sync();
+  assert.equal((await listVoiceNotes(laptop.db, "a")).length, 1);
+});
+
+test("people cannot reach each other's recordings", async () => {
+  const { phone } = await pair();
+  await saveEntry(phone.db, entry(), added("u2"), { added: [voice()], removedIds: [] });
+  await phone.sync();
+  assert.equal((await accounts.as(alex, "SELECT * FROM public.voice_notes")).length, 0);
+  assert.equal((await accounts.as(alex, "SELECT * FROM storage.objects")).length, 0);
+  assert.equal((await accounts.as(alex, "DELETE FROM storage.objects RETURNING name")).length, 0);
+  await assert.rejects(accounts.as(alex, "INSERT INTO storage.objects VALUES ('voice-notes', $1)", [`${sam}/x`]), /row-level security/);
+  await assert.rejects(accounts.as(null, "SELECT * FROM public.voice_notes"), /permission denied/);
+  await assert.rejects(accounts.as(sam, "UPDATE public.voice_notes SET entry_id = 'b'"), /permission denied/);
 });

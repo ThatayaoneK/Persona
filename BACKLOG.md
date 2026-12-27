@@ -28,7 +28,7 @@ Acceptance means verified behavior, not a rendered screen. Cloud work waits for 
 - Acceptance: authenticated operations work; cross-user reads/writes fail; client owner IDs are ignored; secrets stay server-side; migration and access tests pass.
 
 ## Phase 5 — Offline synchronization
-**Depends on:** Phases 1 and 4. **Status:** done on the live project. Voice notes do not sync yet.
+**Depends on:** Phases 1 and 4. **Status:** done on the live project. Voice notes sync is built and waits for its migration.
 - Durable outbox, retries, idempotency, connectivity recovery, conflict detection/resolution, sync status.
 - Acceptance: offline edits persist; reconnect syncs once; failures retain local data; conflicts cannot silently overwrite newer changes; status is visible.
 

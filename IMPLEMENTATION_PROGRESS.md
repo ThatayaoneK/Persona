@@ -15,11 +15,12 @@ Updated 27 December 2026. "Verified" means exercised in Chromium against the exp
 | Full backup and restore as one ZIP | `app/backup.tsx` | Yes |
 | Account: create, confirm by email, sign in, reset password, sign out, delete | `app/account.tsx`, `app/reset-password.tsx`, `src/services/supabase.ts` | Sign-in, sign-out and deletion on the live project. Creating an account by email and resetting a password only against a local stand-in |
 | Sync between devices: offline edits, retries, deletions, and a choice when a record changed in two places | `src/services/sync.ts`, `src/features/sync`, `app/sync-review.tsx` | Yes, two browsers on the live project, plus the migration on a local Postgres |
+| Voice notes between devices, in a private Supabase bucket | `src/services/sync.ts`, `src/services/supabase.ts` | Against a local stand-in, not the live project yet |
 | Settings: name, light and dark appearance, erase everything, first-run welcome | `src/features/preferences` | Yes |
 
 ## Known limits
 - On the web, Persona can be open in one tab at a time. The SQLite browser storage allows a single connection. A second tab explains this.
-- Voice notes and settings do not sync. The app says so.
+- Settings do not sync. The app says so.
 - Links in account emails only work once the website address and `persona://` are on the Supabase project's list of allowed redirects.
 - On the website, a screen that was not opened before needs a connection the first time. The phone apps carry every screen.
 - "System" appearance is read when Persona opens, so a change while it is open applies the next time.
@@ -27,10 +28,10 @@ Updated 27 December 2026. "Verified" means exercised in Chromium against the exp
 - The five workbook sheets (Summary, Achievements, Activities, Goals, Learning and reflections) are a best guess. The approved Canva reference was not available.
 
 ## Not built
-Transcription and AI suggestions, evidence attachments, syncing voice notes, and phone notifications.
+Transcription and AI suggestions, evidence attachments, and phone notifications.
 
 ## Supabase
-The app points at the Persona project through `extra.supabase` in `app.json`. `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` override it. The publishable key is meant to be public; a secret key must never be added. The schema is `supabase/migrations`. It was applied to the live project by hand in the SQL editor on 27 December 2026, so Supabase's own migration list does not show it. Do not apply it again.
+The app points at the Persona project through `extra.supabase` in `app.json`. `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` override it. The publishable key is meant to be public; a secret key must never be added. The schema is `supabase/migrations`. It was applied to the live project by hand in the SQL editor on 27 December 2026, so Supabase's own migration list does not show it. Do not apply it again. `20261227120000_voice_notes.sql` has **not** been run there yet. Until it is, voice notes stay on the device and sync reports a problem.
 
 ## Data rules
 - Change the schema only by adding a step to `migrations` in `src/services/database.ts`. Never edit a released step.

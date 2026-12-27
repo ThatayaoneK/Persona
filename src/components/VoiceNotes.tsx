@@ -58,7 +58,7 @@ export function VoiceNotes({ notes, onAdd, onRemove, onRecording }: Props) {
       ? <Button tone="danger" icon="stop" title={state === "stopping" ? "Keeping your recording…" : `Stop recording · ${clock(durationMillis)}`} disabled={state === "stopping"} onPress={() => void stop()} />
       : <Button tone="plain" icon="mic-outline" title={state === "starting" ? "Starting…" : notes.length ? "Record another" : "Record a voice note"} disabled={state === "starting"} onPress={() => void start()} />}
     {!!error && <Text accessibilityRole="alert" style={text.error}>{error}</Text>}
-    <Text style={text.small}>Recordings stay on this device with this entry. They are not turned into text.</Text>
+    <Text style={text.small}>Recordings are kept with this entry. They are not turned into text.</Text>
   </View>;
 }
 
@@ -77,6 +77,7 @@ function NoteRow({ note, active, onPlay, onRemove, disabled }: { note: VoiceNote
       try {
         const audio = "audio" in note ? note.audio : await getVoiceAudio(db, note.id);
         if (!audio) throw new Error("Missing audio");
+        if (!audio.length) { if (!stopped) { setError("Still arriving from your account. Try again after the next sync."); finished.current(false); } return; }
         const opened = await openAudio(note.id, audio, note.mimeType);
         if (stopped) { opened.release(); return; }
         release = opened.release;

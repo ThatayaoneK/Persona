@@ -6,7 +6,7 @@ import { BackupError, makeBackup, readBackup } from "@/features/export/backup";
 import { useBack } from "@/hooks/useBack";
 import { todayKey } from "@/lib/dates";
 import { base, text } from "@/lib/theme";
-import { exportArchive, restoreArchive } from "@/services/database";
+import { countMissingAudio, exportArchive, restoreArchive } from "@/services/database";
 import { giveFile, pickFile } from "@/services/files";
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
@@ -20,8 +20,9 @@ export default function BackupRoute() {
     setBusy("export"); setResult(null);
     try {
       const archive = await exportArchive(db);
+      const missing = await countMissingAudio(db);
       await giveFile(`persona-archive-${todayKey()}.zip`, makeBackup(archive, new Date().toISOString()), "application/zip");
-      setResult({ ok: true, message: `Backup made with ${plural(archive.entries.length, "entry", "entries")}, ${plural(archive.reflections.length, "monthly reflection", "monthly reflections")} and ${plural(archive.voice.length, "voice note", "voice notes")}.` });
+      setResult({ ok: true, message: `Backup made with ${plural(archive.entries.length, "entry", "entries")}, ${plural(archive.reflections.length, "monthly reflection", "monthly reflections")} and ${plural(archive.voice.length, "voice note", "voice notes")}.${missing ? ` ${plural(missing, "voice note has", "voice notes have")} not arrived from your account yet, so ${missing === 1 ? "it is" : "they are"} not in this backup.` : ""}` });
     } catch { setResult({ ok: false, message: "The backup could not be made. Your archive is unchanged." }); }
     finally { setBusy(""); }
   }
