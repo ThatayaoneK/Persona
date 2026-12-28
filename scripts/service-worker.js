@@ -26,6 +26,8 @@ function pageFor(path) {
   const clean = path.replace(/\/$/, "");
   const wanted = clean === "" ? "/index.html" : clean.endsWith(".html") ? clean : `${clean}.html`;
   if (FILES.includes(wanted)) return wanted;
+  // A file opened on its own, such as an icon.
+  if (FILES.includes(clean)) return clean;
   return /^\/entry\/[^/]+$/.test(clean) ? "/entry/[id].html" : "/+not-found.html";
 }
 self.addEventListener("fetch", event => {
