@@ -39,7 +39,7 @@ try {
   await shown(page, "button", { name: "Capture" }).click();
   await page.getByLabel("Title").fill("First moment");
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), shown(page, "button", { name: "Add photos or files" }).click()]);
-  await chooser.setFiles(join(dist, "icon-192.png"));
+  await chooser.setFiles(fileURLToPath(new URL("../public/icon-192.png", import.meta.url)));
   await shown(page, "img", { name: "Photo: icon-192.png" }).waitFor();
   await page.getByLabel("Add a link", { exact: true }).fill("example.com/page");
   await shown(page, "button", { name: "Save private entry" }).click();
