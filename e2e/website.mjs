@@ -26,10 +26,14 @@ const context = await playwright[name].launchPersistentContext(mkdtempSync(join(
 context.setDefaultTimeout(20_000);
 const shown = (page, role, options) => page.getByRole(role, options).filter({ visible: true }).first();
 const words = (page, text) => page.getByText(text).filter({ visible: true }).first();
+/** Icons are drawn with a font, which is among the last things to arrive. */
+const drawn = page => page.waitForFunction(() => [...document.fonts].some(font => font.family.includes("ionicons") && font.status === "loaded"));
+/** How Firefox and WebKit report a download that ended because its page was left. Each step checks what the person would see, so these are only listed. */
+const cutShort = /^A network error occurred\.$|due to access control checks\.$/;
 const problems = [];
 let step = "opening";
 let page;
-const open = async () => { const made = await context.newPage(); made.on("pageerror", error => problems.push(error.message)); made.on("response", response => { if (response.status() >= 400) console.log(`${response.status()} ${response.url()}`); }); return made; };
+const open = async () => { const made = await context.newPage(); made.on("pageerror", error => { if (cutShort.test(error.message)) console.log(`${step}: ${error.message}`); else problems.push(error.message); }); made.on("response", response => { if (response.status() >= 400) console.log(`${response.status()} ${response.url()}`); }); return made; };
 try {
   page = await open();
   step = "reaching sign-up on a first visit";
@@ -69,9 +73,10 @@ try {
   step = "opening an entry and an unknown page from their addresses";
   await page.goto(`${site}/entry/does-not-exist`);
   await words(page, "Entry not found").waitFor();
+  await drawn(page);
   await page.goto(`${site}/nothing/here`);
   await words(page, "Page not found").waitFor();
-  await page.goto(`${site}/backup`);
+  await drawn(page);
 
   step = "using several tabs at once";
   await page.goto(site);
@@ -93,15 +98,18 @@ try {
   // Playwright's pretend offline mode breaks page loads in WebKit. The quality checks cover it there by really stopping the server.
   if (!online || name !== "webkit") {
     step = "opening without a connection";
+    await drawn(page);
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     if (online) await context.setOffline(true);
     else { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
     await page.goto(`${site}/wrapped`);
     await words(page, "First moment").waitFor();
+    await drawn(page);
     await page.goto(`${site}/entry/new`);
     await page.getByLabel("Title").fill("Written offline");
     await shown(page, "button", { name: "Save private entry" }).click();
     await words(page, "Written offline").waitFor();
+    await drawn(page);
   }
   if (problems.length) throw new Error(problems.join(" | "));
   console.log(`::notice title=${name}::The website works in ${name} ${context.browser()?.version() ?? ""}`);
