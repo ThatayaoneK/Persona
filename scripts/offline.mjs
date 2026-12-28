@@ -24,7 +24,7 @@ if (packaged.length) {
   }
   rmSync(join(dist, "assets/node_modules"), { recursive: true });
 }
-// Cloudflare Pages answers unknown addresses with 404.html. Every entry shares one page, whose exported name has brackets
+// Cloudflare answers unknown addresses with 404.html. Every entry shares one page, whose exported name has brackets
 // that its rules cannot use. public/_redirects points entries at this copy.
 copyFileSync(join(dist, "+not-found.html"), join(dist, "404.html"));
 copyFileSync(join(dist, "entry/[id].html"), join(dist, "entry-page.html"));
