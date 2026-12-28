@@ -35,6 +35,9 @@ Relevant flows need loading, empty, error, offline, and confirmation states. Do 
 ## Life threads
 Timeline or the computer menu → Life threads → start one with a name → choose entries or write something new → read its story in order. An entry can be in several threads or none. Deleting a thread keeps its entries. A thread has no progress, target or score.
 
+## Professional profile and case studies
+Work → Professional profile → write a headline and a few lines → tick finished Work records → see exactly what the page will say → print or save as PDF. Notes are left out unless chosen. Work → Professional export → "Case study" does the same for one project. Personal entries are never offered, and nothing is ticked in advance.
+
 ## Memories
 Overview shows one earlier moment under "Worth remembering", with why it is there, such as "One year ago this week". It stays for the day, week or month the person chose in Reminders and memories. What is open, paused or let go is never brought back. "Don't bring this back" on the card, or the switch in Edit, leaves an entry out.
 

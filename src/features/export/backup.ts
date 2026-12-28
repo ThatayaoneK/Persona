@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, Zip, ZipDeflate, ZipPassThrough, type ZipInputFile } from "fflate";
 import { isDateKey } from "../../lib/dates.ts";
-import { entryKinds, entryStatuses, noDetails, type ArchiveEntry, type VoiceNote } from "../../types/entry.ts";
+import { entryKinds, entryStatuses, isMoment, noDetails, type ArchiveEntry, type VoiceNote } from "../../types/entry.ts";
 import { DamagedZipError, openZip, type ByteSource } from "./zip.ts";
 
 export type Reflection = { month: string; note: string; updatedAt: string };
@@ -14,7 +14,7 @@ const extension = (mimeType: string) => mimeType.includes("mp4") ? "m4a" : mimeT
 function csv(entries: ArchiveEntry[]): string {
   // A leading quote stops spreadsheet apps from running text as a formula.
   const cell = (value: string | number) => `"${String(value).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
-  const rows = entries.filter(entry => !entry.extra.thread).map(entry => [entry.date, entry.title, entry.area, entry.extra.unsorted ? "" : entry.kind, entry.status, entry.progress, entry.startDate, entry.targetDate, entry.completedDate, entry.project, entry.client, entry.links.join(" "), entry.note]);
+  const rows = entries.filter(isMoment).map(entry => [entry.date, entry.title, entry.area, entry.extra.unsorted ? "" : entry.kind, entry.status, entry.progress, entry.startDate, entry.targetDate, entry.completedDate, entry.project, entry.client, entry.links.join(" "), entry.note]);
   return `\uFEFF${[["Date", "Title", "Workspace", "Type", "Status", "Progress", "Start date", "Target date", "Completed", "Project", "Client", "Links", "Notes"], ...rows].map(row => row.map(cell).join(",")).join("\r\n")}`;
 }
 

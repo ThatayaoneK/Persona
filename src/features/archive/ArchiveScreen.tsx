@@ -97,7 +97,7 @@ export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timel
       {!wide && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}><Button tone="plain" icon="git-commit-outline" title="Life threads" onPress={() => router.push("/threads")} /><Button tone="plain" icon="leaf-outline" title="Growth map" onPress={() => router.push("/growth")} /></View>}
       <Choices label="Show Timeline as" values={["A list", "Life at a glance"]} selected={glancing ? "Life at a glance" : "A list"} onSelect={value => setWhole(value !== "A list")} />
     </>}
-    {screen === "Work" && inScope.length > 0 && <Button tone="plain" icon="download-outline" title="Professional export" onPress={() => router.push("/export-work")} />}
+    {screen === "Work" && inScope.length > 0 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}><Button tone="plain" icon="person-outline" title="Professional profile" onPress={() => router.push("/profile")} /><Button tone="plain" icon="download-outline" title="Professional export" onPress={() => router.push("/export-work")} /></View>}
     <ArchiveStatus loading={loading} error={error} retry={() => void refresh()} />
     {!loading && !error && <>
       {empty && <View style={[base.card, { padding: 20, gap: 12 }]}>

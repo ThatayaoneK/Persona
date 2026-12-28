@@ -18,6 +18,8 @@ export function differences(conflict: Conflict): { label: string; mine: string; 
   const skills = ({ extra }: EntryChange) => extra.skills?.join(", ") || "None";
   if (skills(mine) !== skills(theirs)) found.push({ label: "Skills", mine: skills(mine), theirs: skills(theirs) });
   if (!mine.extra.quiet !== !theirs.extra.quiet) found.push({ label: "Can come back as a memory", mine: mine.extra.quiet ? "No" : "Yes", theirs: theirs.extra.quiet ? "No" : "Yes" });
+  const shown = ({ extra }: EntryChange) => extra.include ?? [];
+  if (shown(mine).join() !== shown(theirs).join()) found.push({ label: "Records shown", mine: String(shown(mine).length), theirs: String(shown(theirs).length) });
   if (!mine.extra.unsorted === !theirs.extra.unsorted) return found;
   return [...found.filter(item => item.label !== "Record type"), { label: "Record type", mine: kindOf(mine), theirs: kindOf(theirs) }];
 }

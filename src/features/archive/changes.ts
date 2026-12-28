@@ -35,5 +35,6 @@ export function describeChanges(before: EntryFields, after: EntryFields): string
   if (!before.extra.quiet !== !after.extra.quiet) changes.push(after.extra.quiet ? "Not brought back as a memory" : "Can come back as a memory");
   const [knew, knows] = [before.extra.skills ?? [], after.extra.skills ?? []];
   if (knew.join() !== knows.join()) changes.push(`Skills: ${knew.join(", ") || "none"} → ${knows.join(", ") || "none"}`);
+  if ((before.extra.include ?? []).join() !== (after.extra.include ?? []).join()) changes.push(`Records shown: ${after.extra.include?.length ?? 0}`);
   return changes.join(" · ");
 }

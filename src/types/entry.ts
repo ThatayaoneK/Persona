@@ -51,7 +51,13 @@ export type EntryExtra = {
   quiet?: true;
   /** This record is a life thread itself. It is kept, synced and backed up like an entry, and never shown as one. */
   thread?: true;
+  /** This record is the professional profile itself. There is one, kept like a life thread. */
+  profile?: true;
+  /** What the profile shows, by id. Only what the person ticked. An id can point to an entry that was deleted since. */
+  include?: string[];
 };
+/** Life threads and the profile are kept as records, but they are not moments, so lists and counts leave them out. */
+export const isMoment = (entry: Pick<ArchiveEntry, "extra">): boolean => !entry.extra.thread && !entry.extra.profile;
 export const unsortedName = "Not sorted yet";
 /** What an entry is called wherever its type is shown. */
 export const kindOf = (entry: Pick<ArchiveEntry, "kind" | "extra">): string => entry.extra.unsorted ? unsortedName : kindNames[entry.kind];

@@ -1,5 +1,5 @@
 import type { ArchiveDatabase } from "@/types/database";
-import { noDetails, tidyExtra, type ArchiveEntry, type VoiceRecording } from "../types/entry.ts";
+import { isMoment, noDetails, tidyExtra, type ArchiveEntry, type VoiceRecording } from "../types/entry.ts";
 import type { EntryChange, OutgoingChange, PushResult, ReflectionChange, RemoteChange, Transport, VoiceTransport } from "@/types/sync";
 import { addPlannedMonth, addUpdates, getEntry, getSetting, newChange, onArchiveChange, readEntryChange, readReflectionChange, removeEntry, transaction, writeEntry, writeSetting } from "./database.ts";
 
@@ -110,7 +110,7 @@ async function takeOutgoing(db: ArchiveDatabase, format = 0): Promise<OutgoingCh
   for (const { id } of await waiting("entry")) {
     const change = await readEntryChange(db, id);
     // An older account would keep a life thread as an ordinary entry, so it waits.
-    if (change?.extra.thread && format < 3) continue;
+    if (change && !isMoment(change) && format < 3) continue;
     if (change) { const { version, ...rest } = change; outgoing.push({ ...rest, baseVersion: version }); }
   }
   for (const { id } of await waiting("reflection")) {
