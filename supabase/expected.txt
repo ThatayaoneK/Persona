@@ -1,0 +1,160 @@
+0b1b3996824f6631ee08d44663b38ae6
+bucket voice-notes public=f limit=52428800
+column activity_updates.date date NO -
+column activity_updates.entry_id text NO -
+column activity_updates.id text NO -
+column activity_updates.owner_id uuid NO auth.uid()
+column activity_updates.position int8 NO -
+column activity_updates.text text NO -
+column entries.area text NO -
+column entries.change_id text NO -
+column entries.client text NO ''::text
+column entries.completed_date date YES -
+column entries.date date NO -
+column entries.deleted bool NO false
+column entries.id text NO -
+column entries.kind text NO -
+column entries.links jsonb NO '[]'::jsonb
+column entries.note text NO ''::text
+column entries.owner_id uuid NO auth.uid()
+column entries.progress int2 NO 0
+column entries.project text NO ''::text
+column entries.related jsonb NO '[]'::jsonb
+column entries.start_date date YES -
+column entries.status text NO -
+column entries.target_date date YES -
+column entries.title text NO -
+column entries.updated_at timestamptz NO -
+column entries.version int8 NO -
+column month_plans.entry_id text NO -
+column month_plans.month text NO -
+column month_plans.owner_id uuid NO auth.uid()
+column monthly_reflections.change_id text NO -
+column monthly_reflections.month text NO -
+column monthly_reflections.note text NO -
+column monthly_reflections.owner_id uuid NO auth.uid()
+column monthly_reflections.updated_at timestamptz NO -
+column monthly_reflections.version int8 NO -
+column right authenticated entries.area update
+column right authenticated entries.change_id update
+column right authenticated entries.client update
+column right authenticated entries.completed_date update
+column right authenticated entries.date update
+column right authenticated entries.deleted update
+column right authenticated entries.id update
+column right authenticated entries.kind update
+column right authenticated entries.links update
+column right authenticated entries.note update
+column right authenticated entries.owner_id update
+column right authenticated entries.progress update
+column right authenticated entries.project update
+column right authenticated entries.related update
+column right authenticated entries.start_date update
+column right authenticated entries.status update
+column right authenticated entries.target_date update
+column right authenticated entries.title update
+column right authenticated entries.updated_at update
+column right authenticated entries.version update
+column right authenticated monthly_reflections.change_id update
+column right authenticated monthly_reflections.month update
+column right authenticated monthly_reflections.note update
+column right authenticated monthly_reflections.owner_id update
+column right authenticated monthly_reflections.updated_at update
+column right authenticated monthly_reflections.version update
+column right authenticated sync_heads.owner_id update
+column right authenticated sync_heads.revision update
+column right authenticated voice_notes.deleted update
+column sync_heads.owner_id uuid NO auth.uid()
+column sync_heads.revision int8 NO 0
+column voice_notes.deleted bool NO false
+column voice_notes.duration_ms int4 NO -
+column voice_notes.entry_id text NO -
+column voice_notes.id text NO -
+column voice_notes.mime_type text NO -
+column voice_notes.name text NO ''::text
+column voice_notes.owner_id uuid NO auth.uid()
+column voice_notes.recorded_at timestamptz NO -
+function private.apply_change(change jsonb, me uuid, next_version bigint) definer=f settings={"search_path=\"\""} anon=f signed-in=t body=1d5d100e3c5e96eee11ad90eb7d8772b
+function private.entry_change(e entries) definer=f settings={"search_path=\"\""} anon=f signed-in=t body=a20195eddcfc6c1cbe0f08c15906efc6
+function private.iso(value timestamp with time zone) definer=f settings={"search_path=\"\""} anon=f signed-in=t body=dbe6689ee71fb2167e321cab435ec2c7
+function private.reflection_change(r monthly_reflections) definer=f settings={"search_path=\"\""} anon=f signed-in=t body=986ab0d8eb6c710a35eaa62fd565b066
+function public.delete_account() definer=t settings={"search_path=\"\""} anon=f signed-in=t body=cb310214cdc4b5a59f4e4d0aef2e26b4
+function public.pull_changes(since bigint) definer=f settings={"search_path=\"\""} anon=f signed-in=t body=4195d3dc5aa0a2645df53866db09bbdf
+function public.push_changes(changes jsonb) definer=f settings={"search_path=\"\""} anon=f signed-in=t body=15d081b9dd2f0bb0df0e9792d81034f1
+index CREATE INDEX activity_updates_entry ON public.activity_updates USING btree (owner_id, entry_id, "position")
+index CREATE INDEX entries_version ON public.entries USING btree (owner_id, version)
+index CREATE INDEX monthly_reflections_version ON public.monthly_reflections USING btree (owner_id, version)
+index CREATE UNIQUE INDEX activity_updates_pkey ON public.activity_updates USING btree (owner_id, id)
+index CREATE UNIQUE INDEX entries_pkey ON public.entries USING btree (owner_id, id)
+index CREATE UNIQUE INDEX month_plans_pkey ON public.month_plans USING btree (owner_id, entry_id, month)
+index CREATE UNIQUE INDEX monthly_reflections_pkey ON public.monthly_reflections USING btree (owner_id, month)
+index CREATE UNIQUE INDEX sync_heads_pkey ON public.sync_heads USING btree (owner_id)
+index CREATE UNIQUE INDEX voice_notes_pkey ON public.voice_notes USING btree (owner_id, id)
+policy public.activity_updates Owners only ALL {authenticated} using (owner_id = ( SELECT auth.uid() AS uid)) check (owner_id = ( SELECT auth.uid() AS uid))
+policy public.entries Owners only ALL {authenticated} using (owner_id = ( SELECT auth.uid() AS uid)) check (owner_id = ( SELECT auth.uid() AS uid))
+policy public.month_plans Owners only ALL {authenticated} using (owner_id = ( SELECT auth.uid() AS uid)) check (owner_id = ( SELECT auth.uid() AS uid))
+policy public.monthly_reflections Owners only ALL {authenticated} using (owner_id = ( SELECT auth.uid() AS uid)) check (owner_id = ( SELECT auth.uid() AS uid))
+policy public.sync_heads Owners only ALL {authenticated} using (owner_id = ( SELECT auth.uid() AS uid)) check (owner_id = ( SELECT auth.uid() AS uid))
+policy public.voice_notes Owners only ALL {authenticated} using (owner_id = ( SELECT auth.uid() AS uid)) check (owner_id = ( SELECT auth.uid() AS uid))
+policy storage.objects Voice notes: owners add INSERT {authenticated} using - check ((bucket_id = 'voice-notes'::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text))
+policy storage.objects Voice notes: owners read SELECT {authenticated} using ((bucket_id = 'voice-notes'::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text)) check -
+policy storage.objects Voice notes: owners remove DELETE {authenticated} using ((bucket_id = 'voice-notes'::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text)) check -
+row security activity_updates t
+row security entries t
+row security month_plans t
+row security monthly_reflections t
+row security sync_heads t
+row security voice_notes t
+rule activity_updates CHECK (((length(id) >= 1) AND (length(id) <= 200)))
+rule activity_updates CHECK ((length(text) <= 20000))
+rule activity_updates FOREIGN KEY (owner_id, entry_id) REFERENCES entries(owner_id, id) ON DELETE CASCADE
+rule activity_updates PRIMARY KEY (owner_id, id)
+rule entries CHECK (((jsonb_typeof(links) = 'array'::text) AND (length((links)::text) <= 50000)))
+rule entries CHECK (((jsonb_typeof(related) = 'array'::text) AND (length((related)::text) <= 50000)))
+rule entries CHECK (((length(change_id) >= 1) AND (length(change_id) <= 100)))
+rule entries CHECK (((length(id) >= 1) AND (length(id) <= 200)))
+rule entries CHECK (((progress >= 0) AND (progress <= 100)))
+rule entries CHECK ((area = ANY (ARRAY['Personal'::text, 'Work'::text])))
+rule entries CHECK ((kind = ANY (ARRAY['Interest'::text, 'Intention'::text, 'Commitment'::text, 'Activity'::text, 'Achievement'::text, 'Reflection'::text, 'Learning'::text])))
+rule entries CHECK ((length(client) <= 200))
+rule entries CHECK ((length(note) <= 200000))
+rule entries CHECK ((length(project) <= 200))
+rule entries CHECK ((length(title) <= 1000))
+rule entries CHECK ((status = ANY (ARRAY['Planned'::text, 'In progress'::text, 'Completed'::text, 'Paused'::text, 'Abandoned'::text])))
+rule entries FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE
+rule entries PRIMARY KEY (owner_id, id)
+rule month_plans CHECK ((month ~ '^\d{4}-(0[1-9]|1[0-2])$'::text))
+rule month_plans FOREIGN KEY (owner_id, entry_id) REFERENCES entries(owner_id, id) ON DELETE CASCADE
+rule month_plans PRIMARY KEY (owner_id, entry_id, month)
+rule monthly_reflections CHECK (((length(change_id) >= 1) AND (length(change_id) <= 100)))
+rule monthly_reflections CHECK ((length(note) <= 200000))
+rule monthly_reflections CHECK ((month ~ '^\d{4}-(0[1-9]|1[0-2])$'::text))
+rule monthly_reflections FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE
+rule monthly_reflections PRIMARY KEY (owner_id, month)
+rule sync_heads FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE
+rule sync_heads PRIMARY KEY (owner_id)
+rule voice_notes CHECK (((length(entry_id) >= 1) AND (length(entry_id) <= 200)))
+rule voice_notes CHECK ((duration_ms >= 0))
+rule voice_notes CHECK ((id ~ '^[A-Za-z0-9-]{1,100}$'::text))
+rule voice_notes CHECK ((length(mime_type) <= 100))
+rule voice_notes CHECK ((length(name) <= 300))
+rule voice_notes FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE
+rule voice_notes PRIMARY KEY (owner_id, id)
+schema right private anon=f signed-in=t
+table right authenticated activity_updates DELETE
+table right authenticated activity_updates INSERT
+table right authenticated activity_updates SELECT
+table right authenticated entries INSERT
+table right authenticated entries SELECT
+table right authenticated entries UPDATE
+table right authenticated month_plans DELETE
+table right authenticated month_plans INSERT
+table right authenticated month_plans SELECT
+table right authenticated monthly_reflections INSERT
+table right authenticated monthly_reflections SELECT
+table right authenticated monthly_reflections UPDATE
+table right authenticated sync_heads INSERT
+table right authenticated sync_heads SELECT
+table right authenticated sync_heads UPDATE
+table right authenticated voice_notes INSERT
+table right authenticated voice_notes SELECT

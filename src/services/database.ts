@@ -7,7 +7,7 @@ export type MonthlyReflection = { id: string; month: string; note: string; updat
 type EntryRow = Omit<ArchiveEntry, "history" | "updatedAt" | "startDate" | "targetDate" | "completedDate" | "plannedMonths" | "links" | "related"> & { links: string; related: string; updated_at: string; start_date: string; target_date: string; completed_date: string };
 
 /** Each step runs once, in order. Never edit a released step: add a new one, so existing archives upgrade in place. */
-const migrations = [
+export const migrations = [
   `CREATE TABLE IF NOT EXISTS entries (
      id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
      area TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL, progress INTEGER NOT NULL DEFAULT 0,
@@ -91,10 +91,16 @@ async function change<T>(db: ArchiveDatabase, work: () => Promise<T>): Promise<T
   return result;
 }
 
-export async function initializeDatabase(db: ArchiveDatabase) {
+/** The archive was already used by a newer Persona, for example in a tab that still runs an older copy of the website. */
+export class NewerArchiveError extends Error {}
+
+/** Opens a new archive, or brings an older one up to date. Tests use `latest` to make an archive as an older Persona left it. */
+export async function initializeDatabase(db: ArchiveDatabase, latest = migrations.length) {
   await db.execAsync("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
   const version = (await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version ?? 0;
-  for (let step = version; step < migrations.length; step++) {
+  // Writing to it without knowing its newer parts could lose some of them.
+  if (version > migrations.length) throw new NewerArchiveError("This archive was used by a newer version of Persona.");
+  for (let step = version; step < latest; step++) {
     await db.withTransactionAsync(async () => {
       await db.execAsync(migrations[step]);
       await db.execAsync(`PRAGMA user_version = ${step + 1}`);
@@ -177,11 +183,14 @@ export async function writeEntry(db: ArchiveDatabase, entry: ArchiveEntry, updat
   await db.runAsync("UPDATE entries SET (server_version, sent_id) = (SELECT server_version, sent_id FROM deleted_entries d WHERE d.id = entries.id) WHERE id = ? AND id IN (SELECT id FROM deleted_entries)", entry.id);
   await db.runAsync("DELETE FROM deleted_entries WHERE id = ?", entry.id);
   for (const month of entry.plannedMonths) await addPlannedMonth(db, entry.id, month);
-  for (const note of voice.added) await db.runAsync("DELETE FROM deleted_voice WHERE id = ?", note.id);
-  for (const note of voice.added) await db.runAsync("INSERT INTO voice_entries (id, entry_id, name, recorded_at, duration_ms, mime_type, audio) VALUES (?, ?, ?, ?, ?, ?, ?)", note.id, entry.id, note.name, note.recordedAt, note.durationMs, note.mimeType, note.audio);
+  for (const note of voice.added) await addVoice(db, entry.id, note);
   for (const id of voice.removedIds) await db.runAsync("INSERT INTO deleted_voice (id, entry_id, with_entry) SELECT id, entry_id, 0 FROM voice_entries WHERE id = ? AND entry_id = ? AND uploaded > 0", id, entry.id);
   for (const id of voice.removedIds) await db.runAsync("DELETE FROM voice_entries WHERE id = ? AND entry_id = ?", id, entry.id);
   await addUpdates(db, entry.id, updates);
+}
+async function addVoice(db: ArchiveDatabase, entryId: string, note: VoiceRecording) {
+  await db.runAsync("DELETE FROM deleted_voice WHERE id = ?", note.id);
+  await db.runAsync("INSERT INTO voice_entries (id, entry_id, name, recorded_at, duration_ms, mime_type, audio) VALUES (?, ?, ?, ?, ?, ?, ?)", note.id, entryId, note.name, note.recordedAt, note.durationMs, note.mimeType, note.audio);
 }
 export async function addPlannedMonth(db: ArchiveDatabase, id: string, month: string) {
   await db.runAsync("INSERT INTO month_plans (entry_id, month) VALUES (?, ?) ON CONFLICT DO NOTHING", id, month);
@@ -275,24 +284,35 @@ export async function getMonthlyReflection(db: ArchiveDatabase, month: string): 
   return db.getFirstAsync<MonthlyReflection>("SELECT id, month, note, updated_at AS updatedAt FROM monthly_reflections WHERE month = ?", month);
 }
 
-/** Reads the whole archive for a backup. */
+/** Reads the whole archive for a backup, as it was at one moment. The content of files follows when each is read, because together they can be large. */
 export async function exportArchive(db: ArchiveDatabase): Promise<Backup> {
-  const entries = await listEntries(db);
-  const reflections = (await listMonthlyReflections(db)).map(({ month, note, updatedAt }) => ({ month, note, updatedAt }));
-  const voice = await db.getAllAsync<Backup["voice"][number]>("SELECT id, entry_id AS entryId, name, recorded_at AS recordedAt, duration_ms AS durationMs, mime_type AS mimeType, audio FROM voice_entries WHERE length(audio) > 0 ORDER BY recorded_at");
-  return { entries, reflections, voice };
+  return transaction(db, async () => {
+    const entries = await listEntries(db);
+    const reflections = (await listMonthlyReflections(db)).map(({ month, note, updatedAt }) => ({ month, note, updatedAt }));
+    const voice = await db.getAllAsync<Omit<Backup["voice"][number], "read">>("SELECT id, entry_id AS entryId, name, recorded_at AS recordedAt, duration_ms AS durationMs, mime_type AS mimeType FROM voice_entries WHERE length(audio) > 0 ORDER BY recorded_at");
+    return { entries, reflections, voice: voice.map(note => ({ ...note, read: () => getVoiceAudio(db, note.id) })) };
+  });
 }
 /** Adds records that are not here yet, all or nothing. A record that exists is kept as it is, because it may be newer. */
 export async function restoreArchive(db: ArchiveDatabase, backup: Backup): Promise<{ added: number; kept: number }> {
-  const existing = new Set((await db.getAllAsync<{ id: string }>("SELECT id FROM entries")).map(row => row.id));
-  const months = new Set((await db.getAllAsync<{ month: string }>("SELECT month FROM monthly_reflections WHERE note <> ''")).map(row => row.month));
-  const entries = backup.entries.filter(entry => !existing.has(entry.id));
-  const reflections = backup.reflections.filter(item => !months.has(item.month));
+  const files = groupBy(backup.voice, note => note.entryId, note => note);
+  let added = 0;
+  // Looked up inside the same transaction, because a sync may bring one of these records in at any moment.
   await change(db, async () => {
-    for (const entry of entries) await writeEntry(db, entry, [...entry.history].reverse(), { added: backup.voice.filter(note => note.entryId === entry.id), removedIds: [] });
-    for (const item of reflections) await writeReflection(db, item);
+    const existing = new Set((await db.getAllAsync<{ id: string }>("SELECT id FROM entries")).map(row => row.id));
+    const months = new Set((await db.getAllAsync<{ month: string }>("SELECT month FROM monthly_reflections WHERE note <> ''")).map(row => row.month));
+    for (const entry of backup.entries) {
+      if (existing.has(entry.id)) continue;
+      await writeEntry(db, entry, [...entry.history].reverse(), { added: [], removedIds: [] });
+      for (const { read, ...note } of files.get(entry.id) ?? []) {
+        const audio = await read();
+        if (audio?.length) await addVoice(db, entry.id, { ...note, audio });
+      }
+      added++;
+    }
+    for (const item of backup.reflections) if (!months.has(item.month)) { await writeReflection(db, item); added++; }
   });
-  return { added: entries.length + reflections.length, kept: backup.entries.length - entries.length + backup.reflections.length - reflections.length };
+  return { added, kept: backup.entries.length + backup.reflections.length - added };
 }
 
 /** Reads a saved preference, laid over its default so new options get a value. Anything unreadable falls back to the default. */

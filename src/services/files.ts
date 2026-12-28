@@ -1,9 +1,10 @@
 import { Platform } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
-import { File, Paths } from "expo-file-system";
+import { Directory, File, FileMode, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import * as Print from "expo-print";
 import { isAvailableAsync, shareAsync } from "expo-sharing";
+import type { ByteSource } from "@/features/export/zip";
 
 async function handOver(uri: string, mimeType: string) {
   if (!await isAvailableAsync()) throw new Error("Sharing is not available");
@@ -11,18 +12,47 @@ async function handOver(uri: string, mimeType: string) {
 }
 /** Names come from other devices and apps, so anything that could point to another folder is taken out. */
 const safeName = (name: string) => name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").replace(/^\.+/, "") || "file";
+/** Readable copies that other apps need for a moment. */
+const copies = () => new Directory(Paths.cache, "copies");
+function newCopy(name: string): File {
+  const folder = copies();
+  folder.create({ intermediates: true, idempotent: true });
+  return new File(folder, safeName(name));
+}
+/** Removes copies left from earlier, so nothing private stays outside the archive. Run it when Persona starts, when no other app is still reading them. */
+export function clearCopies(): void {
+  if (Platform.OS === "web") return;
+  // The others are where the pickers, the recorder and the PDF maker leave what they hand over.
+  for (const folder of [copies(), ...["DocumentPicker", "ImagePicker", "Audio", "Print"].map(name => new Directory(Paths.cache, name))]) try { if (folder.exists) folder.delete(); } catch { /* Tried again next time. */ }
+}
+function download(name: string, content: Blob) {
+  const url = URL.createObjectURL(content);
+  const link = document.createElement("a");
+  link.href = url; link.download = safeName(name); link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
 /** Downloads a file on the web, or opens the phone's "save or send" sheet. */
-export async function giveFile(fileName: string, bytes: Uint8Array, mimeType: string): Promise<void> {
-  const name = safeName(fileName);
+export async function giveFile(name: string, bytes: Uint8Array, mimeType: string): Promise<void> {
+  await giveLargeFile(name, mimeType, async write => { await write(bytes); });
+}
+/** The same, for a file that is made piece by piece because it may not fit in memory. */
+export async function giveLargeFile(name: string, mimeType: string, make: (write: (piece: Uint8Array) => Promise<void>) => Promise<void>): Promise<void> {
   if (Platform.OS === "web") {
-    const url = URL.createObjectURL(new Blob([bytes.slice()], { type: mimeType }));
-    const link = document.createElement("a");
-    link.href = url; link.download = name; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    // Browsers move large blobs to disk themselves.
+    const pieces: Blob[] = [];
+    await make(async piece => { pieces.push(new Blob([piece.slice()])); });
+    download(name, new Blob(pieces, { type: mimeType }));
     return;
   }
-  const file = new File(Paths.cache, name);
-  await file.write(bytes);
+  const file = newCopy(name);
+  try {
+    file.create({ overwrite: true });
+    const handle = file.open(FileMode.Truncate);
+    try { await make(piece => handle.writeBytes(piece)); } finally { handle.close(); }
+  } catch (error) {
+    try { file.delete(); } catch { /* It was never made. */ }
+    throw error;
+  }
   await handOver(file.uri, mimeType);
 }
 /** Makes a PDF on a phone. Browsers can only offer their print window, which has "Save as PDF". */
@@ -75,13 +105,24 @@ export async function openFile(id: string, name: string, data: Uint8Array, mimeT
     const uri = URL.createObjectURL(new Blob([data.slice()], { type: mimeType }));
     return { uri, release: () => URL.revokeObjectURL(uri) };
   }
-  const file = new File(Paths.cache, `${id}-${safeName(name)}`);
+  const file = newCopy(`${id}-${name}`);
   await file.write(data);
   return { uri: file.uri, release: () => { try { file.delete(); } catch { /* The system clears its cache folder. */ } } };
 }
-/** Lets the person choose a file. Resolves to null if they cancel. */
-export async function pickFile(type: string[]): Promise<Uint8Array | null> {
+/** Lets the person choose a file, then reads it piece by piece with `use`. Resolves to null if they cancel. */
+export async function readChosenFile<T>(type: string[], use: (source: ByteSource) => Promise<T>): Promise<T | null> {
   const result = await DocumentPicker.getDocumentAsync({ type, copyToCacheDirectory: true, base64: false });
-  if (result.canceled || !result.assets[0]) return null;
-  return readChoice(result.assets[0]);
+  const choice = result.canceled ? undefined : result.assets[0];
+  if (!choice) return null;
+  if (Platform.OS === "web") {
+    const blob = choice.file ?? await (await fetch(choice.uri)).blob();
+    return use({ size: blob.size, read: async (start, length) => new Uint8Array(await blob.slice(start, start + length).arrayBuffer()) });
+  }
+  const file = new File(choice.uri);
+  const handle = file.open(FileMode.ReadOnly);
+  try { return await use({ size: handle.size ?? 0, read: (start, length) => { handle.offset = start; return handle.readBytes(length); } }); }
+  finally {
+    handle.close();
+    try { file.delete(); } catch { /* Only a copy, which is cleared when Persona starts. */ }
+  }
 }

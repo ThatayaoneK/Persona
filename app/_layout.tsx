@@ -8,9 +8,11 @@ import { SyncProvider } from "@/features/sync/SyncProvider";
 import { WrappedYearsProvider } from "@/features/wrapped/WrappedYears";
 import { keepOfflineCopy } from "@/lib/offline";
 import { palette, text } from "@/lib/theme";
+import { clearCopies } from "@/services/files";
 
 export default function RootLayout() {
   useEffect(keepOfflineCopy, []);
+  useEffect(clearCopies, []);
   const [failed, setFailed] = useState(false);
   // The provider may report an error while it is being drawn, so wait for that to finish.
   const onError = useCallback(() => { setTimeout(() => setFailed(true), 0); }, []);

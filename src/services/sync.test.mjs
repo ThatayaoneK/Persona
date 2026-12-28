@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { deleteEntry, eraseEverything, exportArchive, getEntry, getMonthlyReflection, getVoiceAudio, initializeDatabase, listEntries, listVoiceNotes, restoreArchive, saveEntry, saveMonthlyReflection } from "./database.ts";
 import { countUnsynced, getEntrySync, linkAccount, listConflicts, resolveConflict, syncArchive, unlinkAccount, AccountOutdatedError } from "./sync.ts";
 import { openTestAccounts } from "./testAccount.mjs";
-import { openTestDatabase } from "./testDatabase.mjs";
+import { keepBackup, openTestDatabase } from "./testDatabase.mjs";
 
 const sam = "00000000-0000-4000-8000-000000000001";
 const alex = "00000000-0000-4000-8000-000000000002";
@@ -304,7 +304,7 @@ test("a voice note restored from a backup after removal is sent again", async ()
   const { phone, laptop } = await pair();
   await saveEntry(phone.db, entry(), added("u2"), { added: [voice()], removedIds: [] });
   await phone.sync();
-  const copy = await exportArchive(phone.db);
+  const copy = await keepBackup(await exportArchive(phone.db));
   await deleteEntry(phone.db, "a"); await phone.sync();
   await restoreArchive(phone.db, copy);
   await phone.sync();

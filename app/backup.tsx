@@ -2,12 +2,12 @@ import { useState } from "react";
 import { Text, View } from "react-native";
 import { useDatabase } from "@/features/archive/DatabaseProvider";
 import { Button, Page, Section } from "@/components/ui";
-import { BackupError, makeBackup, readBackup } from "@/features/export/backup";
+import { BackupError, BackupTooLargeError, readBackup, writeBackup } from "@/features/export/backup";
 import { useBack } from "@/hooks/useBack";
 import { todayKey } from "@/lib/dates";
 import { base, text } from "@/lib/theme";
 import { countMissingAudio, exportArchive, restoreArchive } from "@/services/database";
-import { giveFile, pickFile } from "@/services/files";
+import { giveLargeFile, readChosenFile } from "@/services/files";
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
@@ -21,18 +21,18 @@ export default function BackupRoute() {
     try {
       const archive = await exportArchive(db);
       const missing = await countMissingAudio(db);
-      await giveFile(`persona-archive-${todayKey()}.zip`, makeBackup(archive, new Date().toISOString()), "application/zip");
-      setResult({ ok: true, message: `Backup made with ${plural(archive.entries.length, "entry", "entries")}, ${plural(archive.reflections.length, "monthly reflection", "monthly reflections")} and ${plural(archive.voice.length, "voice note or file", "voice notes and files")}.${missing ? ` ${plural(missing, "voice note or file has", "voice notes or files have")} not arrived from your account yet, so ${missing === 1 ? "it is" : "they are"} not in this backup.` : ""}` });
-    } catch { setResult({ ok: false, message: "The backup could not be made. Your archive is unchanged." }); }
+      let files = 0;
+      await giveLargeFile(`persona-archive-${todayKey()}.zip`, "application/zip", async write => { files = await writeBackup(archive, new Date().toISOString(), write); });
+      setResult({ ok: true, message: `Backup made with ${plural(archive.entries.length, "entry", "entries")}, ${plural(archive.reflections.length, "monthly reflection", "monthly reflections")} and ${plural(files, "voice note or file", "voice notes and files")}.${missing ? ` ${plural(missing, "voice note or file has", "voice notes or files have")} not arrived from your account yet, so ${missing === 1 ? "it is" : "they are"} not in this backup.` : ""}` });
+    } catch (error) { setResult({ ok: false, message: error instanceof BackupTooLargeError ? "Your archive is too large for one backup file. Nothing in it was changed." : "The backup could not be made. Your archive is unchanged." }); }
     finally { setBusy(""); }
   }
   async function restore() {
     setResult(null);
     try {
-      const bytes = await pickFile(["application/zip", "application/x-zip-compressed"]);
-      if (!bytes) return;
-      setBusy("restore");
-      const { added, kept } = await restoreArchive(db, readBackup(bytes));
+      const restored = await readChosenFile(["application/zip", "application/x-zip-compressed"], async source => { setBusy("restore"); return restoreArchive(db, await readBackup(source)); });
+      if (!restored) return;
+      const { added, kept } = restored;
       setResult({ ok: true, message: `${added ? `Restored ${plural(added, "record", "records")}.` : "Nothing new to restore."}${kept ? ` ${plural(kept, "record was", "records were")} already here and stayed as they are.` : ""}` });
     } catch (error) { setResult({ ok: false, message: error instanceof BackupError ? error.message : "The backup could not be restored. Your archive is unchanged." }); }
     finally { setBusy(""); }

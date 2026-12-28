@@ -16,3 +16,8 @@ export function openTestDatabase() {
   };
   return api;
 }
+
+/** A backup with the content of its files already read, the way one saved outside the archive would be. */
+export async function keepBackup(archive) {
+  return { ...archive, voice: await Promise.all(archive.voice.map(async note => { const content = await note.read(); return { ...note, read: async () => content }; })) };
+}
