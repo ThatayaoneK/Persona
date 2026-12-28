@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import Constants from "expo-constants";
-import { useDatabase } from "@/features/archive/DatabaseProvider";
+import { useDatabase, useEncrypted } from "@/features/archive/DatabaseProvider";
 import { Ionicons } from "@expo/vector-icons";
 import { Button, Choices, Confirm, Page, Section, type IconName } from "@/components/ui";
 import { usePreferences } from "@/features/preferences/Preferences";
@@ -14,6 +14,7 @@ import { eraseEverything } from "@/services/database";
 
 export default function SettingsRoute() {
   const db = useDatabase();
+  const encrypted = useEncrypted();
   const router = useRouter();
   const back = useBack();
   const preferences = usePreferences();
@@ -44,7 +45,7 @@ export default function SettingsRoute() {
     </View></Section>
     <Section title="Privacy"><View style={[base.card, { padding: 16, gap: 8 }]}>
       <Text style={text.body}>{sync.email ? "Your archive is on this device and in your account, where only you can read it through Persona. It is not end-to-end encrypted. Persona has no analytics." : "Your archive is stored on this device. Nothing is sent anywhere unless you sign in to an account. Persona has no analytics."}</Text>
-      <Text style={text.body}>The copy on this device is not separately encrypted, so anyone who can unlock this device or use this browser profile can open it.</Text>
+      <Text style={text.body}>{encrypted ? "The copy on this phone is encrypted, and its key is in the phone’s secure storage. Anyone who can unlock this phone can still open Persona and read it." : "The copy on this device is not separately encrypted, so anyone who can unlock this device or use this browser profile can open it."}</Text>
     </View></Section>
     <Section title="Erase">
       {erasing ? <Confirm question="Erase your whole archive?" detail={`Every entry, reflection, voice note, file and setting on this device will be removed. ${sync.email ? `You will be signed out. What reached your account stays there${sync.counts.waiting ? `, but ${sync.counts.waiting} ${sync.counts.waiting === 1 ? "change has" : "changes have"} not been sent yet` : ""}. To remove that too, delete your account first.` : "It can’t be undone unless you have a backup."}`} action="Erase everything" cancel="Keep my archive" onConfirm={() => void erase()} onCancel={() => setErasing(false)} /> : <Button tone="plain" icon="trash-outline" title="Erase everything on this device" onPress={() => setErasing(true)} />}

@@ -8,3 +8,5 @@ export interface ArchiveDatabase {
   getAllAsync<T>(source: string, ...params: SQLiteBindValue[]): Promise<T[]>;
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 }
+/** Why an archive could not be opened. "locked" is one that this phone has no key for. */
+export type ArchiveProblem = "failed" | "locked";

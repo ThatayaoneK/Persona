@@ -1,0 +1,101 @@
+// Checks on an Android emulator what only a phone build can show: that the archive is encrypted, and that nothing is lost on the way there.
+// Usage: node --experimental-strip-types e2e/phone.mjs path/to/app.apk
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { initializeDatabase, saveEntry, saveMonthlyReflection, setSetting } from "../src/services/database.ts";
+import { openTestDatabase } from "../src/services/testDatabase.mjs";
+
+const app = "com.persona.archive";
+const data = `/data/data/${app}/files/SQLite`;
+const work = mkdtempSync(join(tmpdir(), "persona-phone-"));
+const title = "Walk along the river";
+const adb = (...args) => execFileSync("adb", args, { maxBuffer: 1 << 28 }).toString();
+const shell = command => adb("shell", command);
+const pause = ms => new Promise(resolve => { setTimeout(resolve, ms); });
+
+function screen() {
+  shell("uiautomator dump /sdcard/screen.xml >/dev/null 2>&1; true");
+  return shell("cat /sdcard/screen.xml 2>/dev/null; true");
+}
+async function waitFor(words, seconds = 90) {
+  const until = Date.now() + seconds * 1000;
+  let seen = "";
+  while (Date.now() < until) { seen = screen(); if (seen.includes(words)) return seen; await pause(1000); }
+  const shot = join(process.env.PHONE_SHOTS ?? work, "failed.png");
+  writeFileSync(shot, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 1 << 28 }));
+  console.log([...seen.matchAll(/(?:text|content-desc)="([^"]+)"/g)].map(match => match[1]).join(" | "));
+  console.log(adb("logcat", "-d", "-t", "150", "*:W").slice(-9000));
+  throw new Error(`"${words}" did not appear.`);
+}
+async function tap(words) {
+  const seen = await waitFor(words);
+  const node = [...seen.matchAll(/<node[^>]*>/g)].map(match => match[0]).filter(item => item.includes(words)).at(-1);
+  const [left, top, right, bottom] = node.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/).slice(1).map(Number);
+  shell(`input tap ${(left + right) >> 1} ${(top + bottom) >> 1}`);
+}
+const start = () => shell(`monkey -p ${app} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1`);
+const stop = () => shell(`am force-stop ${app}`);
+const files = () => shell(`ls ${data} 2>/dev/null; true`).split(/\s+/).filter(Boolean);
+function put(from, name) {
+  adb("push", from, `/data/local/tmp/${name}`);
+  const owner = shell(`stat -c %u /data/data/${app}`).trim();
+  shell(`mkdir -p ${data} && cp /data/local/tmp/${name} ${data}/${name} && rm /data/local/tmp/${name} && chown -R ${owner}:${owner} /data/data/${app}/files && restorecon -R /data/data/${app}/files`);
+}
+/** Fails if any file of the app holds the words of an entry, or if an archive has the header every unencrypted SQLite file starts with. */
+function checkUnreadable() {
+  const found = shell(`grep -rl "${title}" /data/data/${app} 2>/dev/null; true`).trim();
+  if (found) throw new Error(`The entry can be read in ${found}`);
+  adb("pull", `${data}/persona-private.db`, join(work, "pulled.db"));
+  if (readFileSync(join(work, "pulled.db")).subarray(0, 15).toString() === "SQLite format 3") throw new Error("The archive is not encrypted.");
+}
+async function step(name, run) { await run(); console.log(`ok  ${name}`); }
+
+/** An archive as the app kept it before encryption. */
+const plain = join(work, "persona.db");
+const before = openTestDatabase(plain);
+await initializeDatabase(before);
+await setSetting(before, "preferences", { welcomed: true });
+const today = new Date().toISOString();
+await saveEntry(before, { id: "a", title, note: "", area: "Personal", kind: "Activity", status: "Completed", progress: 100, date: today.slice(0, 10), updatedAt: today, startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [] }, [{ id: "u", date: today.slice(0, 10), text: "Added" }], { added: [{ id: "f", name: "p.bin", recordedAt: today, durationMs: 0, mimeType: "application/octet-stream", audio: new Uint8Array(3_000_000).fill(7) }], removedIds: [] });
+await saveMonthlyReflection(before, today.slice(0, 7), "A good month");
+before.raw.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+before.raw.close();
+
+adb("root"); await pause(3000); adb("wait-for-device");
+adb("install", "-r", process.argv[2]);
+
+await step("a new archive is encrypted from the start", async () => {
+  start(); await waitFor("Start without an account");
+  if (!files().includes("persona-private.db") || files().includes("persona.db")) throw new Error(files().join());
+  checkUnreadable();
+});
+await step("an archive from before is encrypted, and shows the same entry", async () => {
+  stop(); shell(`pm clear ${app}`); put(plain, "persona.db");
+  start(); await waitFor(title);
+  if (files().some(name => name.startsWith("persona.db") || name.startsWith("persona-draft"))) throw new Error(`Left behind: ${files().join()}`);
+  checkUnreadable();
+});
+await step("it opens again after Persona was closed", async () => { stop(); start(); await waitFor(title); });
+await step("a half-made copy from an interrupted start is made again", async () => {
+  stop(); shell(`pm clear ${app}`); put(plain, "persona.db"); writeFileSync(join(work, "junk"), "half"); put(join(work, "junk"), "persona-draft.db");
+  start(); await waitFor(title); checkUnreadable();
+});
+await step("an unencrypted original that was not removed in time goes at the next start", async () => {
+  stop(); put(plain, "persona.db"); start(); await waitFor(title); await pause(2000);
+  if (files().includes("persona.db")) throw new Error("The original is still there.");
+});
+await step("Settings says that this copy is encrypted", async () => {
+  shell(`am start -a android.intent.action.VIEW -d persona:///settings ${app} >/dev/null`);
+  await waitFor("Your archive");
+  for (let i = 0; i < 6 && !screen().includes("is encrypted, and its key"); i++) { shell("input swipe 500 1500 500 500 300"); await pause(700); }
+  await waitFor("is encrypted, and its key", 5);
+});
+await step("without its key the archive is kept aside, and a new one can start", async () => {
+  stop(); shell(`rm -f /data/data/${app}/shared_prefs/*ecure*tore*`);
+  start(); await waitFor("This phone cannot unlock your archive");
+  await tap("Start a new archive"); await waitFor("Start without an account");
+  if (!files().some(name => name.startsWith("persona-locked-"))) throw new Error(files().join());
+});
+rmSync(work, { recursive: true });

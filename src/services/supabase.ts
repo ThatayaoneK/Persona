@@ -1,9 +1,9 @@
 import { AppState, Platform } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 import { createClient, isAuthError, isAuthRetryableFetchError, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { newId } from "@/lib/ids";
+import { sessionStore } from "@/services/sessionStore";
 import type { PushResult, RemoteChange, Transport, VoiceTransport } from "@/types/sync";
 
 /** The publishable key only identifies the project. Row level security decides what a signed-in person can reach. Never put a secret key here. */
@@ -16,7 +16,7 @@ let client: SupabaseClient | null = null;
 /** Made on first use, because the website is also drawn once on a server, where there is no session to read. */
 export function supabase(): SupabaseClient {
   if (client) return client;
-  const made = createClient(url, publishableKey, { auth: { storage: AsyncStorage, flowType: "pkce", detectSessionInUrl: false, persistSession: true, autoRefreshToken: true } });
+  const made = createClient(url, publishableKey, { auth: { storage: sessionStore, flowType: "pkce", detectSessionInUrl: false, persistSession: true, autoRefreshToken: true } });
   if (Platform.OS !== "web") AppState.addEventListener("change", state => { void (state === "active" ? made.auth.startAutoRefresh() : made.auth.stopAutoRefresh()); });
   client = made;
   return made;

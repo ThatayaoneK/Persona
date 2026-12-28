@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "com.persona.archive",
+      "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#244633"
@@ -33,7 +34,8 @@
       ["expo-audio", { "microphonePermission": "Persona uses your microphone to record journal entries." }],
       ["expo-notifications", { "defaultChannel": "persona-reminders" }],
       ["expo-image-picker", { "photosPermission": "Persona adds the photos you choose to your entries.", "cameraPermission": false }],
-      "expo-sqlite"
+      ["expo-sqlite", { "useSQLCipher": true }],
+      ["expo-secure-store", { "faceIDPermission": false }]
     ],
     "extra": {
       "supabase": {

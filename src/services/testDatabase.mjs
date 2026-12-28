@@ -1,8 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 
 /** Runs the app's SQL against real SQLite in Node, with the parts of the expo-sqlite API the app uses. */
-export function openTestDatabase() {
-  const db = new DatabaseSync(":memory:");
+export function openTestDatabase(path = ":memory:") {
+  const db = new DatabaseSync(path);
   const api = {
     raw: db,
     execAsync: async sql => { db.exec(sql); },

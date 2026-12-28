@@ -4,7 +4,7 @@ name: Android test app
 on:
   push:
     branches: [Dev]
-    paths: [app/**, src/**, app.json, package.json, pnpm-lock.yaml, .github/workflows/android.yml]
+    paths: [app/**, src/**, e2e/phone.mjs, app.json, package.json, pnpm-lock.yaml, .github/workflows/android.yml]
   workflow_dispatch:
 
 permissions:
@@ -47,3 +47,51 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+  phone:
+    name: Check on an emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Create the Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build for the emulator
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+      - name: Let the emulator use the processor's virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Check that the archive is encrypted and nothing is lost
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PHONE_SHOTS: ${{ github.workspace }}
+        with:
+          api-level: 34
+          arch: x86_64
+          disable-animations: true
+          script: node --experimental-strip-types e2e/phone.mjs android/app/build/outputs/apk/release/app-release.apk
+      - name: Keep a picture of what went wrong
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: persona-phone-failure
+          path: failed.png
+          if-no-files-found: ignore
+          retention-days: 7
