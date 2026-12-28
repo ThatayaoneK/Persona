@@ -12,6 +12,9 @@ export function differences(conflict: Conflict): { label: string; mine: string; 
   // Entries are named by id, which says nothing to a person, so they are counted.
   const read = (version: EntryChange, key: keyof EntryChange) => key === "related" ? `${version.related.length} linked` : show(version[key]) + (key === "progress" ? "%" : "");
   const found = labels.filter(([key]) => String(mine[key]) !== String(theirs[key])).map(([key, label]) => ({ label, mine: read(mine, key), theirs: read(theirs, key) }));
+  const threads = ({ extra }: EntryChange) => extra.threads ?? [];
+  if (!mine.extra.milestone !== !theirs.extra.milestone) found.push({ label: "Milestone", mine: mine.extra.milestone ? "Yes" : "No", theirs: theirs.extra.milestone ? "Yes" : "No" });
+  if (threads(mine).join() !== threads(theirs).join()) found.push({ label: "Life threads", mine: `In ${threads(mine).length}`, theirs: `In ${threads(theirs).length}` });
   if (!mine.extra.unsorted === !theirs.extra.unsorted) return found;
   return [...found.filter(item => item.label !== "Record type"), { label: "Record type", mine: kindOf(mine), theirs: kindOf(theirs) }];
 }

@@ -36,15 +36,18 @@ export function buildReport(all: ArchiveEntry[], notes: MonthlyNote[], period: s
   const covered = monthsIn(period);
   const entries = all.filter(entry => isInPeriod(entry, period));
   const isGoal = (entry: ArchiveEntry) => entry.kind === "Intention" || entry.kind === "Commitment";
+  // A milestone is shown once, among the milestones.
+  const others = entries.filter(entry => !entry.extra.milestone);
   const sections: ReportSection[] = [
-    { id: "achievements", title: "What I reached", entries: entries.filter(entry => entry.kind === "Achievement" && entry.status === "Completed") },
-    { id: "intentions", title: "What I wanted to do, and did", entries: entries.filter(entry => isGoal(entry) && entry.status === "Completed") },
-    { id: "unfinished", title: "Still open, paused or let go", entries: entries.filter(entry => isGoal(entry) && entry.status !== "Completed") },
-    { id: "experiences", title: "What I did and was curious about", entries: entries.filter(entry => entry.area === "Personal" && ((entry.kind === "Activity" && !entry.extra.unsorted) || entry.kind === "Interest")) },
-    { id: "work", title: "What I did at work", entries: entries.filter(entry => entry.area === "Work" && entry.kind === "Activity" && !entry.extra.unsorted) },
-    { id: "learning", title: "What I learned", entries: entries.filter(entry => entry.kind === "Learning") },
-    { id: "reflections", title: "What I noticed", entries: entries.filter(entry => entry.kind === "Reflection") },
-    { id: "unsorted", title: "What else I kept", entries: entries.filter(entry => entry.extra.unsorted) },
+    { id: "milestones", title: "Milestones", entries: entries.filter(entry => entry.extra.milestone) },
+    { id: "achievements", title: "What I reached", entries: others.filter(entry => entry.kind === "Achievement" && entry.status === "Completed") },
+    { id: "intentions", title: "What I wanted to do, and did", entries: others.filter(entry => isGoal(entry) && entry.status === "Completed") },
+    { id: "unfinished", title: "Still open, paused or let go", entries: others.filter(entry => isGoal(entry) && entry.status !== "Completed") },
+    { id: "experiences", title: "What I did and was curious about", entries: others.filter(entry => entry.area === "Personal" && ((entry.kind === "Activity" && !entry.extra.unsorted) || entry.kind === "Interest")) },
+    { id: "work", title: "What I did at work", entries: others.filter(entry => entry.area === "Work" && entry.kind === "Activity" && !entry.extra.unsorted) },
+    { id: "learning", title: "What I learned", entries: others.filter(entry => entry.kind === "Learning") },
+    { id: "reflections", title: "What I noticed", entries: others.filter(entry => entry.kind === "Reflection") },
+    { id: "unsorted", title: "What else I kept", entries: others.filter(entry => entry.extra.unsorted) },
   ];
   const months = covered.map(month => ({ month, count: entries.filter(entry => entry.date.startsWith(month)).length }));
   return { period, entries, sections: sections.filter(section => section.entries.length), reflections: notes.filter(item => covered.includes(item.month) && item.note).sort((a, b) => a.month.localeCompare(b.month)), months };

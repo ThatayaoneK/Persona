@@ -248,7 +248,8 @@ export async function listPhotos(db: ArchiveDatabase): Promise<EntryPhoto[]> {
 }
 /** Years in which something happened, finished or was reflected on. */
 export async function listRecordYears(db: ArchiveDatabase): Promise<string[]> {
-  return (await db.getAllAsync<{ year: string }>("SELECT substr(date, 1, 4) AS year FROM entries UNION SELECT substr(completed_date, 1, 4) FROM entries WHERE completed_date <> '' UNION SELECT substr(month, 1, 4) FROM monthly_reflections WHERE note <> ''")).map(row => row.year);
+  const entries = `entries WHERE extra NOT LIKE '%"thread":true%'`;
+  return (await db.getAllAsync<{ year: string }>(`SELECT substr(date, 1, 4) AS year FROM ${entries} UNION SELECT substr(completed_date, 1, 4) FROM ${entries} AND completed_date <> '' UNION SELECT substr(month, 1, 4) FROM monthly_reflections WHERE note <> ''`)).map(row => row.year);
 }
 /** Recordings and files kept with an entry, without their content, which can be large. */
 export async function listVoiceNotes(db: ArchiveDatabase, entryId: string): Promise<VoiceNote[]> {

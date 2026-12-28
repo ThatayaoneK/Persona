@@ -19,8 +19,8 @@ import type { ArchiveEntry, VoiceNote, VoiceRecording } from "@/types/entry";
 /** Words belong to the version they were typed over, so they never come back on top of a newer one. */
 export const draftKey = (entry: ArchiveEntry) => `draft:${entry.id}:${entry.updatedAt}`;
 
-type Props = { entry: ArchiveEntry; notes: VoiceNote[]; changeId?: string; entries: ArchiveEntry[]; onTyped: (typed: boolean) => void; onClose: (changed: boolean) => void };
-export function EditEntry({ entry, notes, changeId, entries, onTyped, onClose }: Props) {
+type Props = { entry: ArchiveEntry; notes: VoiceNote[]; changeId?: string; entries: ArchiveEntry[]; threads: ArchiveEntry[]; onTyped: (typed: boolean) => void; onClose: (changed: boolean) => void };
+export function EditEntry({ entry, notes, changeId, entries, threads, onTyped, onClose }: Props) {
   const db = useDatabase();
   const [initial] = useState(() => toDraft(entry));
   const [draft, setDraft] = useState(initial);
@@ -73,6 +73,6 @@ export function EditEntry({ entry, notes, changeId, entries, onTyped, onClose }:
     {asking && <Confirm question="Discard your changes?" detail="The entry stays as it was before you started editing." action="Discard changes" cancel="Keep editing" onConfirm={() => { keptDraft.forget(); onClose(false); }} onCancel={() => setAsking(false)} />}
   </>}>
     {keptDraft.restored && <View style={[base.card, { padding: 14, gap: 10, alignItems: "flex-start" }]}><Text accessibilityRole="alert" style={text.body}>These are changes you started earlier and did not save.</Text><Button tone="plain" title="Start from the saved entry" onPress={() => { keptDraft.forget(); setDraft(initial); }} /></View>}
-    <EntryEditor id={entry.id} draft={draft} entries={entries} onChange={change} onPlace={change} kept={[...notes.filter(note => !removedIds.includes(note.id)), ...added]} onAdd={items => { setError(""); setAdded(now => [...now, ...items]); }} onRemove={remove} recording={recording} onRecording={setRecording} question="Notes" maxTitle={maxTitle} details={details} onDetails={setDetails} />
+    <EntryEditor id={entry.id} draft={draft} entries={entries} threads={threads} onChange={change} onPlace={change} kept={[...notes.filter(note => !removedIds.includes(note.id)), ...added]} onAdd={items => { setError(""); setAdded(now => [...now, ...items]); }} onRemove={remove} recording={recording} onRecording={setRecording} question="Notes" maxTitle={maxTitle} details={details} onDetails={setDetails} />
   </Page>;
 }

@@ -4,7 +4,7 @@ import { CaptureScreen } from "@/features/capture/CaptureScreen";
 import { EntryScreen } from "@/features/entry/EntryScreen";
 
 export default function EntryRoute() {
-  const params = useLocalSearchParams<{ id: string; area?: string; kind?: string; month?: string; about?: string }>();
+  const params = useLocalSearchParams<{ id: string; area?: string; kind?: string; month?: string; about?: string; thread?: string }>();
   const [captures, setCaptures] = useState(0);
   // A different entry gets a fresh screen, so nothing typed for one can be saved to another.
   return params.id === "new"

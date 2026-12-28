@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { AppShell } from "@/components/AppShell";
 import { ArchiveStatus, EntryList } from "@/components/EntryList";
-import { Button, Choices } from "@/components/ui";
+import { Button, Choices, ToggleRow } from "@/components/ui";
 import { filterEntries, filterReflections, namesUsed, noFilters, type Filters } from "@/features/archive/filters";
 import { groupFor } from "@/features/archive/groups";
 import { useArchive } from "@/hooks/useArchive";
@@ -46,6 +46,7 @@ export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timel
   const active = [
     filters.area !== "All" && { label: filters.area, off: { area: "All" } },
     filters.kind !== "All" && { label: typeNames[filters.kind], off: { kind: "All" } }, filters.status !== "All" && { label: statusNames[filters.status], off: { status: "All" } },
+    filters.milestones && { label: "Milestones", off: { milestones: false } },
     filters.project && { label: filters.project, off: { project: "" } },
   ].filter(item => !!item) as { label: string; off: Partial<Filters> }[];
   const filtering = active.length > 0 || !!filters.time || !!filters.query.trim();
@@ -83,9 +84,11 @@ export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timel
       {!area && <><Text style={text.label}>Area</Text><Choices label="Area" values={["All", "Personal", "Work"]} selected={filters.area} onSelect={value => change({ area: value })} /></>}
       <Text style={text.label}>Type</Text><Choices label="Type" values={["All", ...entryKinds, ...(inScope.some(entry => entry.extra.unsorted) || filters.kind === "Unsorted" ? ["Unsorted" as const] : [])]} names={typeNames} selected={filters.kind} onSelect={value => change({ kind: value })} />
       <Text style={text.label}>Status</Text><Choices label="Status" values={["All", ...entryStatuses]} names={{ All: "All", ...statusNames }} selected={filters.status} onSelect={value => change({ status: value })} />
+      {inScope.some(entry => entry.extra.milestone) && <ToggleRow title="Only milestones" value={filters.milestones} onChange={milestones => change({ milestones })} />}
       {projects.length > 0 && <><Text style={text.label}>Project</Text><Choices label="Project" values={[allProjects, ...projects]} selected={filters.project || allProjects} onSelect={value => change({ project: value === allProjects ? "" : value })} /></>}
       <Button title={empty ? "Nothing matches" : `Show ${visible.length} ${visible.length === 1 ? "entry" : "entries"}`} disabled={empty} onPress={() => setPanel("")} />
     </View>}
+    {!area && entries.length > 0 && <Button tone="plain" icon="git-commit-outline" title="Life threads" onPress={() => router.push("/threads")} />}
     {screen === "Work" && inScope.length > 0 && <Button tone="plain" icon="download-outline" title="Professional export" onPress={() => router.push("/export-work")} />}
     <ArchiveStatus loading={loading} error={error} retry={() => void refresh()} />
     {!loading && !error && <>

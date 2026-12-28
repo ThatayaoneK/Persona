@@ -5,7 +5,7 @@ import { useAttachments } from "@/components/Attachments";
 import { ScheduleFields, StatusFields, WorkFields } from "@/components/EntryFields";
 import { LinkedEntries } from "@/components/LinkedEntries";
 import { Links } from "@/components/Links";
-import { Button, Choices, DateField } from "@/components/ui";
+import { Button, CheckRow, Choices, DateField, ToggleRow } from "@/components/ui";
 import { useVoiceNotes } from "@/components/VoiceNotes";
 import { hasSchedule, kindHints, type Draft } from "@/features/archive/draft";
 import { fromDateKey, toDateKey, todayKey } from "@/lib/dates";
@@ -20,7 +20,7 @@ const types = [...entryKinds, "Unsorted"] as const;
 const typeNames = { ...kindNames, Unsorted: "Not sure yet" };
 
 type Props = {
-  id: string; draft: Draft; entries: ArchiveEntry[]; onChange: (next: Partial<Draft>) => void;
+  id: string; draft: Draft; entries: ArchiveEntry[]; threads: ArchiveEntry[]; onChange: (next: Partial<Draft>) => void;
   /** For the type and the day, which a new entry's status follows. */
   onPlace: (next: Partial<Pick<Draft, "kind" | "date" | "extra">>) => void;
   kept: (VoiceNote | VoiceRecording)[]; onAdd: (items: VoiceRecording[]) => void; onRemove: (id: string) => void; recording: boolean; onRecording: (active: boolean) => void;
@@ -31,7 +31,7 @@ type Props = {
   details: boolean; onDetails: (open: boolean) => void;
 };
 /** Writing an entry, new or old. Writing comes first, and what is rarely needed waits under More details. */
-export function EntryEditor({ id, draft, entries, onChange, onPlace, kept, onAdd, onRemove, recording, onRecording, question, autoFocus, suggestedTitle, maxTitle, details, onDetails }: Props) {
+export function EntryEditor({ id, draft, entries, threads, onChange, onPlace, kept, onAdd, onRemove, recording, onRecording, question, autoFocus, suggestedTitle, maxTitle, details, onDetails }: Props) {
   const [linking, setLinking] = useState(false);
   const [otherDay, setOtherDay] = useState(false);
   const voice = useVoiceNotes({ notes: kept.filter(item => !item.name), onAdd: note => onAdd([note]), onRemove, onRecording });
@@ -79,6 +79,10 @@ export function EntryEditor({ id, draft, entries, onChange, onPlace, kept, onAdd
       {!draft.extra.unsorted && <><Text style={text.small}>{kindHints[draft.kind]}</Text><StatusFields draft={draft} onChange={onChange} /></>}
       {((hasSchedule(draft.kind) && !draft.extra.unsorted) || !!draft.startDate || !!draft.targetDate) && <ScheduleFields draft={draft} onChange={onChange} />}
       {(draft.area === "Work" || !!draft.project || !!draft.client) && <WorkFields draft={draft} onChange={onChange} entries={entries} />}
+      <View style={[base.card, { paddingHorizontal: 16 }]}>
+        <ToggleRow title="A milestone" detail="A moment that mattered to you, big or small." value={!!draft.extra.milestone} onChange={on => onChange({ extra: { ...draft.extra, milestone: on || undefined } })} />
+        {threads.map(thread => <CheckRow key={thread.id} title={thread.title} detail="Life thread" checked={!!draft.extra.threads?.includes(thread.id)} onChange={on => onChange({ extra: { ...draft.extra, threads: on ? [...draft.extra.threads ?? [], thread.id] : draft.extra.threads?.filter(item => item !== thread.id) } })} />)}
+      </View>
       <LinkedEntries id={id} entries={entries} related={draft.related} onChange={related => onChange({ related })} />
     </>}
   </>;

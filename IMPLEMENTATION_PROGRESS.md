@@ -11,6 +11,8 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 | Photos, files (up to 20 MB each) and links on any entry | `src/components/Attachments.tsx`, `src/components/Links.tsx` | Yes, on the website. The phone photo picker is written but not tried |
 | Projects and clients, linked entries, and reflections about an entry | `src/features/entry`, `src/components/LinkedEntries.tsx` | Yes |
 | Unsorted captures: an entry can be kept as "Not sure yet" and given a type later, or never. It counts as finished, so it is never shown as open or late | `src/features/unsorted`, `app/unsorted.tsx` | Yes |
+| Life threads: a name and a story made of any entries, in order, with the person's own updates and changes of direction. Kept as a record with `extra.thread`, so it syncs and is backed up like an entry | `src/features/threads`, `app/threads.tsx`, `app/thread.tsx` | Yes. Threads reach other devices only after the database change below |
+| Milestones: a mark on any entry, shown in lists, in Timeline's filter, in threads and in Wrapped | `extra.milestone` | Yes |
 | In-app reminders: five kinds, preferred time, quiet hours | `src/features/reminders` | Yes |
 | Overview: counts, coming up, in progress, worth remembering | `src/features/overview` | Yes |
 | Wrapped for finished years, hidden until one is over, with months, photos, reflections and seven sections; month and quarter reviews from the monthly plan; consent-based sharing | `src/features/wrapped` | Yes |

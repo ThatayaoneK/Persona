@@ -28,21 +28,21 @@ const usualStatus = ({ kind, date, extra }: Pick<Draft, "kind" | "date" | "extra
   const { status, progress } = startingStatus(kind, date, extra.unsorted);
   return { status, progress: String(progress) };
 };
-function blankDraft(area: string | undefined, kind: EntryKind, about?: string): Draft {
+function blankDraft(area: string | undefined, kind: EntryKind, about?: string, thread?: string): Draft {
   const date = todayKey();
-  return { ...noDetails, related: about ? [about] : [], link: "", title: "", note: "", area: area === "Work" ? "Work" : "Personal", kind, ...usualStatus({ kind, date, extra: {} }), date, startDate: "", targetDate: "", completedDate: "" };
+  return { ...noDetails, extra: thread ? { threads: [thread] } : {}, related: about ? [about] : [], link: "", title: "", note: "", area: area === "Work" ? "Work" : "Personal", kind, ...usualStatus({ kind, date, extra: {} }), date, startDate: "", targetDate: "", completedDate: "" };
 }
 
-type Props = { area?: string; kind?: string; month?: string; about?: string; onAnother: () => void };
+type Props = { area?: string; kind?: string; month?: string; about?: string; /** The life thread it is written for. */ thread?: string; onAnother: () => void };
 /** Writing comes first. Everything else about the entry can wait, here or after it is saved. */
-export function CaptureScreen({ area, kind: asked, month, about, onAnother }: Props) {
+export function CaptureScreen({ area, kind: asked, month, about, thread, onAnother }: Props) {
   const db = useDatabase();
   const goBack = useBack();
   const router = useRouter();
   const { email } = useSync();
-  const { entries } = useArchive();
+  const { entries, threads } = useArchive();
   const kind = entryKinds.find(value => value === asked) ?? "Activity";
-  const [initial] = useState(() => blankDraft(area, kind, about));
+  const [initial] = useState(() => blankDraft(area, kind, about, thread));
   const [draft, setDraft] = useState(initial);
   const [added, setAdded] = useState<VoiceRecording[]>([]);
   const [recording, setRecording] = useState(false);
@@ -55,7 +55,7 @@ export function CaptureScreen({ area, kind: asked, month, about, onAnother }: Pr
   const dirty = !saved && (JSON.stringify(draft) !== JSON.stringify(initial) || added.length > 0 || recording);
   useUnsaved(dirty);
   // The device's own Back button, a reload or a closed app never asks first, so words are kept until they are saved or let go.
-  const keptDraft = useKeptDraft(`draft:${asked ?? ""}:${about ?? ""}:${month ?? ""}`, initial, draft, found => {
+  const keptDraft = useKeptDraft(`draft:${asked ?? ""}:${about ?? ""}:${month ?? ""}${thread ? `:${thread}` : ""}`, initial, draft, found => {
     setDraft(now => now === initial ? { ...now, ...found } : now);
     if (found.title) setDetails(true);
   });
@@ -103,6 +103,7 @@ export function CaptureScreen({ area, kind: asked, month, about, onAnother }: Pr
   const question = questions[kind] ?? "What would you like to remember?";
   const something = !!(draft.note.trim() || draft.title.trim() || draft.link.trim() || draft.links.length || added.length);
   const subject = entries.find(entry => entry.id === about);
+  const inThread = threads.find(item => item.id === thread);
   const leave = () => { if (dirty && !asking) setAsking(true); else goBack(); };
   return <Page writing key="write" ownFocus backLabel="Cancel" onBack={leave} title={question} tabTitle="Capture a moment" bar={<>
     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
@@ -113,7 +114,8 @@ export function CaptureScreen({ area, kind: asked, month, about, onAnother }: Pr
     {asking && <Confirm question="Leave without saving?" detail="Anything you wrote, recorded or added here will be lost." action="Discard" cancel="Keep writing" onConfirm={() => { keptDraft.forget(); goBack(); }} onCancel={() => setAsking(false)} />}
   </>}>
     {!!subject && <Text style={text.body}>About “{subject.title}”</Text>}
+    {!!inThread && <Text style={text.body}>For “{inThread.title}”</Text>}
     {keptDraft.restored && <View style={[base.card, { padding: 14, gap: 10, alignItems: "flex-start" }]}><Text accessibilityRole="alert" style={text.body}>These are words you started earlier and did not save.</Text><Button tone="plain" title="Start fresh" onPress={() => { keptDraft.forget(); setDraft(initial); }} /></View>}
-    <EntryEditor id="new" draft={draft} entries={entries} onChange={change} onPlace={place} kept={added} onAdd={add} onRemove={remove} recording={recording} onRecording={setRecording} question={question} autoFocus suggestedTitle={nameFromWords(draft.note).title} maxTitle={maxTitle} details={details} onDetails={setDetails} />
+    <EntryEditor id="new" draft={draft} entries={entries} threads={threads} onChange={change} onPlace={place} kept={added} onAdd={add} onRemove={remove} recording={recording} onRecording={setRecording} question={question} autoFocus suggestedTitle={nameFromWords(draft.note).title} maxTitle={maxTitle} details={details} onDetails={setDetails} />
   </Page>;
 }

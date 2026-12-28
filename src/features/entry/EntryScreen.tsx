@@ -28,7 +28,7 @@ export function EntryScreen({ id }: { id: string }) {
   const db = useDatabase();
   const goBack = useBack();
   const { revision } = useSync();
-  const { entries } = useArchive();
+  const { entries, threads } = useArchive();
   const [loaded, setLoaded] = useState<Loaded>();
   const [load, setLoad] = useState<"loading" | "ready" | "missing" | "failed">("loading");
   const [editing, setEditing] = useState(false);
@@ -59,11 +59,11 @@ export function EntryScreen({ id }: { id: string }) {
     if (changed) setLoad("loading");
   };
   // Starts over when the entry changed elsewhere and nothing was typed yet.
-  if (editing) return <EditEntry key={`${entry.updatedAt} ${synced?.changeId}`} entry={entry} notes={notes} changeId={synced?.changeId} entries={entries} onTyped={value => { typed.current = value; }} onClose={close} />;
-  return <ReadEntry entry={entry} notes={notes} conflict={synced?.state === "conflict"} entries={entries} saved={saved} onEdit={() => { setSaved(false); setEditing(true); }} onUpdated={() => { setSaved(true); setLoad("loading"); }} onBack={goBack} />;
+  if (editing) return <EditEntry key={`${entry.updatedAt} ${synced?.changeId}`} entry={entry} notes={notes} changeId={synced?.changeId} entries={entries} threads={threads} onTyped={value => { typed.current = value; }} onClose={close} />;
+  return <ReadEntry entry={entry} notes={notes} conflict={synced?.state === "conflict"} entries={entries} threads={threads} saved={saved} onEdit={() => { setSaved(false); setEditing(true); }} onUpdated={() => { setSaved(true); setLoad("loading"); }} onBack={goBack} />;
 }
 
-function ReadEntry({ entry, notes, conflict, entries, saved, onEdit, onUpdated, onBack }: { entry: ArchiveEntry; notes: VoiceNote[]; conflict: boolean; entries: ArchiveEntry[]; saved: boolean; onEdit: () => void; onUpdated: () => void; onBack: () => void }) {
+function ReadEntry({ entry, notes, conflict, entries, threads, saved, onEdit, onUpdated, onBack }: { entry: ArchiveEntry; notes: VoiceNote[]; conflict: boolean; entries: ArchiveEntry[]; threads: ArchiveEntry[]; saved: boolean; onEdit: () => void; onUpdated: () => void; onBack: () => void }) {
   const db = useDatabase();
   const router = useRouter();
   const { email } = useSync();
@@ -80,7 +80,7 @@ function ReadEntry({ entry, notes, conflict, entries, saved, onEdit, onUpdated, 
     ["Completed", entry.completedDate && entry.completedDate !== entry.date ? fullDate(entry.completedDate) : ""],
     ["Project", entry.project], ["Client", entry.client],
   ].filter(([, value]) => value);
-  return <Page key="read" backLabel="Back" onBack={onBack} eyebrow={`${kindOf(entry)} · ${entry.area}`} title={entry.title} tabTitle="Entry" bar={<View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+  return <Page key="read" backLabel="Back" onBack={onBack} eyebrow={`${entry.extra.milestone ? "Milestone · " : ""}${kindOf(entry)} · ${entry.area}`} title={entry.title} tabTitle="Entry" bar={<View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
     <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingRight: 16 }}><Ionicons name="chevron-back" size={19} color={palette.green} /><Text style={text.link}>Back</Text></Pressable>
     <Button tone="plain" icon="create-outline" title="Edit" onPress={onEdit} />
   </View>}>
@@ -94,6 +94,7 @@ function ReadEntry({ entry, notes, conflict, entries, saved, onEdit, onUpdated, 
     {facts.length > 0 && <View style={[base.card, { paddingHorizontal: 16, paddingVertical: 6 }]}>{facts.map(([label, value]) => <View key={label} style={{ flexDirection: "row", gap: 12, paddingVertical: 8 }}><Text style={[text.body, { width: 96 }]}>{label}</Text><Text style={[text.label, { flex: 1, lineHeight: 21 }]}>{value}</Text></View>)}</View>}
     {entry.extra.unsorted && <Section title="What is this?"><SortInto entry={entry} onSorted={onUpdated} /></Section>}
     {isUnfinished(entry) && entry.kind !== "Reflection" && <AddUpdate entry={entry} onSaved={onUpdated} />}
+    {threads.filter(thread => entry.extra.threads?.includes(thread.id)).map(thread => <Button key={thread.id} tone="plain" icon="git-commit-outline" title={`Part of “${thread.title}”`} onPress={() => router.push({ pathname: "/thread", params: { id: thread.id } })} />)}
     <LinkedEntries id={entry.id} entries={entries} related={entry.related} />
     {entry.kind !== "Reflection" && <Button tone="plain" icon="create-outline" title="Write a reflection about this" onPress={() => router.push({ pathname: "/entry/[id]", params: { id: "new", kind: "Reflection", area: entry.area, about: entry.id } })} />}
     <Section title="History"><View style={base.card}>{entry.history.map((item, i) => <Text key={item.id} style={[text.body, { padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: palette.line }]}><Text style={text.label}>{shortDate(item.date)}</Text> · <Text style={!isAutomatic(item.text) && { color: palette.ink }}>{item.text}</Text></Text>)}</View></Section>

@@ -104,11 +104,13 @@ async function applyRemote(db: ArchiveDatabase, received: RemoteChange): Promise
 }
 
 /** Everything waiting to be sent. Records that need the person's choice wait for it. */
-async function takeOutgoing(db: ArchiveDatabase): Promise<OutgoingChange[]> {
+async function takeOutgoing(db: ArchiveDatabase, format = 0): Promise<OutgoingChange[]> {
   const outgoing: OutgoingChange[] = [];
   const waiting = (type: RemoteChange["type"]) => db.getAllAsync<{ id: string }>(`SELECT ${stores[type].key} AS id FROM ${stores[type].table} WHERE sync_state <> 'synced' AND conflict = ''`);
   for (const { id } of await waiting("entry")) {
     const change = await readEntryChange(db, id);
+    // An older account would keep a life thread as an ordinary entry, so it waits.
+    if (change?.extra.thread && format < 3) continue;
     if (change) { const { version, ...rest } = change; outgoing.push({ ...rest, baseVersion: version }); }
   }
   for (const { id } of await waiting("reflection")) {
@@ -222,7 +224,7 @@ export async function syncArchive(db: ArchiveDatabase, userId: string, account: 
       await writeSetting(db, "account", { ...link, cursor: page.changes[page.changes.length - 1].version });
     });
   }
-  for (const batch of inBatches(await linked(() => takeOutgoing(db)))) {
+  for (const batch of inBatches(await linked(link => takeOutgoing(db, link.format)))) {
     const current = await linked(async () => {
       // Skips anything changed since the list was made. The next sync sends its newer version.
       const ready: OutgoingChange[] = [];

@@ -31,3 +31,9 @@ Account, privacy, reminders, appearance, data exports, and about. Do not expose 
 
 ## Required states
 Relevant flows need loading, empty, error, offline, and confirmation states. Do not show success until persistence or service completion is confirmed.
+
+## Life threads
+Timeline or the computer menu → Life threads → start one with a name → choose entries or write something new → read its story in order. An entry can be in several threads or none. Deleting a thread keeps its entries. A thread has no progress, target or score.
+
+## Unsorted captures
+Choosing "Not sure yet" while writing keeps the entry without a type. It is a finished record. Overview mentions such entries quietly, and one press gives an entry its type.

@@ -41,12 +41,18 @@ export type ArchiveEntry = {
 export type EntryExtra = {
   /** Kept without choosing a type. It is a finished record, and never something that waits to be done. Its kind is "Activity" until one is chosen. */
   unsorted?: true;
+  /** A moment that mattered to the person, whatever its type. */
+  milestone?: true;
+  /** The life threads it belongs to, by id. An id can point to a thread that was deleted since. */
+  threads?: string[];
+  /** This record is a life thread itself. It is kept, synced and backed up like an entry, and never shown as one. */
+  thread?: true;
 };
 export const unsortedName = "Not sorted yet";
 /** What an entry is called wherever its type is shown. */
 export const kindOf = (entry: Pick<ArchiveEntry, "kind" | "extra">): string => entry.extra.unsorted ? unsortedName : kindNames[entry.kind];
 /** One order for the parts, whichever device or account they came from, so two can be compared. */
-export const tidyExtra = (extra: EntryExtra): EntryExtra => Object.fromEntries(Object.entries(extra).filter(([, value]) => value !== undefined).sort(([a], [b]) => a < b ? -1 : 1));
+export const tidyExtra = (extra: EntryExtra): EntryExtra => Object.fromEntries(Object.entries(extra).filter(([, value]) => value !== undefined && !(Array.isArray(value) && !value.length)).sort(([a], [b]) => a < b ? -1 : 1));
 /** What the fields above start as. Backups and records from an older Persona do not have them. */
 export const noDetails = { project: "", client: "", links: [] as string[], related: [] as string[], extra: {} as EntryExtra };
 /** A recording, photo or file kept with an entry. A recording has no name, and a file has no duration. */

@@ -144,22 +144,24 @@ test("an account that cannot keep the newest details yet loses nothing, and gets
     const [phone, laptop] = [await device(userId), await device(userId)];
     const sync = db => syncArchive(db, userId, older.transport(userId));
     await saveEntry(phone, entry({ title: "Something", extra: { unsorted: true } }), history("h1"));
+    await saveEntry(phone, entry({ id: "t", title: "A thread", extra: { thread: true } }), history("h0"));
     await sync(phone); await sync(laptop);
-    assert.deepEqual((await seen(laptop)).entries[0].extra, {});
+    assert.deepEqual((await seen(laptop)).entries.map(item => [item.id, item.extra]), [["a", {}]]);
+    assert.deepEqual(await countUnsynced(phone), { waiting: 1, conflicts: 0 });
     await saveEntry(laptop, entry({ title: "Something more" }), history("h2"));
     await sync(laptop); await sync(phone);
-    const [mine] = (await seen(phone)).entries;
+    const mine = (await seen(phone)).entries.find(item => item.id === "a");
     assert.deepEqual([mine.title, mine.extra], ["Something more", { unsorted: true }]);
-    assert.deepEqual(await countUnsynced(phone), { waiting: 0, conflicts: 0 });
     for (const file of files.slice(3)) await older.migrate(file);
     await sync(phone); await sync(laptop);
     assert.deepEqual((await seen(laptop)).entries, (await seen(phone)).entries);
-    assert.deepEqual((await seen(laptop)).entries[0].extra, { unsorted: true });
+    assert.deepEqual((await seen(laptop)).entries.map(item => item.extra), [{ unsorted: true }, { thread: true }]);
+    assert.deepEqual(await countUnsynced(phone), { waiting: 0, conflicts: 0 });
     // A device that still runs an older Persona does not send the new part, and does not remove it.
     const { extra: _extra, ...old } = entry({ title: "From an old app" });
-    const [{ version }] = (await older.transport(userId).pull(0)).changes;
+    const { version } = (await older.transport(userId).pull(0)).changes.find(item => item.id === "a");
     await older.transport(userId).push([{ ...old, type: "entry", changeId: "old", deleted: false, baseVersion: version }]);
     await sync(phone);
-    assert.deepEqual((await seen(phone)).entries[0].extra, { unsorted: true });
+    assert.deepEqual((await seen(phone)).entries.find(item => item.id === "a").extra, { unsorted: true });
   } finally { await older.pg.close(); }
 });
