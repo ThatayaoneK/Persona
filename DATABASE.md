@@ -5,23 +5,23 @@ SQLite is the local mobile store. PostgreSQL is the remote source of truth. The 
 
 ## Built
 Supabase Postgres, defined in `supabase/migrations`:
-- `entries`: one row per record. A deleted entry leaves an emptied marker so other devices learn about it.
+- `entries`: one row per record, including its project, client, links and the ids of linked entries. A deleted entry leaves an emptied marker so other devices learn about it.
 - `activity_updates`: append-only dated history. Devices have no right to update it.
 - `month_plans`: the months an entry was planned for or carried into.
 - `monthly_reflections`: one per month.
-- `voice_notes`: what is known about each recording. The audio is in the private `voice-notes` storage bucket, in a folder named with the owner's id.
+- `voice_notes`: what is known about each recording, photo and file. Photos and files have a `name`; recordings do not. The content is in the private `voice-notes` storage bucket, in a folder named with the owner's id.
 - `sync_heads`: a counter per account that numbers every accepted change.
 
 Every row has an `owner_id`, and primary keys start with it, so two people's records never collide. On the device, SQLite holds the same records plus `voice_entries`, `settings` and `deleted_entries`.
 
 ## Planned, not built
-`projects`, `evidence` (metadata, with file bytes in private Supabase Storage), voice note transcription, `shares`, and export history.
+Voice note transcription, `shares`, and export history.
 
 ## Security
 Row level security limits every table to its owner, using the verified id from Supabase Auth and never an id the app sends. Signed-out callers have no rights to any table or function. The app holds only the publishable key.
 
 ## Offline synchronization
-Each local change gets a `change_id`. `push_changes` accepts a change only when it was based on the newest version, and recognises one it already has, so a retry is harmless. `pull_changes` returns what is newer than the device's last position. A record changed in two places keeps both versions until the person chooses. History and planned months from both sides are always kept. An archive belongs to one account until it is erased or that account is deleted.
+Each local change gets a `change_id`. `push_changes` accepts a change only when it was based on the newest version, and recognises one it already has, so a retry is harmless. `pull_changes` returns what is newer than the device's last position, with a `format` number. The app sends nothing to an account whose format is older than its own, because fields would be lost; an older app does not send the newer fields, and the account keeps them. A record changed in two places keeps both versions until the person chooses. History and planned months from both sides are always kept. An archive belongs to one account until it is erased or that account is deleted.
 
 States shown: Local only, Pending, Syncing, Synced, Needs attention.
 

@@ -1,12 +1,14 @@
 import type { Conflict } from "../../services/sync.ts";
 import type { EntryChange } from "../../types/sync.ts";
 
-const labels: [keyof EntryChange, string][] = [["title", "Title"], ["note", "Notes"], ["area", "Workspace"], ["kind", "Record type"], ["status", "Status"], ["progress", "Progress"], ["date", "Date"], ["startDate", "Start date"], ["targetDate", "Target date"], ["completedDate", "Completed"]];
+const labels: [keyof EntryChange, string][] = [["title", "Title"], ["note", "Notes"], ["area", "Workspace"], ["kind", "Record type"], ["status", "Status"], ["progress", "Progress"], ["date", "Date"], ["startDate", "Start date"], ["targetDate", "Target date"], ["completedDate", "Completed"], ["project", "Project"], ["client", "Client"], ["links", "Links"], ["related", "Linked entries"]];
 
 /** The parts of a record that are not the same in both versions. */
 export function differences(conflict: Conflict): { label: string; mine: string; theirs: string }[] {
-  const show = (value: unknown) => value === "" ? "Empty" : String(value);
+  const show = (value: unknown) => Array.isArray(value) ? value.join("\n") || "None" : value === "" ? "Empty" : String(value);
   if (conflict.type === "reflection") return [{ label: "Reflection", mine: show(conflict.mine.note), theirs: show(conflict.theirs.note) }];
   const { mine, theirs } = conflict;
-  return labels.filter(([key]) => mine[key] !== theirs[key]).map(([key, label]) => ({ label, mine: show(mine[key]) + (key === "progress" ? "%" : ""), theirs: show(theirs[key]) + (key === "progress" ? "%" : "") }));
+  // Entries are named by id, which says nothing to a person, so they are counted.
+  const read = (version: EntryChange, key: keyof EntryChange) => key === "related" ? `${version.related.length} linked` : show(version[key]) + (key === "progress" ? "%" : "");
+  return labels.filter(([key]) => String(mine[key]) !== String(theirs[key])).map(([key, label]) => ({ label, mine: read(mine, key), theirs: read(theirs, key) }));
 }

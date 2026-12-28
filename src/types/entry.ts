@@ -21,7 +21,17 @@ export type ArchiveEntry = {
   completedDate: string;
   /** Months this entry was planned for or carried into, as YYYY-MM. */
   plannedMonths: string[];
+  /** Mostly for Work. Empty when not set. */
+  project: string;
+  client: string;
+  /** Web addresses. */
+  links: string[];
+  /** Ids of entries this one is about. An id can point to an entry that was deleted since. */
+  related: string[];
 };
-/** A recording kept with an entry. */
-export type VoiceNote = { id: string; recordedAt: string; durationMs: number; mimeType: string };
+/** What the fields above start as. Backups and records from an older Persona do not have them. */
+export const noDetails = { project: "", client: "", links: [] as string[], related: [] as string[] };
+/** A recording, photo or file kept with an entry. A recording has no name, and a file has no duration. */
+export type VoiceNote = { id: string; name: string; recordedAt: string; durationMs: number; mimeType: string };
+/** The same, with its content. */
 export type VoiceRecording = VoiceNote & { audio: Uint8Array };

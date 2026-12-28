@@ -32,10 +32,10 @@ export async function openTestAccounts() {
       pull: async since => (await as(userId, "SELECT public.pull_changes($1) AS answer", [since]))[0].answer,
       push: async changes => (await as(userId, "SELECT public.push_changes($1) AS answer", [JSON.stringify(changes)]))[0].answer,
       voice: {
-        list: async () => (await as(userId, "SELECT * FROM public.voice_notes")).map(row => ({ id: row.id, entryId: row.entry_id, recordedAt: row.recorded_at.toISOString(), durationMs: row.duration_ms, mimeType: row.mime_type, deleted: row.deleted })),
+        list: async () => (await as(userId, "SELECT * FROM public.voice_notes")).map(row => ({ id: row.id, name: row.name, entryId: row.entry_id, recordedAt: row.recorded_at.toISOString(), durationMs: row.duration_ms, mimeType: row.mime_type, deleted: row.deleted })),
         upload: async note => {
           await as(userId, "INSERT INTO storage.objects VALUES ('voice-notes', $1, $2) ON CONFLICT DO NOTHING", [`${userId}/${note.id}`, note.audio]);
-          await as(userId, "INSERT INTO public.voice_notes (id, entry_id, recorded_at, duration_ms, mime_type) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING", [note.id, note.entryId, note.recordedAt, note.durationMs, note.mimeType]);
+          await as(userId, "INSERT INTO public.voice_notes (id, entry_id, recorded_at, duration_ms, mime_type, name) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING", [note.id, note.entryId, note.recordedAt, note.durationMs, note.mimeType, note.name]);
           return true;
         },
         download: async id => (await as(userId, "SELECT audio FROM storage.objects WHERE name = $1", [`${userId}/${id}`]))[0]?.audio ?? null,

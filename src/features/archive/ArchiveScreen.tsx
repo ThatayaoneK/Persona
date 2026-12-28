@@ -4,12 +4,13 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { AppShell } from "@/components/AppShell";
 import { ArchiveStatus, EntryList } from "@/components/EntryList";
 import { Button, Choices } from "@/components/ui";
-import { filterEntries, groupByMonth, noFilters, type Filters } from "@/features/archive/filters";
+import { filterEntries, groupByMonth, namesUsed, noFilters, type Filters } from "@/features/archive/filters";
 import { useArchive } from "@/hooks/useArchive";
 import { monthLabel } from "@/lib/dates";
 import { base, palette, text, themed } from "@/lib/theme";
 import { entryKinds, entryStatuses, type Workspace } from "@/types/entry";
 
+const allProjects = "All projects";
 const copy = {
   Personal: { eyebrow: "Your workspace", intro: "Make room for interests, intentions, and everyday moments.", add: "New entry" },
   Work: { eyebrow: "Your workspace", intro: "Keep a record of your projects, goals, accomplishments, and learning.", add: "Add work entry" },
@@ -30,7 +31,8 @@ export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timel
   const area: Workspace | undefined = screen === "Timeline" ? undefined : screen;
   const inScope = area ? entries.filter(entry => entry.area === area) : entries;
   const visible = filterEntries(inScope, filters);
-  const activeCount = [filters.area, filters.kind, filters.status].filter(value => value !== "All").length;
+  const activeCount = [filters.area, filters.kind, filters.status].filter(value => value !== "All").length + (filters.project ? 1 : 0);
+  const projects = namesUsed(inScope, "project");
   const filtering = activeCount > 0 || !!filters.query.trim();
   const add = () => router.push({ pathname: "/entry/[id]", params: { id: "new", area: area ?? "Personal" } });
 
@@ -44,6 +46,7 @@ export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timel
       {!area && <><Text style={text.label}>Area</Text><Choices label="Area" values={["All", "Personal", "Work"]} selected={filters.area} onSelect={value => change({ area: value })} /></>}
       <Text style={text.label}>Type</Text><Choices label="Type" values={["All", ...entryKinds]} selected={filters.kind} onSelect={value => change({ kind: value })} />
       <Text style={text.label}>Status</Text><Choices label="Status" values={["All", ...entryStatuses]} selected={filters.status} onSelect={value => change({ status: value })} />
+      {projects.length > 0 && <><Text style={text.label}>Project</Text><Choices label="Project" values={[allProjects, ...projects]} selected={filters.project || allProjects} onSelect={value => change({ project: value === allProjects ? "" : value })} /></>}
     </View>}
     {!!copy[screen].add && <Button title={copy[screen].add} icon="add" onPress={add} />}
     {screen === "Work" && entries.some(entry => entry.area === "Work") && <Button tone="plain" icon="download-outline" title="Professional export" onPress={() => router.push("/export-work")} />}

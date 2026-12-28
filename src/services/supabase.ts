@@ -61,20 +61,20 @@ async function call<T>(userId: string, name: string, args?: Record<string, unkno
 
 const bucket = "voice-notes";
 const audioTimeout = 5 * 60_000;
-type VoiceRow = { id: string; entry_id: string; recorded_at: string; duration_ms: number; mime_type: string; deleted: boolean };
+type VoiceRow = { id: string; name: string; entry_id: string; recorded_at: string; duration_ms: number; mime_type: string; deleted: boolean };
 const voiceTransport = (userId: string): VoiceTransport => ({
   async list() {
     await requireSession(userId);
     const found: VoiceRow[] = [];
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await supabase().from("voice_notes").select("id, entry_id, recorded_at, duration_ms, mime_type, deleted").order("id").range(from, from + 999);
+      const { data, error } = await supabase().from("voice_notes").select("id, name, entry_id, recorded_at, duration_ms, mime_type, deleted").order("id").range(from, from + 999);
       if (error) throw new Error(error.message);
       found.push(...data);
       if (data.length < 1000) break;
     }
-    return found.map(row => ({ id: row.id, entryId: row.entry_id, recordedAt: new Date(row.recorded_at).toISOString(), durationMs: row.duration_ms, mimeType: row.mime_type, deleted: row.deleted }));
+    return found.map(row => ({ id: row.id, name: row.name, entryId: row.entry_id, recordedAt: new Date(row.recorded_at).toISOString(), durationMs: row.duration_ms, mimeType: row.mime_type, deleted: row.deleted }));
   },
-  // Recordings are private, so no copy may stay in a cache after they are removed.
+  // Recordings and files are private, so no copy may stay in a cache after they are removed.
   async upload(note) {
     const { access_token } = await requireSession(userId);
     const response = await within(audioTimeout, signal => fetch(`${url}/storage/v1/object/${bucket}/${userId}/${note.id}`, {
@@ -84,9 +84,9 @@ const voiceTransport = (userId: string): VoiceTransport => ({
       const problem = await response.json().catch(() => null) as { statusCode?: string; error?: string } | null;
       const code = Number(problem?.statusCode) || response.status;
       // An earlier try may have stored the file before its confirmation was lost.
-      if (code !== 409) { if (code === 400 || code === 413 || code === 415) return false; throw new Error("The recording could not be sent."); }
+      if (code !== 409) { if (code === 400 || code === 413 || code === 415) return false; throw new Error("The file could not be sent."); }
     }
-    const { error } = await supabase().from("voice_notes").upsert({ id: note.id, entry_id: note.entryId, recorded_at: note.recordedAt, duration_ms: Math.round(note.durationMs), mime_type: note.mimeType }, { onConflict: "owner_id,id", ignoreDuplicates: true });
+    const { error } = await supabase().from("voice_notes").upsert({ id: note.id, name: note.name, entry_id: note.entryId, recorded_at: note.recordedAt, duration_ms: Math.round(note.durationMs), mime_type: note.mimeType }, { onConflict: "owner_id,id", ignoreDuplicates: true });
     if (error) throw new Error(error.message);
     return true;
   },
@@ -97,7 +97,7 @@ const voiceTransport = (userId: string): VoiceTransport => ({
       const response = await fetch(`${url}/storage/v1/object/authenticated/${bucket}/${userId}/${id}?once=${newId()}`, { signal, cache: "no-store", headers: { authorization: `Bearer ${access_token}`, apikey: publishableKey } });
       if (response.ok) return new Uint8Array(await response.arrayBuffer());
       if (response.status === 404 || response.status === 400) return null;
-      throw new Error("The recording could not be fetched.");
+      throw new Error("The file could not be fetched.");
     });
   },
   async remove(ids) {
@@ -113,7 +113,7 @@ const voiceTransport = (userId: string): VoiceTransport => ({
 });
 export const accountTransport = (userId: string): Transport => ({
   pull: async since => {
-    const page = await call<{ more: boolean; changes: RemoteChange[] }>(userId, "pull_changes", { since });
+    const page = await call<{ format?: number; more: boolean; changes: RemoteChange[] }>(userId, "pull_changes", { since });
     // An account that has sent records before always has a counter.
     if (since > 0 && !page.changes.length) {
       const { data, error } = await supabase().from("sync_heads").select("revision");
@@ -125,7 +125,7 @@ export const accountTransport = (userId: string): Transport => ({
   push: changes => call<PushResult[]>(userId, "push_changes", { changes }),
   voice: voiceTransport(userId),
 });
-/** Deletes the recordings first, because deleting the account only reaches the database. */
+/** Deletes the recordings and files first, because deleting the account only reaches the database. */
 export async function deleteAccount(userId: string): Promise<void> {
   await requireSession(userId);
   const files = supabase().storage.from(bucket);
@@ -135,7 +135,7 @@ export async function deleteAccount(userId: string): Promise<void> {
     if (!data.length) break;
     const removed = await files.remove(data.map(file => `${userId}/${file.name}`));
     if (removed.error) throw removed.error;
-    if (!removed.data.length) throw new Error("Some recordings could not be removed.");
+    if (!removed.data.length) throw new Error("Some files could not be removed.");
   }
   await call<void>(userId, "delete_account");
 }

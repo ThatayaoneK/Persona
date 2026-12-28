@@ -33,7 +33,7 @@ Acceptance means verified behavior, not a rendered screen. Cloud work waits for 
 - Acceptance: offline edits persist; reconnect syncs once; failures retain local data; conflicts cannot silently overwrite newer changes; status is visible.
 
 ## Phase 6 — Evidence and reflection links
-**Depends on:** Phases 1, 4, 5; private Supabase Storage setup.
+**Depends on:** Phases 1, 4, 5. **Status:** done, once `20261228120000_details_and_files.sql` has been run on the live project. Projects and clients for Work entries are included.
 - Metadata and private uploads for photos, screenshots, URLs, documents, voice notes, written reflections; link reflections to activities.
 - Acceptance: unauthorized download is denied; upload failure preserves local record; attached evidence is not labelled independently confirmed.
 

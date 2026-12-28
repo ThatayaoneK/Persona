@@ -29,7 +29,7 @@ export default function SyncReviewRoute() {
     {!conflicts ? !problem && <ActivityIndicator color={palette.green} /> : conflicts.length === 0 && <Text style={text.body}>Nothing needs your attention.</Text>}
     {conflicts?.map(conflict => <View key={`${conflict.type}-${conflict.mine.id}`} style={[base.card, { padding: 16, gap: 12 }]}>
       <Text accessibilityRole="header" style={text.label}>{conflict.type === "entry" ? conflict.mine.title : `Reflection for ${monthLabel(conflict.mine.id)}`}</Text>
-      {conflict.theirs.deleted ? <Text style={text.body}>This entry was deleted on another device. Here it has newer changes or a voice note.</Text>
+      {conflict.theirs.deleted ? <Text style={text.body}>This entry was deleted on another device. Here it has newer changes, a voice note or a file.</Text>
         : differences(conflict).map(item => <View key={item.label} style={{ gap: 4 }}>
           <Text style={text.eyebrow}>{item.label}</Text>
           <Text style={text.body}><Text style={text.label}>This device: </Text>{item.mine}</Text>

@@ -15,5 +15,15 @@ export function describeChanges(before: EntryFields, after: EntryFields): string
   for (const [label, key] of [["Start date", "startDate"], ["Target date", "targetDate"]] as const) {
     if (before[key] !== after[key]) changes.push(`${label}: ${before[key] || "not set"} → ${after[key] || "not set"}`);
   }
+  for (const [label, key] of [["Project", "project"], ["Client", "client"]] as const) {
+    if (before[key] !== after[key]) changes.push(`${label}: ${before[key] || "not set"} → ${after[key] || "not set"}`);
+  }
+  for (const [one, many, key] of [["link", "links", "links"], ["linked entry", "linked entries", "related"]] as const) {
+    const count = (items: string[]) => `${items.length} ${items.length === 1 ? one : many}`;
+    const added = after[key].filter(item => !before[key].includes(item));
+    const removed = before[key].filter(item => !after[key].includes(item));
+    if (added.length) changes.push(`Added ${count(added)}`);
+    if (removed.length) changes.push(`Removed ${count(removed)}`);
+  }
   return changes.join(" · ");
 }

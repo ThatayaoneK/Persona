@@ -1,15 +1,16 @@
 import { strToU8, zipSync } from "fflate";
 import type { ArchiveEntry } from "@/types/entry";
+import { evidenceLabel } from "./evidence.ts";
 
 export type Sheet = { name: string; widths: number[]; rows: (string | number)[][] };
 
 const dates = (entry: ArchiveEntry) => [entry.date, entry.startDate, entry.targetDate, entry.completedDate];
 /** The professional record: a summary and four sheets that together hold every chosen entry exactly once. */
-export function professionalSheets(entries: ArchiveEntry[], createdOn: string): Sheet[] {
-  const header = ["Title", "Type", "Status", "Progress (%)", "Date", "Start date", "Target date", "Completed", "Notes"];
+export function professionalSheets(entries: ArchiveEntry[], createdOn: string, files: ReadonlyMap<string, number> = new Map()): Sheet[] {
+  const header = ["Title", "Type", "Status", "Progress (%)", "Date", "Start date", "Target date", "Completed", "Project", "Client", "Evidence", "Links", "Notes"];
   const sheet = (name: string, kinds: ArchiveEntry["kind"][]): Sheet => ({
-    name, widths: [34, 14, 14, 13, 12, 12, 12, 12, 70],
-    rows: [header, ...entries.filter(entry => kinds.includes(entry.kind)).map(entry => [entry.title, entry.kind, entry.status, entry.progress, ...dates(entry), entry.note])],
+    name, widths: [34, 14, 14, 13, 12, 12, 12, 12, 22, 22, 26, 40, 70],
+    rows: [header, ...entries.filter(entry => kinds.includes(entry.kind)).map(entry => [entry.title, entry.kind, entry.status, entry.progress, ...dates(entry), entry.project, entry.client, evidenceLabel(entry, files.get(entry.id)), entry.links.join("\n"), entry.note])],
   });
   const groups = [sheet("Achievements", ["Achievement"]), sheet("Activities", ["Activity"]), sheet("Goals", ["Intention", "Commitment"]), sheet("Learning and reflections", ["Learning", "Reflection", "Interest"])];
   const used = entries.map(entry => entry.date).sort();

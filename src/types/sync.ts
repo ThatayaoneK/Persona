@@ -12,7 +12,7 @@ export type PushResult = { type: RemoteChange["type"]; id: string } & (
   | { status: "applied"; version: number }
   | { status: "conflict"; current: RemoteChange }
   | { status: "rejected"; reason: string });
-/** What the account knows about a voice note. The audio travels separately. */
+/** What the account knows about a voice note or file. Its content travels separately. */
 export type RemoteVoiceNote = VoiceNote & { entryId: string; deleted: boolean };
 export type VoiceTransport = {
   list: () => Promise<RemoteVoiceNote[]>;
@@ -24,7 +24,8 @@ export type VoiceTransport = {
 };
 /** The account's side of sync. */
 export type Transport = {
-  pull: (since: number) => Promise<{ more: boolean; changes: RemoteChange[] }>;
+  /** `format` is 2 when the account can keep every field of an entry, and names of files. */
+  pull: (since: number) => Promise<{ format?: number; more: boolean; changes: RemoteChange[] }>;
   push: (changes: OutgoingChange[]) => Promise<PushResult[]>;
   voice: VoiceTransport;
 };

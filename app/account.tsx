@@ -62,7 +62,7 @@ export default function AccountRoute() {
       {!!sync.counts.conflicts && <Button title="Choose versions" onPress={() => router.push("/sync-review")} />}
       <Button tone="plain" icon="sync-outline" title="Sync now" disabled={sync.state === "Syncing"} onPress={sync.syncNow} />
     </View></Section>
-    <Section title="What is synced"><Text style={text.body}>Entries, their history, monthly plans, reflections and voice notes. Settings stay on each device.</Text></Section>
+    <Section title="What is synced"><Text style={text.body}>Entries, their history, monthly plans, reflections, voice notes, photos and files. Settings stay on each device.</Text></Section>
     <Section title="Leave">
       <Button tone="plain" title="Sign out" disabled={busy} onPress={() => void act(async () => { await sync.signOut(); return { ok: true, message: "You are signed out. Your archive is still on this device." }; })} />
       {removing ? <Confirm question="Delete your account?" detail="Your account and the online copy of your archive will be removed for good. What is on this device stays here. Your other devices keep what they have, but stop syncing." action="Delete account" cancel="Keep my account" onConfirm={() => { setRemoving(false); void act(sync.removeAccount); }} onCancel={() => setRemoving(false)} />

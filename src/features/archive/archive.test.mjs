@@ -4,7 +4,7 @@ import { describeChanges } from "./changes.ts";
 import { filterEntries, groupByMonth, noFilters } from "./filters.ts";
 import { addMonths, isDateKey, monthGrid, toDateKey } from "../../lib/dates.ts";
 
-const make = over => ({ id: "x", title: "Walk", note: "by the river", area: "Personal", kind: "Activity", status: "Completed", progress: 100, date: "2026-03-04", updatedAt: "", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], ...over });
+const make = over => ({ id: "x", title: "Walk", note: "by the river", area: "Personal", kind: "Activity", status: "Completed", progress: 100, date: "2026-03-04", updatedAt: "", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], ...over });
 
 test("filters combine and search matches every word", () => {
   const list = [make({ id: "1" }), make({ id: "2", area: "Work", title: "River report" }), make({ id: "3", kind: "Learning" })];

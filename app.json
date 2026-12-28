@@ -32,6 +32,7 @@
       ],
       ["expo-audio", { "microphonePermission": "Persona uses your microphone to record journal entries." }],
       ["expo-notifications", { "defaultChannel": "persona-reminders" }],
+      ["expo-image-picker", { "photosPermission": "Persona adds the photos you choose to your entries.", "cameraPermission": false }],
       "expo-sqlite"
     ],
     "extra": {

@@ -1,7 +1,7 @@
 import type { ArchiveEntry, EntryKind, EntryStatus, Workspace } from "@/types/entry";
 
-export type Filters = { query: string; area: Workspace | "All"; kind: EntryKind | "All"; status: EntryStatus | "All" };
-export const noFilters: Filters = { query: "", area: "All", kind: "All", status: "All" };
+export type Filters = { query: string; area: Workspace | "All"; kind: EntryKind | "All"; status: EntryStatus | "All"; /** Empty for every project. */ project: string };
+export const noFilters: Filters = { query: "", area: "All", kind: "All", status: "All", project: "" };
 
 export function filterEntries(entries: ArchiveEntry[], filters: Filters): ArchiveEntry[] {
   const words = filters.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -9,9 +9,14 @@ export function filterEntries(entries: ArchiveEntry[], filters: Filters): Archiv
     if (filters.area !== "All" && entry.area !== filters.area) return false;
     if (filters.kind !== "All" && entry.kind !== filters.kind) return false;
     if (filters.status !== "All" && entry.status !== filters.status) return false;
-    const haystack = `${entry.title} ${entry.note} ${entry.kind} ${entry.area} ${entry.status}`.toLowerCase();
+    if (filters.project && entry.project !== filters.project) return false;
+    const haystack = `${entry.title} ${entry.note} ${entry.kind} ${entry.area} ${entry.status} ${entry.project} ${entry.client} ${entry.links.join(" ")}`.toLowerCase();
     return words.every(word => haystack.includes(word));
   });
+}
+/** Names already used, most recent first, so one project is not written two ways. */
+export function namesUsed(entries: ArchiveEntry[], field: "project" | "client"): string[] {
+  return [...new Set(entries.map(entry => entry[field]).filter(Boolean))];
 }
 export function groupByMonth(entries: ArchiveEntry[]): { month: string; entries: ArchiveEntry[] }[] {
   const groups = new Map<string, ArchiveEntry[]>();

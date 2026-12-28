@@ -22,7 +22,7 @@ export default function BackupRoute() {
       const archive = await exportArchive(db);
       const missing = await countMissingAudio(db);
       await giveFile(`persona-archive-${todayKey()}.zip`, makeBackup(archive, new Date().toISOString()), "application/zip");
-      setResult({ ok: true, message: `Backup made with ${plural(archive.entries.length, "entry", "entries")}, ${plural(archive.reflections.length, "monthly reflection", "monthly reflections")} and ${plural(archive.voice.length, "voice note", "voice notes")}.${missing ? ` ${plural(missing, "voice note has", "voice notes have")} not arrived from your account yet, so ${missing === 1 ? "it is" : "they are"} not in this backup.` : ""}` });
+      setResult({ ok: true, message: `Backup made with ${plural(archive.entries.length, "entry", "entries")}, ${plural(archive.reflections.length, "monthly reflection", "monthly reflections")} and ${plural(archive.voice.length, "voice note or file", "voice notes and files")}.${missing ? ` ${plural(missing, "voice note or file has", "voice notes or files have")} not arrived from your account yet, so ${missing === 1 ? "it is" : "they are"} not in this backup.` : ""}` });
     } catch { setResult({ ok: false, message: "The backup could not be made. Your archive is unchanged." }); }
     finally { setBusy(""); }
   }
@@ -37,8 +37,8 @@ export default function BackupRoute() {
     } catch (error) { setResult({ ok: false, message: error instanceof BackupError ? error.message : "The backup could not be restored. Your archive is unchanged." }); }
     finally { setBusy(""); }
   }
-  return <Page backLabel="Back" onBack={back} eyebrow="Your data" title="Backup and restore" intro="A backup is a file with everything in it, including voice notes. Use it to keep a copy or move to another device.">
-    <Section title="Make a backup"><View style={[base.card, { padding: 16, gap: 12 }]}><Text style={text.body}>One ZIP file with every entry, its history, your monthly reflections and voice notes. It is not encrypted, so keep it somewhere private.</Text><Button icon="download-outline" title={busy === "export" ? "Making your backup…" : "Export everything"} disabled={!!busy} onPress={() => void backUp()} /></View></Section>
+  return <Page backLabel="Back" onBack={back} eyebrow="Your data" title="Backup and restore" intro="A backup is a file with everything in it, including voice notes, photos and files. Use it to keep a copy or move to another device.">
+    <Section title="Make a backup"><View style={[base.card, { padding: 16, gap: 12 }]}><Text style={text.body}>One ZIP file with every entry, its history, your monthly reflections, voice notes, photos and files. It is not encrypted, so keep it somewhere private.</Text><Button icon="download-outline" title={busy === "export" ? "Making your backup…" : "Export everything"} disabled={!!busy} onPress={() => void backUp()} /></View></Section>
     <Section title="Restore a backup"><View style={[base.card, { padding: 16, gap: 12 }]}><Text style={text.body}>Adds what is missing here. Nothing already on this device is changed or removed.</Text><Button tone="plain" icon="folder-open-outline" title={busy === "restore" ? "Restoring…" : "Choose a backup file"} disabled={!!busy} onPress={() => void restore()} /></View></Section>
     {result && <Text accessibilityRole="alert" style={result.ok ? text.link : text.error}>{result.message}</Text>}
   </Page>;

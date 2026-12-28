@@ -4,7 +4,7 @@ import type { EntryChange, ReflectionChange } from "@/types/sync";
 import type { ArchiveEntry, HistoryItem, VoiceNote, VoiceRecording } from "@/types/entry";
 
 export type MonthlyReflection = { id: string; month: string; note: string; updatedAt: string };
-type EntryRow = Omit<ArchiveEntry, "history" | "updatedAt" | "startDate" | "targetDate" | "completedDate" | "plannedMonths"> & { updated_at: string; start_date: string; target_date: string; completed_date: string };
+type EntryRow = Omit<ArchiveEntry, "history" | "updatedAt" | "startDate" | "targetDate" | "completedDate" | "plannedMonths" | "links" | "related"> & { links: string; related: string; updated_at: string; start_date: string; target_date: string; completed_date: string };
 
 /** Each step runs once, in order. Never edit a released step: add a new one, so existing archives upgrade in place. */
 const migrations = [
@@ -53,6 +53,12 @@ const migrations = [
   // deleted_voice.with_entry marks recordings that went because their whole entry was deleted.
   `ALTER TABLE voice_entries ADD COLUMN uploaded INTEGER NOT NULL DEFAULT 0;
    CREATE TABLE deleted_voice (id TEXT PRIMARY KEY NOT NULL, entry_id TEXT NOT NULL, with_entry INTEGER NOT NULL);`,
+  // links and related are JSON lists. voice_entries also keeps photos and files, which have a name.
+  `ALTER TABLE entries ADD COLUMN project TEXT NOT NULL DEFAULT '';
+   ALTER TABLE entries ADD COLUMN client TEXT NOT NULL DEFAULT '';
+   ALTER TABLE entries ADD COLUMN links TEXT NOT NULL DEFAULT '[]';
+   ALTER TABLE entries ADD COLUMN related TEXT NOT NULL DEFAULT '[]';
+   ALTER TABLE voice_entries ADD COLUMN name TEXT NOT NULL DEFAULT '';`,
 ];
 /** A fresh change_id, made by SQLite. */
 export const newChange = "lower(hex(randomblob(16)))";
@@ -96,9 +102,9 @@ export async function initializeDatabase(db: SQLiteDatabase) {
   }
 }
 
-const entryColumns = "id, title, note, area, kind, status, progress, date, updated_at, start_date, target_date, completed_date";
-function toEntry({ updated_at, start_date, target_date, completed_date, ...row }: EntryRow, history: HistoryItem[], plannedMonths: string[]): ArchiveEntry {
-  return { ...row, updatedAt: updated_at, startDate: start_date, targetDate: target_date, completedDate: completed_date, history, plannedMonths };
+const entryColumns = "id, title, note, area, kind, status, progress, date, updated_at, start_date, target_date, completed_date, project, client, links, related";
+function toEntry({ links, related, updated_at, start_date, target_date, completed_date, ...row }: EntryRow, history: HistoryItem[], plannedMonths: string[]): ArchiveEntry {
+  return { ...row, links: JSON.parse(links) as string[], related: JSON.parse(related) as string[], updatedAt: updated_at, startDate: start_date, targetDate: target_date, completedDate: completed_date, history, plannedMonths };
 }
 function groupBy<T, V>(items: T[], key: (item: T) => string, value: (item: T) => V): Map<string, V[]> {
   const groups = new Map<string, V[]>();
@@ -147,20 +153,22 @@ export async function readEntryChange(db: SQLiteDatabase, id: string): Promise<E
 export async function writeEntry(db: SQLiteDatabase, entry: ArchiveEntry, updates: HistoryItem[], voice: VoiceChanges) {
   await db.runAsync(
     `INSERT INTO entries (${entryColumns}, sync_state, change_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local_only', ${newChange})
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local_only', ${newChange})
      ON CONFLICT(id) DO UPDATE SET title=excluded.title, note=excluded.note, area=excluded.area,
      kind=excluded.kind, status=excluded.status, progress=excluded.progress, date=excluded.date,
      updated_at=excluded.updated_at, start_date=excluded.start_date, target_date=excluded.target_date,
-     completed_date=excluded.completed_date, sync_state='local_only', change_id=excluded.change_id`,
+     completed_date=excluded.completed_date, project=excluded.project, client=excluded.client,
+     links=excluded.links, related=excluded.related, sync_state='local_only', change_id=excluded.change_id`,
     entry.id, entry.title, entry.note, entry.area, entry.kind, entry.status,
     entry.progress, entry.date, entry.updatedAt, entry.startDate, entry.targetDate, entry.completedDate,
+    entry.project, entry.client, JSON.stringify(entry.links), JSON.stringify(entry.related),
   );
   // An entry brought back after it was deleted continues from the deleted version.
   await db.runAsync("UPDATE entries SET (server_version, sent_id) = (SELECT server_version, sent_id FROM deleted_entries d WHERE d.id = entries.id) WHERE id = ? AND id IN (SELECT id FROM deleted_entries)", entry.id);
   await db.runAsync("DELETE FROM deleted_entries WHERE id = ?", entry.id);
   for (const month of entry.plannedMonths) await addPlannedMonth(db, entry.id, month);
   for (const note of voice.added) await db.runAsync("DELETE FROM deleted_voice WHERE id = ?", note.id);
-  for (const note of voice.added) await db.runAsync("INSERT INTO voice_entries (id, entry_id, recorded_at, duration_ms, mime_type, audio) VALUES (?, ?, ?, ?, ?, ?)", note.id, entry.id, note.recordedAt, note.durationMs, note.mimeType, note.audio);
+  for (const note of voice.added) await db.runAsync("INSERT INTO voice_entries (id, entry_id, name, recorded_at, duration_ms, mime_type, audio) VALUES (?, ?, ?, ?, ?, ?, ?)", note.id, entry.id, note.name, note.recordedAt, note.durationMs, note.mimeType, note.audio);
   for (const id of voice.removedIds) await db.runAsync("INSERT INTO deleted_voice (id, entry_id, with_entry) SELECT id, entry_id, 0 FROM voice_entries WHERE id = ? AND entry_id = ? AND uploaded > 0", id, entry.id);
   for (const id of voice.removedIds) await db.runAsync("DELETE FROM voice_entries WHERE id = ? AND entry_id = ?", id, entry.id);
   await addUpdates(db, entry.id, updates);
@@ -199,13 +207,17 @@ export async function removeEntry(db: SQLiteDatabase, id: string): Promise<void>
   await db.runAsync("DELETE FROM entries WHERE id = ?", id);
 }
 
-/** Recordings that are known here but whose audio has not arrived from the account yet. */
+/** Recordings and files that are known here but whose content has not arrived from the account yet. */
 export async function countMissingAudio(db: SQLiteDatabase): Promise<number> {
   return (await db.getFirstAsync<{ n: number }>("SELECT count(*) AS n FROM voice_entries WHERE length(audio) = 0"))?.n ?? 0;
 }
-/** Recordings kept with an entry, without their audio, which can be large. */
+/** How many recordings and files each entry has. */
+export async function countFiles(db: SQLiteDatabase): Promise<ReadonlyMap<string, number>> {
+  return new Map((await db.getAllAsync<{ id: string; n: number }>("SELECT entry_id AS id, count(*) AS n FROM voice_entries GROUP BY entry_id")).map(row => [row.id, row.n]));
+}
+/** Recordings and files kept with an entry, without their content, which can be large. */
 export async function listVoiceNotes(db: SQLiteDatabase, entryId: string): Promise<VoiceNote[]> {
-  return db.getAllAsync<VoiceNote>("SELECT id, recorded_at AS recordedAt, duration_ms AS durationMs, mime_type AS mimeType FROM voice_entries WHERE entry_id = ? ORDER BY recorded_at", entryId);
+  return db.getAllAsync<VoiceNote>("SELECT id, name, recorded_at AS recordedAt, duration_ms AS durationMs, mime_type AS mimeType FROM voice_entries WHERE entry_id = ? ORDER BY recorded_at", entryId);
 }
 export async function getVoiceAudio(db: SQLiteDatabase, id: string): Promise<Uint8Array | null> {
   return (await db.getFirstAsync<{ audio: Uint8Array }>("SELECT audio FROM voice_entries WHERE id = ?", id))?.audio ?? null;
@@ -247,7 +259,7 @@ export async function getMonthlyReflection(db: SQLiteDatabase, month: string): P
 export async function exportArchive(db: SQLiteDatabase): Promise<Backup> {
   const entries = await listEntries(db);
   const reflections = (await listMonthlyReflections(db)).map(({ month, note, updatedAt }) => ({ month, note, updatedAt }));
-  const voice = await db.getAllAsync<Backup["voice"][number]>("SELECT id, entry_id AS entryId, recorded_at AS recordedAt, duration_ms AS durationMs, mime_type AS mimeType, audio FROM voice_entries WHERE length(audio) > 0 ORDER BY recorded_at");
+  const voice = await db.getAllAsync<Backup["voice"][number]>("SELECT id, entry_id AS entryId, name, recorded_at AS recordedAt, duration_ms AS durationMs, mime_type AS mimeType, audio FROM voice_entries WHERE length(audio) > 0 ORDER BY recorded_at");
   return { entries, reflections, voice };
 }
 /** Adds records that are not here yet, all or nothing. A record that exists is kept as it is, because it may be newer. */

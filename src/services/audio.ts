@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, type RecordingOptions } from "expo-audio";
-import { File, Paths } from "expo-file-system";
+import { File } from "expo-file-system";
+import { openFile } from "@/services/files";
 
 /** Speech does not need stereo, and smaller files keep the archive light. */
 export const voiceRecording: RecordingOptions = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000 };
@@ -28,12 +29,4 @@ export async function readRecording(uri: string): Promise<{ audio: Uint8Array; m
 }
 
 /** Makes stored audio playable. Call release when finished with it. */
-export async function openAudio(id: string, audio: Uint8Array, mimeType: string): Promise<{ uri: string; release: () => void }> {
-  if (Platform.OS === "web") {
-    const uri = URL.createObjectURL(new Blob([audio.slice()], { type: mimeType }));
-    return { uri, release: () => URL.revokeObjectURL(uri) };
-  }
-  const file = new File(Paths.cache, `voice-${id}.m4a`);
-  await file.write(audio);
-  return { uri: file.uri, release: () => { try { file.delete(); } catch { /* The system clears its cache folder. */ } } };
-}
+export const openAudio = (id: string, audio: Uint8Array, mimeType: string) => openFile(id, "voice.m4a", audio, mimeType);

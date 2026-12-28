@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { carryForward, deleteEntry, eraseEverything, exportArchive, getEntry, getMonthlyReflection, getSetting, getVoiceAudio, initializeDatabase, listEntries, listVoiceNotes, restoreArchive, saveEntry, saveMonthlyReflection, setSetting } from "./database.ts";
 import { openTestDatabase } from "./testDatabase.mjs";
 
-const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], ...over });
+const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], ...over });
 const open = async () => { const db = openTestDatabase(); await initializeDatabase(db); return db; };
 
 test("starts empty and can be initialised again without losing data", async () => {
@@ -75,7 +75,7 @@ test("carrying forward keeps one record with its history, in both months", async
 
 test("recordings are kept exactly, and go when removed or when their entry is deleted", async () => {
   const db = await open();
-  const note = id => ({ id, recordedAt: "2026-03-04T10:00:00.000Z", durationMs: 1500, mimeType: "audio/mp4", audio: new Uint8Array([0, 255, 7]) });
+  const note = id => ({ id, name: "", recordedAt: "2026-03-04T10:00:00.000Z", durationMs: 1500, mimeType: "audio/mp4", audio: new Uint8Array([0, 255, 7]) });
   await saveEntry(db, entry(), [], { added: [note("v1"), note("v2")], removedIds: [] });
   assert.deepEqual([...await getVoiceAudio(db, "v1")], [0, 255, 7]);
   await saveEntry(db, entry(), [], { added: [], removedIds: ["v1"] });
@@ -95,7 +95,7 @@ test("settings keep their defaults for anything missing or unreadable", async ()
 
 test("a restored archive matches the original, and existing records are never overwritten", async () => {
   const from = await open();
-  await saveEntry(from, entry({ plannedMonths: ["2026-03"] }), [{ id: "u1", date: "2026-03-04", text: "Added" }], { added: [{ id: "v1", recordedAt: "2026-03-04T10:00:00.000Z", durationMs: 9, mimeType: "audio/mp4", audio: new Uint8Array([4]) }], removedIds: [] });
+  await saveEntry(from, entry({ plannedMonths: ["2026-03"] }), [{ id: "u1", date: "2026-03-04", text: "Added" }], { added: [{ id: "v1", name: "", recordedAt: "2026-03-04T10:00:00.000Z", durationMs: 9, mimeType: "audio/mp4", audio: new Uint8Array([4]) }], removedIds: [] });
   await saveEntry(from, entry(), [{ id: "u2", date: "2026-03-04", text: "Edited" }]);
   await saveMonthlyReflection(from, "2026-03", "March");
   const backup = await exportArchive(from);
@@ -109,7 +109,7 @@ test("a restored archive matches the original, and existing records are never ov
 
 test("erasing leaves nothing in any table", async () => {
   const db = await open();
-  await saveEntry(db, entry({ plannedMonths: ["2026-03"] }), [{ id: "u1", date: "2026-03-04", text: "Added" }], { added: [{ id: "v", recordedAt: "", durationMs: 1, mimeType: "", audio: new Uint8Array([1]) }], removedIds: [] });
+  await saveEntry(db, entry({ plannedMonths: ["2026-03"] }), [{ id: "u1", date: "2026-03-04", text: "Added" }], { added: [{ id: "v", name: "", recordedAt: "", durationMs: 1, mimeType: "", audio: new Uint8Array([1]) }], removedIds: [] });
   await saveMonthlyReflection(db, "2026-03", "March");
   await setSetting(db, "name", "Sam");
   await eraseEverything(db);

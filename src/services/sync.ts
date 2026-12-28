@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from "expo-sqlite";
-import type { ArchiveEntry, VoiceRecording } from "@/types/entry";
+import { noDetails, type ArchiveEntry, type VoiceRecording } from "../types/entry.ts";
 import type { EntryChange, OutgoingChange, PushResult, ReflectionChange, RemoteChange, Transport, VoiceTransport } from "@/types/sync";
 import { addPlannedMonth, addUpdates, getEntry, getSetting, newChange, onArchiveChange, readEntryChange, readReflectionChange, removeEntry, transaction, writeEntry, writeSetting } from "./database.ts";
 
@@ -17,6 +17,8 @@ const syncRow = (db: SQLiteDatabase, type: RemoteChange["type"], id: string) =>
   db.getFirstAsync<SyncRow>(`SELECT ${syncColumns} FROM ${stores[type].table} WHERE ${stores[type].key} = ?`, id);
 
 export class DifferentAccountError extends Error {}
+/** The account does not know every field this app writes yet. Sending would lose some of them, so nothing is sent. */
+export class AccountOutdatedError extends Error {}
 
 /** Joins this archive to an account. Refused when it already belongs to another one. */
 export async function linkAccount(db: SQLiteDatabase, userId: string, email: string): Promise<void> {
@@ -38,8 +40,8 @@ export async function unlinkAccount(db: SQLiteDatabase): Promise<void> {
   });
 }
 
-const entryFields = ["title", "note", "area", "kind", "status", "progress", "date", "startDate", "targetDate", "completedDate"] as const satisfies readonly (keyof ArchiveEntry)[];
-const sameEntry = (a: ArchiveEntry, b: ArchiveEntry) => entryFields.every(field => a[field] === b[field]);
+const entryFields = ["title", "note", "area", "kind", "status", "progress", "date", "startDate", "targetDate", "completedDate", "project", "client", "links", "related"] as const satisfies readonly (keyof ArchiveEntry)[];
+const sameEntry = (a: ArchiveEntry, b: ArchiveEntry) => entryFields.every(field => JSON.stringify(a[field]) === JSON.stringify(b[field]));
 
 async function markSynced(db: SQLiteDatabase, change: RemoteChange) {
   const { table, key } = stores[change.type];
@@ -143,7 +145,7 @@ type Linked = <T>(work: () => Promise<T>) => Promise<T>;
 const renewVoice = (db: SQLiteDatabase, column: "id" | "entry_id", value: string) =>
   db.runAsync(`UPDATE voice_entries SET id = lower(hex(randomblob(16))), uploaded = 0 WHERE ${column} = ? AND length(audio) > 0`, value);
 
-/** Matches recordings with the account. They never change once made, so each one is only ever added or removed. */
+/** Matches recordings and files with the account. They never change once made, so each one is only ever added or removed. */
 async function syncVoice(db: SQLiteDatabase, linked: Linked, voice: VoiceTransport): Promise<SyncOutcome> {
   let changed = false;
   let rejected = 0;
@@ -169,8 +171,8 @@ async function syncVoice(db: SQLiteDatabase, linked: Linked, voice: VoiceTranspo
     }
     for (const note of remote.values()) {
       if (note.deleted) continue;
-      const { changes } = await db.runAsync(`INSERT INTO voice_entries (id, entry_id, recorded_at, duration_ms, mime_type, audio, uploaded)
-        SELECT ?, id, ?, ?, ?, x'', 2 FROM entries WHERE id = ? AND NOT EXISTS (SELECT 1 FROM deleted_voice WHERE id = ?)`, note.id, note.recordedAt, note.durationMs, note.mimeType, note.entryId, note.id);
+      const { changes } = await db.runAsync(`INSERT INTO voice_entries (id, entry_id, name, recorded_at, duration_ms, mime_type, audio, uploaded)
+        SELECT ?, id, ?, ?, ?, ?, x'', 2 FROM entries WHERE id = ? AND NOT EXISTS (SELECT 1 FROM deleted_voice WHERE id = ?)`, note.id, note.name, note.recordedAt, note.durationMs, note.mimeType, note.entryId, note.id);
       if (changes) changed = true;
     }
   });
@@ -179,7 +181,7 @@ async function syncVoice(db: SQLiteDatabase, linked: Linked, voice: VoiceTranspo
     const note = await linked(async () => {
       // Marked first, so removing it during the upload still tells the account.
       await db.runAsync("UPDATE voice_entries SET uploaded = 1 WHERE id = ?", id);
-      return db.getFirstAsync<VoiceRecording & { entryId: string }>("SELECT id, entry_id AS entryId, recorded_at AS recordedAt, duration_ms AS durationMs, mime_type AS mimeType, audio FROM voice_entries WHERE id = ?", id);
+      return db.getFirstAsync<VoiceRecording & { entryId: string }>("SELECT id, entry_id AS entryId, name, recorded_at AS recordedAt, duration_ms AS durationMs, mime_type AS mimeType, audio FROM voice_entries WHERE id = ?", id);
     });
     if (!note) continue;
     if (await voice.upload(note)) await linked(() => db.runAsync("UPDATE voice_entries SET uploaded = 2 WHERE id = ?", id));
@@ -205,6 +207,7 @@ export async function syncArchive(db: SQLiteDatabase, userId: string, account: T
   });
   for (let more = true; more;) {
     const page = await account.pull((await getAccountLink(db)).cursor);
+    if (page.format !== 2) throw new AccountOutdatedError();
     more = page.more && page.changes.length > 0;
     if (page.changes.length) await linked(async link => {
       for (const change of page.changes) changed = await applyRemote(db, change) || changed;
@@ -261,7 +264,7 @@ export async function listConflicts(db: SQLiteDatabase): Promise<Conflict[]> {
   const found: Conflict[] = [];
   for (const { id, conflict } of await db.getAllAsync<{ id: string; conflict: string }>("SELECT id, conflict FROM entries WHERE conflict <> '' ORDER BY date DESC")) {
     const mine = await readEntryChange(db, id);
-    if (mine) found.push({ type: "entry", mine, theirs: JSON.parse(conflict) as EntryChange });
+    if (mine) found.push({ type: "entry", mine, theirs: { ...noDetails, ...JSON.parse(conflict) as EntryChange } });
   }
   for (const { id, conflict } of await db.getAllAsync<{ id: string; conflict: string }>("SELECT month AS id, conflict FROM monthly_reflections WHERE conflict <> '' ORDER BY month DESC")) {
     const mine = await readReflectionChange(db, id);
@@ -275,7 +278,7 @@ export async function resolveConflict(db: SQLiteDatabase, { type, mine, theirs }
   await transaction(db, async () => {
     // A newer version may have arrived while the choice was on screen. The person has not seen that one.
     const row = await syncRow(db, type, mine.id);
-    if (row?.conflict !== JSON.stringify(theirs)) throw new Error("This record changed again.");
+    if (!row?.conflict || (JSON.parse(row.conflict) as RemoteChange).changeId !== theirs.changeId) throw new Error("This record changed again.");
     if (keep === "theirs" && theirs.deleted) { await removeEntry(db, mine.id); return; }
     if (keep === "theirs") await writeRemote(db, theirs);
     // The other device also removed the recordings from the account, so the ones kept here are sent as new.

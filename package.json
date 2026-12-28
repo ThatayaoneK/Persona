@@ -26,6 +26,7 @@
     "expo-document-picker": "~58.0.5",
     "expo-file-system": "*",
     "expo-font": "^58.0.12",
+    "expo-image-picker": "~58.0.10",
     "expo-linking": "*",
     "expo-notifications": "*",
     "expo-print": "~58.0.9",

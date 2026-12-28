@@ -1,15 +1,15 @@
 import test, { after, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { deleteEntry, eraseEverything, exportArchive, getEntry, getMonthlyReflection, getVoiceAudio, initializeDatabase, listEntries, listVoiceNotes, restoreArchive, saveEntry, saveMonthlyReflection } from "./database.ts";
-import { countUnsynced, getEntrySync, linkAccount, listConflicts, resolveConflict, syncArchive, unlinkAccount } from "./sync.ts";
+import { countUnsynced, getEntrySync, linkAccount, listConflicts, resolveConflict, syncArchive, unlinkAccount, AccountOutdatedError } from "./sync.ts";
 import { openTestAccounts } from "./testAccount.mjs";
 import { openTestDatabase } from "./testDatabase.mjs";
 
 const sam = "00000000-0000-4000-8000-000000000001";
 const alex = "00000000-0000-4000-8000-000000000002";
-const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], ...over });
+const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], ...over });
 const added = id => [{ id, date: "2026-03-04", text: `Update ${id}` }];
-const voice = (id = "v") => ({ id, recordedAt: "2026-03-04T10:00:00.000Z", durationMs: 1200, mimeType: "audio/webm", audio: new Uint8Array([1, 2, 3]) });
+const voice = (id = "v") => ({ id, name: "", recordedAt: "2026-03-04T10:00:00.000Z", durationMs: 1200, mimeType: "audio/webm", audio: new Uint8Array([1, 2, 3]) });
 const none = { added: [], removedIds: [] };
 
 let accounts;
@@ -141,7 +141,7 @@ test("a deletion never removes newer words or a voice note without asking", asyn
   await laptop.sync();
   await deleteEntry(phone.db, "a"); await phone.sync();
   assert.equal((await getEntry(phone.db, "a")).title, "Edited here");
-  await saveEntry(laptop.db, entry({ title: "Edited here" }), [], { added: [{ id: "v", recordedAt: "2026-03-04T10:00:00.000Z", durationMs: 1, mimeType: "audio/webm", audio: new Uint8Array([1]) }], removedIds: [] });
+  await saveEntry(laptop.db, entry({ title: "Edited here" }), [], { added: [{ id: "v", name: "", recordedAt: "2026-03-04T10:00:00.000Z", durationMs: 1, mimeType: "audio/webm", audio: new Uint8Array([1]) }], removedIds: [] });
   const real = accounts.transport(sam);
   const noVoice = { ...real, voice: { ...real.voice, upload: async () => false } };
   await laptop.sync(noVoice); await phone.sync();
@@ -323,4 +323,50 @@ test("people cannot reach each other's recordings", async () => {
   await assert.rejects(accounts.as(alex, "INSERT INTO storage.objects VALUES ('voice-notes', $1)", [`${sam}/x`]), /row-level security/);
   await assert.rejects(accounts.as(null, "SELECT * FROM public.voice_notes"), /permission denied/);
   await assert.rejects(accounts.as(sam, "UPDATE public.voice_notes SET entry_id = 'b'"), /permission denied/);
+});
+const details = { project: "Atlas", client: "Northwind", links: ["https://example.com/a"], related: ["b"] };
+test("projects, clients, links and linked entries reach another device", async () => {
+  const { laptop } = await pair(details);
+  const { project, client, links, related } = await getEntry(laptop.db, "a");
+  assert.deepEqual({ project, client, links, related }, details);
+});
+test("an older app that does not send the new fields leaves them alone", async () => {
+  const { phone } = await pair(details);
+  const [{ answer }] = await accounts.as(sam, "SELECT public.pull_changes(0) AS answer");
+  const { project, client, links, related, version, ...old } = answer.changes[0];
+  const [{ results }] = await accounts.as(sam, "SELECT public.push_changes($1) AS results", [JSON.stringify([{ ...old, title: "Renamed", changeId: "old-app", baseVersion: version }])]);
+  assert.equal(results[0].status, "applied");
+  await phone.sync();
+  const saved = await getEntry(phone.db, "a");
+  assert.deepEqual([saved.title, saved.project, saved.links], ["Renamed", "Atlas", details.links]);
+});
+test("nothing is sent to an account that would drop the new fields", async () => {
+  const phone = await device();
+  await saveEntry(phone.db, entry(details), added("u1"));
+  const real = accounts.transport(sam);
+  await assert.rejects(phone.sync({ ...real, pull: async since => { const { format, ...page } = await real.pull(since); return page; } }), AccountOutdatedError);
+  assert.equal((await countUnsynced(phone.db)).waiting, 1);
+  await phone.sync();
+  assert.equal((await countUnsynced(phone.db)).waiting, 0);
+});
+test("different links on two devices wait for a choice, and deleting leaves no details behind", async () => {
+  const { phone, laptop } = await pair(details);
+  await saveEntry(phone.db, entry({ ...details, links: ["https://example.com/b"] }), added("u2"));
+  await saveEntry(laptop.db, entry({ ...details, links: [] }), added("u3"));
+  await phone.sync(); await laptop.sync();
+  const [conflict] = await listConflicts(laptop.db);
+  assert.deepEqual(conflict.theirs.links, ["https://example.com/b"]);
+  await resolveConflict(laptop.db, conflict, "theirs");
+  assert.deepEqual((await getEntry(laptop.db, "a")).links, ["https://example.com/b"]);
+  await laptop.sync(); await deleteEntry(laptop.db, "a"); await laptop.sync();
+  const { rows: [row] } = await accounts.pg.query("SELECT project, client, links, related FROM public.entries");
+  assert.deepEqual(row, { project: "", client: "", links: [], related: [] });
+});
+test("a file keeps its name on another device", async () => {
+  const { phone, laptop } = await pair();
+  await saveEntry(phone.db, entry(), added("u2"), { added: [{ ...voice("p"), name: "Photo.jpg", mimeType: "image/jpeg", durationMs: 0 }], removedIds: [] });
+  await phone.sync(); await laptop.sync();
+  const [file] = await listVoiceNotes(laptop.db, "a");
+  assert.deepEqual([file.name, file.mimeType], ["Photo.jpg", "image/jpeg"]);
+  assert.deepEqual([...await getVoiceAudio(laptop.db, "p")], [1, 2, 3]);
 });

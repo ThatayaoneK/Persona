@@ -3,7 +3,7 @@ import { AppState, Platform } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import type { Session } from "@supabase/supabase-js";
 import { countMissingAudio } from "@/services/database";
-import { DifferentAccountError, countUnsynced, getAccountLink, linkAccount, onArchiveChange, syncArchive, unlinkAccount, type SyncCounts } from "@/services/sync";
+import { AccountOutdatedError, DifferentAccountError, countUnsynced, getAccountLink, linkAccount, onArchiveChange, syncArchive, unlinkAccount, type SyncCounts } from "@/services/sync";
 import { AccountGoneError, SignInNeededError, accountProblem, accountTransport, accountsAvailable, currentSession, deleteAccount, emailLink, supabase } from "@/services/supabase";
 
 export type SyncState = "Local only" | "Pending" | "Syncing" | "Synced" | "Needs attention";
@@ -101,7 +101,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
         await unlinkAccount(db);
         setNotice("Your account was deleted from another device. Your archive is still on this one.");
       } else if (active.current === userId && !(error instanceof DifferentAccountError)) {
-        setProblem(error instanceof SignInNeededError ? accountProblem(error) : "Persona could not reach your account. Your changes are safe here and will be sent later.");
+        setProblem(error instanceof SignInNeededError ? accountProblem(error) : error instanceof AccountOutdatedError ? "Your account is waiting for an update. Your changes are safe here and will be sent after it." : "Persona could not reach your account. Your changes are safe here and will be sent later.");
         if (!(error instanceof SignInNeededError)) wait = retryAfter[Math.min(failures.current++, retryAfter.length - 1)];
       }
     }
@@ -197,7 +197,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
     signOut,
     removeAccount: () => attempt(async () => {
       if (!user) throw new SignInNeededError();
-      if (await countMissingAudio(db)) return { ok: false, message: "Some voice notes have not arrived on this device yet. Sync first, so they are not lost with the account." };
+      if (await countMissingAudio(db)) return { ok: false, message: "Some voice notes or files have not arrived on this device yet. Sync first, so they are not lost with the account." };
       await deleteAccount(user.id);
       await signOut();
       await unlinkAccount(db);

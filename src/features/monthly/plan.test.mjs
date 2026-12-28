@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { isInMonth, viewMonth } from "./plan.ts";
 
-const make = over => ({ id: "x", title: "", note: "", area: "Personal", kind: "Intention", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], ...over });
+const make = over => ({ id: "x", title: "", note: "", area: "Personal", kind: "Intention", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], ...over });
 
 test("an entry belongs to its own month, planned months, and every month it spans", () => {
   assert.equal(isInMonth(make(), "2026-03"), true);

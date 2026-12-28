@@ -1,29 +1,32 @@
-import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import { isDateKey } from "../../lib/dates.ts";
-import { entryKinds, entryStatuses, type ArchiveEntry, type VoiceRecording } from "../../types/entry.ts";
+import { entryKinds, entryStatuses, noDetails, type ArchiveEntry, type VoiceRecording } from "../../types/entry.ts";
 
 export type Reflection = { month: string; note: string; updatedAt: string };
 export type Backup = { entries: ArchiveEntry[]; reflections: Reflection[]; voice: (VoiceRecording & { entryId: string })[] };
+/** Where a recording or file goes in the ZIP. The id keeps two files with one name apart. */
+const pathFor = (note: { id: string; name: string; mimeType: string }) => note.name ? `files/${note.id}-${note.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-")}` : `voice-notes/${note.id}.${extension(note.mimeType)}`;
 const extension = (mimeType: string) => mimeType.includes("mp4") ? "m4a" : mimeType.includes("ogg") ? "ogg" : "webm";
 
 function csv(entries: ArchiveEntry[]): string {
   // A leading quote stops spreadsheet apps from running text as a formula.
   const cell = (value: string | number) => `"${String(value).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
-  const rows = entries.map(entry => [entry.date, entry.title, entry.area, entry.kind, entry.status, entry.progress, entry.startDate, entry.targetDate, entry.completedDate, entry.note]);
-  return `\uFEFF${[["Date", "Title", "Workspace", "Type", "Status", "Progress", "Start date", "Target date", "Completed", "Notes"], ...rows].map(row => row.map(cell).join(",")).join("\r\n")}`;
+  const rows = entries.map(entry => [entry.date, entry.title, entry.area, entry.kind, entry.status, entry.progress, entry.startDate, entry.targetDate, entry.completedDate, entry.project, entry.client, entry.links.join(" "), entry.note]);
+  return `\uFEFF${[["Date", "Title", "Workspace", "Type", "Status", "Progress", "Start date", "Target date", "Completed", "Project", "Client", "Links", "Notes"], ...rows].map(row => row.map(cell).join(",")).join("\r\n")}`;
 }
 
 /** Everything in the archive in one ZIP: readable files, plus archive.json, which can be restored. */
 export function makeBackup({ entries, reflections, voice }: Backup, exportedAt: string): Uint8Array {
-  const files: Record<string, Uint8Array> = {};
+  const files: Zippable = {};
   const recordings = voice.map(({ audio, ...note }) => {
-    const file = `voice-notes/${note.id}.${extension(note.mimeType)}`;
-    files[file] = audio;
+    const file = pathFor(note);
+    // Photos and recordings are already compressed.
+    files[file] = [audio, { level: 0 }];
     return { ...note, file };
   });
-  files["archive.json"] = strToU8(JSON.stringify({ format: "persona-archive", version: 1, exportedAt, entries, reflections, voice: recordings }, null, 2));
+  files["archive.json"] = strToU8(JSON.stringify({ format: "persona-archive", version: 2, exportedAt, entries, reflections, voice: recordings }, null, 2));
   files["entries.csv"] = strToU8(csv(entries));
-  files["README.txt"] = strToU8(`Persona archive, exported ${exportedAt}\n\narchive.json  every entry with its history, plans and reflections. Persona can restore from this file.\nentries.csv   your entries, for a spreadsheet\nvoice-notes   your recordings\n\nThis file is not encrypted. Keep it somewhere private.\n`);
+  files["README.txt"] = strToU8(`Persona archive, exported ${exportedAt}\n\narchive.json  every entry with its history, plans and reflections. Persona can restore from this file.\nentries.csv   your entries, for a spreadsheet\nvoice-notes   your recordings\nfiles         your photos and files\n\nThis file is not encrypted. Keep it somewhere private.\n`);
   return zipSync(files, { level: 6 });
 }
 
@@ -33,8 +36,9 @@ const isText = (value: unknown): value is string => typeof value === "string";
 const isId = (value: unknown): value is string => isText(value) && value.length > 0 && value.length <= 200;
 const isMonth = (value: unknown): value is string => isText(value) && isDateKey(`${value}-01`);
 const optionalDate = (value: unknown) => value === "" || (isText(value) && isDateKey(value));
+const isTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText);
 function isEntry(value: unknown): value is ArchiveEntry {
-  return isObject(value) && isId(value.id) && isText(value.title) && !!value.title.trim() && isText(value.note) && isText(value.updatedAt)
+  return isObject(value) && isText(value.project) && isText(value.client) && isTexts(value.links) && isTexts(value.related) && isId(value.id) && isText(value.title) && !!value.title.trim() && isText(value.note) && isText(value.updatedAt)
     && (value.area === "Personal" || value.area === "Work") && entryKinds.some(kind => kind === value.kind) && entryStatuses.some(status => status === value.status)
     && typeof value.progress === "number" && value.progress >= 0 && value.progress <= 100 && isText(value.date) && isDateKey(value.date)
     && [value.startDate, value.targetDate, value.completedDate].every(optionalDate) && Array.isArray(value.plannedMonths) && value.plannedMonths.every(isMonth)
@@ -47,12 +51,14 @@ export function readBackup(bytes: Uint8Array): Backup {
   let files: Record<string, Uint8Array>;
   let data: unknown;
   try {
-    files = unzipSync(bytes, { filter: file => file.name === "archive.json" || file.name.startsWith("voice-notes/") });
+    files = unzipSync(bytes, { filter: file => file.name === "archive.json" || file.name.startsWith("voice-notes/") || file.name.startsWith("files/") });
     data = JSON.parse(strFromU8(files["archive.json"]));
   } catch { throw new BackupError("This is not a Persona backup. Choose the ZIP file that Persona exported."); }
   if (!isObject(data) || data.format !== "persona-archive") throw new BackupError("This is not a Persona backup. Choose the ZIP file that Persona exported.");
-  if (data.version !== 1) throw new BackupError("This backup was made by a newer version of Persona. Update Persona, then try again.");
-  const { entries, reflections, voice } = data;
+  if (data.version !== 1 && data.version !== 2) throw new BackupError("This backup was made by a newer version of Persona. Update Persona, then try again.");
+  const { reflections, voice } = data;
+  // The first version had no projects, clients, links or linked entries.
+  const entries: unknown = Array.isArray(data.entries) && data.version === 1 ? data.entries.map((entry: unknown) => isObject(entry) ? { ...noDetails, ...entry } : entry) : data.entries;
   const damaged = () => new BackupError("This backup is damaged, so nothing was restored.");
   if (!Array.isArray(entries) || !entries.every(isEntry) || !Array.isArray(reflections) || !Array.isArray(voice)) throw damaged();
   if (!reflections.every((item): item is Reflection => isObject(item) && isMonth(item.month) && isText(item.note) && isText(item.updatedAt))) throw damaged();
@@ -62,7 +68,9 @@ export function readBackup(bytes: Uint8Array): Backup {
     entries, reflections: reflections.map(({ month, note, updatedAt }) => ({ month, note, updatedAt })),
     voice: voice.map((item: unknown) => {
       if (!isObject(item) || !isId(item.id) || !isId(item.entryId) || !ids.has(item.entryId) || !isText(item.recordedAt) || typeof item.durationMs !== "number" || !isText(item.mimeType) || !isText(item.file) || !files[item.file]) throw damaged();
-      return { id: item.id, entryId: item.entryId, recordedAt: item.recordedAt, durationMs: item.durationMs, mimeType: item.mimeType, audio: files[item.file] };
+      const name = item.name ?? "";
+      if (!isText(name)) throw damaged();
+      return { id: item.id, name, entryId: item.entryId, recordedAt: item.recordedAt, durationMs: item.durationMs, mimeType: item.mimeType, audio: files[item.file] };
     }),
   };
 }
