@@ -16,6 +16,9 @@ type Sync = {
   ready: boolean;
   /** Who is signed in, if anyone. */
   email: string | null;
+  /** Whether the person signed in has seen the introduction, on any device. */
+  welcomed: boolean;
+  markWelcomed: () => void;
   /** Whose archive this is, which stays after signing out. */
   owner: string;
   state: SyncState;
@@ -49,13 +52,15 @@ export function useSync(): Sync {
 const retryAfter = [5, 15, 60, 300];
 /** While Persona is in view, it looks this often for changes from other devices, in seconds. */
 const lookEvery = 15;
+type User = { id: string; email: string; welcomed: boolean };
+const wasWelcomed = (session: Session) => session.user.user_metadata.welcomed === true;
 const done: Answer = { ok: true, message: "" };
 
 /** Keeps the archive and the account in step while someone is signed in. Without an account it does nothing. */
 export function SyncProvider({ children }: PropsWithChildren) {
   const db = useDatabase();
   const [ready, setReady] = useState(!accountsAvailable);
-  const [user, setUser] = useState<{ id: string; email: string } | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [link, setLink] = useState({ email: "", lastSyncedAt: "" });
   const [counts, setCounts] = useState<SyncCounts>({ waiting: 0, conflicts: 0 });
   const [syncing, setSyncing] = useState(false);
@@ -68,7 +73,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
   const failures = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const become = useCallback((next: { id: string; email: string } | null) => {
+  const become = useCallback((next: User | null) => {
     active.current = next?.id ?? null;
     failures.current = 0;
     clearTimeout(timer.current);
@@ -123,7 +128,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
       await supabase().auth.signOut({ scope: "local" });
       return { ok: false, message: error instanceof DifferentAccountError ? `This archive belongs to ${error.message}. To use another account here, make a backup, then erase this device in Settings.` : "This device could not be prepared for your account. Please try again." };
     }
-    become({ id: session.user.id, email }); setNotice("");
+    become({ id: session.user.id, email, welcomed: wasWelcomed(session) }); setNotice("");
     await refresh();
     void run();
     return done;
@@ -137,7 +142,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
       try {
         const [session, found] = await Promise.all([currentSession(), getAccountLink(db)]);
         if (!mounted) return;
-        if (session && found.userId && (session === "offline" || session.user.id === found.userId)) { become({ id: found.userId, email: found.email }); void run(); }
+        if (session && found.userId && (session === "offline" || session.user.id === found.userId)) { become({ id: found.userId, email: found.email, welcomed: session === "offline" || wasWelcomed(session) }); void run(); }
         // A session left over from an erased archive must not fill it again.
         else if (session && session !== "offline") await supabase().auth.signOut({ scope: "local" });
       } catch { /* Persona works without the account. */ } finally { if (mounted) setReady(true); }
@@ -161,7 +166,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
           if (active.current && active.current !== found.userId) become(null);
           if (!found.userId) return;
           const session = await currentSession();
-          if (mounted && session && (session === "offline" || session.user.id === found.userId)) { become({ id: found.userId, email: found.email }); void run(); }
+          if (mounted && session && (session === "offline" || session.user.id === found.userId)) { become({ id: found.userId, email: found.email, welcomed: session === "offline" || wasWelcomed(session) }); void run(); }
         } catch { /* Tried again after the next change. */ }
       })();
     });
@@ -184,6 +189,11 @@ export function SyncProvider({ children }: PropsWithChildren) {
     };
   }, [become, db, refresh, run]);
 
+  const markWelcomed = useCallback(() => {
+    setUser(now => now && { ...now, welcomed: true });
+    // If this does not arrive, the introduction may be shown once more on another device.
+    void supabase().auth.updateUser({ data: { welcomed: true } }).catch(() => undefined);
+  }, []);
   /** Turns a failed account request into an answer the screen can show. */
   const attempt = async (work: () => Promise<Answer>): Promise<Answer> => {
     try { return await work(); } catch (error) { return { ok: false, message: accountProblem(error) }; }
@@ -194,7 +204,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
   };
   const state: SyncState = !user ? "Local only" : counts.conflicts ? "Needs attention" : syncing ? "Syncing" : problem || counts.waiting ? "Pending" : "Synced";
   return <Context.Provider value={{
-    available: accountsAvailable, ready, email: user?.email ?? null, owner: link.email, state, counts, lastSyncedAt: link.lastSyncedAt, problem, notice, revision,
+    available: accountsAvailable, ready, email: user?.email ?? null, welcomed: !!user?.welcomed, markWelcomed, owner: link.email, state, counts, lastSyncedAt: link.lastSyncedAt, problem, notice, revision,
     syncNow: () => { failures.current = 0; void refresh(); void run(); },
     signIn: (email, password) => attempt(async () => {
       const { data, error } = await supabase().auth.signInWithPassword({ email, password });

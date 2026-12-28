@@ -38,6 +38,12 @@ try {
   await shown(page, "radio", { name: "Create account", checked: true }).or(words(page, /Accounts are not set up/)).first().waitFor();
   await page.goto(site);
   await shown(page, "button", { name: "Start without an account" }).click();
+  // The warning is only there when an account could have been made instead.
+  const go = shown(page, "button", { name: "Continue without an account" });
+  const begin = shown(page, "button", { name: "Open my archive" });
+  await go.or(begin).first().waitFor();
+  if (await go.isVisible()) await go.click();
+  await begin.click();
 
   step = "saving an entry with a photo and a link";
   await shown(page, "button", { name: "Capture" }).click();
@@ -84,16 +90,19 @@ try {
   for (const tab of tabs) for (const i of tabs.keys()) await words(tab, `Together ${i}`).waitFor();
   for (const other of others) await other.close();
 
-  step = "opening without a connection";
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-  if (online) await context.setOffline(true);
-  else { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
-  await page.goto(`${site}/wrapped`);
-  await words(page, "First moment").waitFor();
-  await page.goto(`${site}/entry/new`);
-  await page.getByLabel("Title").fill("Written offline");
-  await shown(page, "button", { name: "Save private entry" }).click();
-  await words(page, "Written offline").waitFor();
+  // Playwright's pretend offline mode breaks page loads in WebKit. The quality checks cover it there by really stopping the server.
+  if (!online || name !== "webkit") {
+    step = "opening without a connection";
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    if (online) await context.setOffline(true);
+    else { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+    await page.goto(`${site}/wrapped`);
+    await words(page, "First moment").waitFor();
+    await page.goto(`${site}/entry/new`);
+    await page.getByLabel("Title").fill("Written offline");
+    await shown(page, "button", { name: "Save private entry" }).click();
+    await words(page, "Written offline").waitFor();
+  }
   if (problems.length) throw new Error(problems.join(" | "));
   console.log(`::notice title=${name}::The website works in ${name} ${context.browser()?.version() ?? ""}`);
 } catch (error) {

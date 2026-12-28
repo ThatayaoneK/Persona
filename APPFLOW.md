@@ -1,7 +1,7 @@
 # Persona Application Flows
 
 ## Onboarding
-Welcome → introduction → privacy explanation → account creation/sign-in → preferences → Overview. Keep onboarding short. The first screen offers creating an account, signing in, and starting without one. Account and password links open directly, before the welcome. Local archive mode must not imply that an account exists.
+Welcome → introduction → privacy explanation → account creation/sign-in → preferences → Overview. Keep onboarding short. The first screen holds only creating an account, signing in, and starting without one. Starting without one first says that the archive stays only on this device or in this browser and can be lost. The welcome is a short introduction, shown once, after an account is created or after that warning. People signing in to an account they already use skip it. Account and password links open directly. Local archive mode must not imply that an account exists.
 
 ## Overview
 Show greeting/current date, monthly summary, current activities, recent achievements and reflections, upcoming milestones, and Capture. Avoid productivity scores.
