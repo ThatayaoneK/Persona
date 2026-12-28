@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useSQLiteContext } from "expo-sqlite";
+import { useDatabase } from "@/features/archive/DatabaseProvider";
 import { Attachments } from "@/components/Attachments";
 import { LinkedEntries } from "@/components/LinkedEntries";
 import { Links } from "@/components/Links";
@@ -19,7 +19,7 @@ import { keepStorage } from "@/lib/storage";
 import { useUnsaved } from "@/lib/unsaved";
 import { newId } from "@/lib/ids";
 import { base, palette, text } from "@/lib/theme";
-import { deleteEntry, getEntry, listVoiceNotes, saveEntry } from "@/services/database";
+import { ChangedElsewhereError, deleteEntry, getEntry, listVoiceNotes, saveEntry } from "@/services/database";
 import { getEntrySync, type EntrySync } from "@/services/sync";
 import { entryKinds, entryStatuses, noDetails, type ArchiveEntry, type EntryKind, type EntryStatus, type VoiceNote, type VoiceRecording } from "@/types/entry";
 
@@ -50,10 +50,10 @@ export default function EntryRoute() {
 }
 
 function EntryForm({ id, area, kind, month, about }: { id: string; area?: string; kind?: string; month?: string; about?: string }) {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const goBack = useBack();
   const router = useRouter();
-  const { email } = useSync();
+  const { email, revision } = useSync();
   const { entries } = useArchive();
   const isNew = id === "new";
   const [entry, setEntry] = useState<ArchiveEntry | null>(null);
@@ -71,18 +71,23 @@ function EntryForm({ id, area, kind, month, about }: { id: string; area?: string
   const change = (next: Partial<Draft>) => { setError(""); setDraft(now => ({ ...now, ...next })); };
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || newNotes.length > 0 || removedIds.length > 0 || recording;
   useUnsaved(dirty);
+  const untouched = useRef(true);
+  untouched.current = !dirty && !saving;
+  const shown = useRef(revision);
 
   useEffect(() => {
-    if (isNew || load !== "loading") return;
+    // Loads when asked to, and again when the archive changed elsewhere, unless something was typed here.
+    if (isNew || load === "missing" || load === "failed" || (load === "ready" && (shown.current === revision || !untouched.current))) return;
+    shown.current = revision;
     let active = true;
     Promise.all([getEntry(db, id), listVoiceNotes(db, id), getEntrySync(db, id)]).then(([found, notes, state]) => {
-      if (!active) return;
+      if (!active || (load === "ready" && !untouched.current)) return;
       if (!found) { setLoad("missing"); return; }
       const loaded = toDraft(found);
       setEntry(found); setSynced(state); setSavedNotes(notes); setInitial(loaded); setDraft(loaded); setLoad("ready");
     }).catch(() => { if (active) setLoad("failed"); });
     return () => { active = false; };
-  }, [db, id, isNew, load]);
+  }, [db, id, isNew, load, revision]);
 
   function setStatus(status: EntryStatus) {
     change({ status, progress: status === "Completed" ? "100" : draft.progress === "100" ? "0" : draft.progress });
@@ -124,8 +129,10 @@ function EntryForm({ id, area, kind, month, about }: { id: string; area?: string
       await saveEntry(db, { ...fields, id: entry?.id ?? newId(), updatedAt: new Date().toISOString(), history: [], plannedMonths: isNew && month && /^\d{4}-\d{2}$/.test(month) ? [month] : [] }, updates, { added: newNotes, removedIds }, synced?.changeId);
       keepStorage();
       goBack();
-    } catch {
-      setError("This entry could not be saved. Your changes are still on this screen.");
+    } catch (problem) {
+      const elsewhere = problem instanceof ChangedElsewhereError;
+      if (elsewhere) setSynced(now => now && { ...now, changeId: problem.now });
+      setError(elsewhere ? "This entry was changed in another tab. Your changes are still on this screen. Save again to replace the other version." : "This entry could not be saved. Your changes are still on this screen.");
       setSaving(false);
     }
   }

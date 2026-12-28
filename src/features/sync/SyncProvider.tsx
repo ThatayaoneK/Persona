@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren } from "react";
 import { AppState, Platform } from "react-native";
-import { useSQLiteContext } from "expo-sqlite";
+import { useDatabase } from "@/features/archive/DatabaseProvider";
 import type { Session } from "@supabase/supabase-js";
+import { oneTabAtATime, onOtherTabChange } from "@/lib/tabs";
 import { countMissingAudio } from "@/services/database";
 import { AccountOutdatedError, DifferentAccountError, countUnsynced, getAccountLink, linkAccount, onArchiveChange, syncArchive, unlinkAccount, type SyncCounts } from "@/services/sync";
-import { AccountGoneError, SignInNeededError, accountProblem, accountTransport, accountsAvailable, currentSession, deleteAccount, emailLink, supabase } from "@/services/supabase";
+import { AccountGoneError, SignInNeededError, accountMark, accountProblem, accountTransport, accountsAvailable, currentSession, deleteAccount, emailLink, supabase } from "@/services/supabase";
 
 export type SyncState = "Local only" | "Pending" | "Syncing" | "Synced" | "Needs attention";
 type Answer = { ok: boolean; message: string };
@@ -21,7 +22,7 @@ type Sync = {
   counts: SyncCounts;
   lastSyncedAt: string;
   problem: string;
-  /** Goes up when records arrive from the account, so screens can reload. */
+  /** Goes up when records arrive from the account or from another tab, so screens can reload. */
   revision: number;
   syncNow: () => void;
   signIn: (email: string, password: string) => Promise<Answer>;
@@ -46,11 +47,13 @@ export function useSync(): Sync {
 
 /** Wait this long after each failure in a row, in seconds. */
 const retryAfter = [5, 15, 60, 300];
+/** While Persona is in view, it looks this often for changes from other devices, in seconds. */
+const lookEvery = 15;
 const done: Answer = { ok: true, message: "" };
 
 /** Keeps the archive and the account in step while someone is signed in. Without an account it does nothing. */
 export function SyncProvider({ children }: PropsWithChildren) {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const [ready, setReady] = useState(!accountsAvailable);
   const [user, setUser] = useState<{ id: string; email: string } | null>(null);
   const [link, setLink] = useState({ email: "", lastSyncedAt: "" });
@@ -87,7 +90,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
     setSyncing(true);
     let wait: number | null = null;
     try {
-      const { changed, rejected } = await syncArchive(db, userId, accountTransport(userId));
+      const { changed, rejected } = await oneTabAtATime(() => syncArchive(db, userId, accountTransport(userId)));
       failures.current = 0;
       if (active.current === userId) setProblem(rejected ? `${rejected} ${rejected === 1 ? "record was" : "records were"} not accepted by your account. ${rejected === 1 ? "It is" : "They are"} still on this device.` : "");
       if (changed) setRevision(now => now + 1);
@@ -147,12 +150,36 @@ export function SyncProvider({ children }: PropsWithChildren) {
       clearTimeout(timer.current);
       timer.current = setTimeout(() => void run(), 1500);
     });
+    // Another tab may also have signed in, signed out or erased the archive.
+    const stopWatchingTabs = onOtherTabChange(() => {
+      setRevision(now => now + 1);
+      void refresh();
+      void (async () => {
+        try {
+          const found = await getAccountLink(db);
+          if (found.userId === (active.current ?? "")) return;
+          if (active.current && active.current !== found.userId) become(null);
+          if (!found.userId) return;
+          const session = await currentSession();
+          if (mounted && session && (session === "offline" || session.user.id === found.userId)) { become({ id: found.userId, email: found.email }); void run(); }
+        } catch { /* Tried again after the next change. */ }
+      })();
+    });
     const appState = AppState.addEventListener("change", state => { if (state === "active") void run(); });
+    let mark = "";
+    let looking = false;
+    const look = setInterval(() => {
+      const userId = active.current;
+      if (!userId || looking || running.current || AppState.currentState !== "active") return;
+      looking = true;
+      // A failed look says nothing. Real syncs report problems and try again.
+      accountMark(userId).then(found => { if (found !== mark && active.current === userId) { mark = found; void run(); } }, () => undefined).finally(() => { looking = false; });
+    }, lookEvery * 1000);
     const online = () => void run();
     if (Platform.OS === "web") window.addEventListener("online", online);
     return () => {
-      mounted = false; active.current = null; clearTimeout(timer.current);
-      data.subscription.unsubscribe(); stopListening(); appState.remove();
+      mounted = false; active.current = null; clearTimeout(timer.current); clearInterval(look);
+      data.subscription.unsubscribe(); stopListening(); stopWatchingTabs(); appState.remove();
       if (Platform.OS === "web") window.removeEventListener("online", online);
     };
   }, [become, db, refresh, run]);

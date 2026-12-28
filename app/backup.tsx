@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { useSQLiteContext } from "expo-sqlite";
+import { useDatabase } from "@/features/archive/DatabaseProvider";
 import { Button, Page, Section } from "@/components/ui";
 import { BackupError, makeBackup, readBackup } from "@/features/export/backup";
 import { useBack } from "@/hooks/useBack";
@@ -12,7 +12,7 @@ import { giveFile, pickFile } from "@/services/files";
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 export default function BackupRoute() {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const back = useBack();
   const [busy, setBusy] = useState<"" | "export" | "restore">("");
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);

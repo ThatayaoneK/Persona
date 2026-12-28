@@ -125,6 +125,16 @@ export const accountTransport = (userId: string): Transport => ({
   push: changes => call<PushResult[]>(userId, "push_changes", { changes }),
   voice: voiceTransport(userId),
 });
+/** A short mark that differs whenever the account holds something new. Much lighter than a sync, so it can be asked for often. */
+export async function accountMark(userId: string): Promise<string> {
+  await requireSession(userId);
+  return within(10_000, async signal => {
+    const files = (deleted: boolean) => supabase().from("voice_notes").select("id", { count: "exact", head: true }).eq("deleted", deleted).abortSignal(signal);
+    const [head, kept, removed] = await Promise.all([supabase().from("sync_heads").select("revision").abortSignal(signal), files(false), files(true)]);
+    if (head.error || kept.error || removed.error) throw new OfflineError();
+    return JSON.stringify([head.data, kept.count, removed.count]);
+  });
+}
 /** Deletes the recordings and files first, because deleting the account only reaches the database. */
 export async function deleteAccount(userId: string): Promise<void> {
   await requireSession(userId);

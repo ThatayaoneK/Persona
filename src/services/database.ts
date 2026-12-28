@@ -1,4 +1,4 @@
-import type { SQLiteDatabase } from "expo-sqlite";
+import type { ArchiveDatabase } from "@/types/database";
 import type { Backup, Reflection } from "@/features/export/backup";
 import type { EntryChange, ReflectionChange } from "@/types/sync";
 import type { ArchiveEntry, HistoryItem, VoiceNote, VoiceRecording } from "@/types/entry";
@@ -71,7 +71,7 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return turn;
 }
 /** Makes a group of writes all or nothing. Never call it from inside another one. */
-export function transaction<T>(db: SQLiteDatabase, work: () => Promise<T>): Promise<T> {
+export function transaction<T>(db: ArchiveDatabase, work: () => Promise<T>): Promise<T> {
   return inTurn(async () => {
     let result: { value: T } | undefined;
     await db.withTransactionAsync(async () => { result = { value: await work() }; });
@@ -85,13 +85,13 @@ export function onArchiveChange(listener: () => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
-async function change<T>(db: SQLiteDatabase, work: () => Promise<T>): Promise<T> {
+async function change<T>(db: ArchiveDatabase, work: () => Promise<T>): Promise<T> {
   const result = await transaction(db, work);
   for (const listener of listeners) listener();
   return result;
 }
 
-export async function initializeDatabase(db: SQLiteDatabase) {
+export async function initializeDatabase(db: ArchiveDatabase) {
   await db.execAsync("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
   const version = (await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version ?? 0;
   for (let step = version; step < migrations.length; step++) {
@@ -113,7 +113,7 @@ function groupBy<T, V>(items: T[], key: (item: T) => string, value: (item: T) =>
 }
 
 /** All entries, newest first, each with its history newest first. */
-export async function listEntries(db: SQLiteDatabase): Promise<ArchiveEntry[]> {
+export async function listEntries(db: ArchiveDatabase): Promise<ArchiveEntry[]> {
   const rows = await db.getAllAsync<EntryRow>(`SELECT ${entryColumns} FROM entries ORDER BY date DESC, updated_at DESC`);
   const updates = await db.getAllAsync<HistoryItem & { entry_id: string }>("SELECT id, entry_id, date, text FROM activity_updates ORDER BY date DESC, rowid DESC");
   const plans = await db.getAllAsync<{ entry_id: string; month: string }>("SELECT entry_id, month FROM month_plans ORDER BY month");
@@ -122,7 +122,7 @@ export async function listEntries(db: SQLiteDatabase): Promise<ArchiveEntry[]> {
   return rows.map(row => toEntry(row, histories.get(row.id) ?? [], months.get(row.id) ?? []));
 }
 
-export async function getEntry(db: SQLiteDatabase, id: string): Promise<ArchiveEntry | null> {
+export async function getEntry(db: ArchiveDatabase, id: string): Promise<ArchiveEntry | null> {
   const row = await db.getFirstAsync<EntryRow>(`SELECT ${entryColumns} FROM entries WHERE id = ?`, id);
   if (!row) return null;
   const history = await db.getAllAsync<HistoryItem>("SELECT id, date, text FROM activity_updates WHERE entry_id = ? ORDER BY date DESC, rowid DESC", id);
@@ -132,25 +132,35 @@ export async function getEntry(db: SQLiteDatabase, id: string): Promise<ArchiveE
 
 export type VoiceChanges = { added: VoiceRecording[]; removedIds: string[] };
 
+/** Another tab changed the record after this one read it. `now` is what it holds, to save over it knowingly. */
+export class ChangedElsewhereError extends Error {
+  now: string;
+  constructor(now: string) { super("This record was changed in another tab."); this.now = now; }
+}
+const isUnsent = async (db: ArchiveDatabase, table: "entries" | "monthly_reflections", key: "id" | "month", value: string) =>
+  (await db.getFirstAsync<{ sync_state: string }>(`SELECT sync_state FROM ${table} WHERE ${key} = ?`, value))?.sync_state !== "synced";
+
 /**
  * Saves an entry and appends to its history, all or nothing. Existing history is never rewritten.
  * `basedOn` is the change_id of the version the person was editing. If another device's version arrived since, both are kept for them to choose.
+ * A change made in another tab of this browser is reported first, and nothing is saved.
  */
-export async function saveEntry(db: SQLiteDatabase, entry: ArchiveEntry, updates: HistoryItem[], voice: VoiceChanges = { added: [], removedIds: [] }, basedOn?: string) {
+export async function saveEntry(db: ArchiveDatabase, entry: ArchiveEntry, updates: HistoryItem[], voice: VoiceChanges = { added: [], removedIds: [] }, basedOn?: string) {
   await change(db, async () => {
     const other = basedOn === undefined ? null : await readEntryChange(db, entry.id);
+    if (other && other.changeId !== basedOn && await isUnsent(db, "entries", "id", entry.id)) throw new ChangedElsewhereError(other.changeId);
     await writeEntry(db, entry, updates, voice);
     if (other && other.version > 0 && other.changeId !== basedOn) await db.runAsync("UPDATE entries SET conflict = ? WHERE id = ?", JSON.stringify(other), entry.id);
   });
 }
 /** An entry as it travels between devices. */
-export async function readEntryChange(db: SQLiteDatabase, id: string): Promise<EntryChange | null> {
+export async function readEntryChange(db: ArchiveDatabase, id: string): Promise<EntryChange | null> {
   const entry = await getEntry(db, id);
   const row = await db.getFirstAsync<{ server_version: number; change_id: string }>("SELECT server_version, change_id FROM entries WHERE id = ?", id);
   if (!entry || !row) return null;
   return { ...entry, type: "entry", version: row.server_version, changeId: row.change_id, deleted: false, history: await db.getAllAsync<HistoryItem>("SELECT id, date, text FROM activity_updates WHERE entry_id = ? ORDER BY rowid", id) };
 }
-export async function writeEntry(db: SQLiteDatabase, entry: ArchiveEntry, updates: HistoryItem[], voice: VoiceChanges) {
+export async function writeEntry(db: ArchiveDatabase, entry: ArchiveEntry, updates: HistoryItem[], voice: VoiceChanges) {
   await db.runAsync(
     `INSERT INTO entries (${entryColumns}, sync_state, change_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local_only', ${newChange})
@@ -173,15 +183,15 @@ export async function writeEntry(db: SQLiteDatabase, entry: ArchiveEntry, update
   for (const id of voice.removedIds) await db.runAsync("DELETE FROM voice_entries WHERE id = ? AND entry_id = ?", id, entry.id);
   await addUpdates(db, entry.id, updates);
 }
-export async function addPlannedMonth(db: SQLiteDatabase, id: string, month: string) {
+export async function addPlannedMonth(db: ArchiveDatabase, id: string, month: string) {
   await db.runAsync("INSERT INTO month_plans (entry_id, month) VALUES (?, ?) ON CONFLICT DO NOTHING", id, month);
 }
-export async function addUpdates(db: SQLiteDatabase, id: string, updates: HistoryItem[]) {
+export async function addUpdates(db: ArchiveDatabase, id: string, updates: HistoryItem[]) {
   for (const update of updates) await db.runAsync("INSERT INTO activity_updates (id, entry_id, date, text) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING", update.id, id, update.date, update.text);
 }
 
 /** Brings entries into another month. They stay the same records, with their history, and also stay in the earlier month. */
-export async function carryForward(db: SQLiteDatabase, items: { id: string; update: HistoryItem }[], month: string): Promise<void> {
+export async function carryForward(db: ArchiveDatabase, items: { id: string; update: HistoryItem }[], month: string): Promise<void> {
   await change(db, async () => {
     for (const { id, update } of items) {
       await addPlannedMonth(db, id, month);
@@ -191,7 +201,7 @@ export async function carryForward(db: SQLiteDatabase, items: { id: string; upda
   });
 }
 
-export async function deleteEntry(db: SQLiteDatabase, id: string): Promise<void> {
+export async function deleteEntry(db: ArchiveDatabase, id: string): Promise<void> {
   await change(db, async () => {
     // Remembers the deletion only when the entry may already be in the account, so other devices can be told.
     await db.runAsync(`INSERT INTO deleted_entries (id, server_version, change_id, sent_id) SELECT id, server_version, ${newChange}, sent_id FROM entries WHERE id = ? AND (server_version > 0 OR sent_id <> '')`, id);
@@ -200,7 +210,7 @@ export async function deleteEntry(db: SQLiteDatabase, id: string): Promise<void>
   });
 }
 /** Takes an entry off this device without telling the account. */
-export async function removeEntry(db: SQLiteDatabase, id: string): Promise<void> {
+export async function removeEntry(db: ArchiveDatabase, id: string): Promise<void> {
   await db.runAsync("DELETE FROM activity_updates WHERE entry_id = ?", id);
   await db.runAsync("DELETE FROM month_plans WHERE entry_id = ?", id);
   await db.runAsync("DELETE FROM voice_entries WHERE entry_id = ?", id);
@@ -208,38 +218,39 @@ export async function removeEntry(db: SQLiteDatabase, id: string): Promise<void>
 }
 
 /** Recordings and files that are known here but whose content has not arrived from the account yet. */
-export async function countMissingAudio(db: SQLiteDatabase): Promise<number> {
+export async function countMissingAudio(db: ArchiveDatabase): Promise<number> {
   return (await db.getFirstAsync<{ n: number }>("SELECT count(*) AS n FROM voice_entries WHERE length(audio) = 0"))?.n ?? 0;
 }
 /** How many recordings and files each entry has. */
-export async function countFiles(db: SQLiteDatabase): Promise<ReadonlyMap<string, number>> {
+export async function countFiles(db: ArchiveDatabase): Promise<ReadonlyMap<string, number>> {
   return new Map((await db.getAllAsync<{ id: string; n: number }>("SELECT entry_id AS id, count(*) AS n FROM voice_entries GROUP BY entry_id")).map(row => [row.id, row.n]));
 }
 /** Recordings and files kept with an entry, without their content, which can be large. */
-export async function listVoiceNotes(db: SQLiteDatabase, entryId: string): Promise<VoiceNote[]> {
+export async function listVoiceNotes(db: ArchiveDatabase, entryId: string): Promise<VoiceNote[]> {
   return db.getAllAsync<VoiceNote>("SELECT id, name, recorded_at AS recordedAt, duration_ms AS durationMs, mime_type AS mimeType FROM voice_entries WHERE entry_id = ? ORDER BY recorded_at", entryId);
 }
-export async function getVoiceAudio(db: SQLiteDatabase, id: string): Promise<Uint8Array | null> {
+export async function getVoiceAudio(db: ArchiveDatabase, id: string): Promise<Uint8Array | null> {
   return (await db.getFirstAsync<{ audio: Uint8Array }>("SELECT audio FROM voice_entries WHERE id = ?", id))?.audio ?? null;
 }
 
 /** `basedOn` is the saved text the person started from. If another device's words arrived since, both are kept for them to choose. */
-export async function saveMonthlyReflection(db: SQLiteDatabase, month: string, note: string, basedOn?: string): Promise<MonthlyReflection> {
+export async function saveMonthlyReflection(db: ArchiveDatabase, month: string, note: string, basedOn?: string): Promise<MonthlyReflection> {
   const now = new Date().toISOString();
   const reflection = { id: `reflection-${month}`, month, note: note.trim(), updatedAt: now };
   await change(db, async () => {
     const other = basedOn === undefined ? null : await readReflectionChange(db, month);
+    if (other && other.note !== basedOn && other.note !== reflection.note && await isUnsent(db, "monthly_reflections", "month", month)) throw new ChangedElsewhereError(other.note);
     await writeReflection(db, reflection);
     if (other && other.version > 0 && other.note !== basedOn && other.note !== reflection.note) await db.runAsync("UPDATE monthly_reflections SET conflict = ? WHERE month = ?", JSON.stringify(other), month);
   });
   return reflection;
 }
 /** A reflection as it travels between devices. */
-export async function readReflectionChange(db: SQLiteDatabase, month: string): Promise<ReflectionChange | null> {
+export async function readReflectionChange(db: ArchiveDatabase, month: string): Promise<ReflectionChange | null> {
   const row = await db.getFirstAsync<{ note: string; updated_at: string; server_version: number; change_id: string }>("SELECT note, updated_at, server_version, change_id FROM monthly_reflections WHERE month = ?", month);
   return row && { type: "reflection", id: month, version: row.server_version, changeId: row.change_id, deleted: false, note: row.note, updatedAt: row.updated_at };
 }
-async function writeReflection(db: SQLiteDatabase, { month, note, updatedAt }: Reflection) {
+async function writeReflection(db: ArchiveDatabase, { month, note, updatedAt }: Reflection) {
   await db.runAsync(
     `INSERT INTO monthly_reflections (id, month, note, updated_at, change_id) VALUES (?, ?, ?, ?, ${newChange})
      ON CONFLICT(month) DO UPDATE SET note=excluded.note, updated_at=excluded.updated_at, sync_state='local_only', change_id=excluded.change_id`,
@@ -247,23 +258,23 @@ async function writeReflection(db: SQLiteDatabase, { month, note, updatedAt }: R
   );
 }
 
-export async function listMonthlyReflections(db: SQLiteDatabase): Promise<MonthlyReflection[]> {
+export async function listMonthlyReflections(db: ArchiveDatabase): Promise<MonthlyReflection[]> {
   return db.getAllAsync<MonthlyReflection>("SELECT id, month, note, updated_at AS updatedAt FROM monthly_reflections ORDER BY month");
 }
 
-export async function getMonthlyReflection(db: SQLiteDatabase, month: string): Promise<MonthlyReflection | null> {
+export async function getMonthlyReflection(db: ArchiveDatabase, month: string): Promise<MonthlyReflection | null> {
   return db.getFirstAsync<MonthlyReflection>("SELECT id, month, note, updated_at AS updatedAt FROM monthly_reflections WHERE month = ?", month);
 }
 
 /** Reads the whole archive for a backup. */
-export async function exportArchive(db: SQLiteDatabase): Promise<Backup> {
+export async function exportArchive(db: ArchiveDatabase): Promise<Backup> {
   const entries = await listEntries(db);
   const reflections = (await listMonthlyReflections(db)).map(({ month, note, updatedAt }) => ({ month, note, updatedAt }));
   const voice = await db.getAllAsync<Backup["voice"][number]>("SELECT id, entry_id AS entryId, name, recorded_at AS recordedAt, duration_ms AS durationMs, mime_type AS mimeType, audio FROM voice_entries WHERE length(audio) > 0 ORDER BY recorded_at");
   return { entries, reflections, voice };
 }
 /** Adds records that are not here yet, all or nothing. A record that exists is kept as it is, because it may be newer. */
-export async function restoreArchive(db: SQLiteDatabase, backup: Backup): Promise<{ added: number; kept: number }> {
+export async function restoreArchive(db: ArchiveDatabase, backup: Backup): Promise<{ added: number; kept: number }> {
   const existing = new Set((await db.getAllAsync<{ id: string }>("SELECT id FROM entries")).map(row => row.id));
   const months = new Set((await db.getAllAsync<{ month: string }>("SELECT month FROM monthly_reflections WHERE note <> ''")).map(row => row.month));
   const entries = backup.entries.filter(entry => !existing.has(entry.id));
@@ -276,7 +287,7 @@ export async function restoreArchive(db: SQLiteDatabase, backup: Backup): Promis
 }
 
 /** Reads a saved preference, laid over its default so new options get a value. Anything unreadable falls back to the default. */
-export async function getSetting<T>(db: SQLiteDatabase, key: string, fallback: T): Promise<T> {
+export async function getSetting<T>(db: ArchiveDatabase, key: string, fallback: T): Promise<T> {
   const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = ?", key);
   if (!row) return fallback;
   try {
@@ -285,16 +296,16 @@ export async function getSetting<T>(db: SQLiteDatabase, key: string, fallback: T
     return (typeof value === "object" && !Array.isArray(value) ? { ...fallback, ...value } : value) as T;
   } catch { return fallback; }
 }
-export async function setSetting(db: SQLiteDatabase, key: string, value: unknown): Promise<void> {
+export async function setSetting(db: ArchiveDatabase, key: string, value: unknown): Promise<void> {
   await inTurn(() => writeSetting(db, key, value));
 }
 /** The same write, for use inside a transaction. */
-export async function writeSetting(db: SQLiteDatabase, key: string, value: unknown): Promise<void> {
+export async function writeSetting(db: ArchiveDatabase, key: string, value: unknown): Promise<void> {
   await db.runAsync("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, JSON.stringify(value));
 }
 
 /** Empties every table on this device. */
-export async function eraseEverything(db: SQLiteDatabase): Promise<void> {
+export async function eraseEverything(db: ArchiveDatabase): Promise<void> {
   await transaction(db, async () => {
     for (const table of ["deleted_entries", "deleted_voice", "voice_entries", "month_plans", "activity_updates", "entries", "monthly_reflections", "settings"]) await db.runAsync(`DELETE FROM ${table}`);
   });

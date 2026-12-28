@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSQLiteContext } from "expo-sqlite";
+import { useDatabase } from "@/features/archive/DatabaseProvider";
 import { Platform, ScrollView, Text, View } from "react-native";
 import { ArchiveStatus } from "@/components/EntryList";
 import { RecordPicker } from "@/components/RecordPicker";
@@ -16,7 +16,7 @@ import { giveFile, givePdf } from "@/services/files";
 const kinds = [["Achievements", ["Achievement"]], ["Activities", ["Activity"]], ["Goals", ["Intention", "Commitment"]], ["Learning and reflections", ["Learning", "Reflection", "Interest"]]] as const;
 
 export default function ExportWorkRoute() {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const back = useBack();
   const { entries, loading, error, refresh } = useArchive();
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());

@@ -1,4 +1,4 @@
-import type { SQLiteDatabase } from "expo-sqlite";
+import type { ArchiveDatabase } from "@/types/database";
 import { noDetails, type ArchiveEntry, type VoiceRecording } from "../types/entry.ts";
 import type { EntryChange, OutgoingChange, PushResult, ReflectionChange, RemoteChange, Transport, VoiceTransport } from "@/types/sync";
 import { addPlannedMonth, addUpdates, getEntry, getSetting, newChange, onArchiveChange, readEntryChange, readReflectionChange, removeEntry, transaction, writeEntry, writeSetting } from "./database.ts";
@@ -7,13 +7,13 @@ export { onArchiveChange };
 /** The account this archive belongs to, and how far it has read. Kept after signing out, so archives of two people never mix. */
 export type AccountLink = { userId: string; email: string; cursor: number; lastSyncedAt: string };
 const noLink: AccountLink = { userId: "", email: "", cursor: 0, lastSyncedAt: "" };
-export const getAccountLink = (db: SQLiteDatabase) => getSetting(db, "account", noLink);
+export const getAccountLink = (db: ArchiveDatabase) => getSetting(db, "account", noLink);
 
 type SyncRow = { sync_state: string; server_version: number; change_id: string; sent_id: string; conflict: string };
 const syncColumns = "sync_state, server_version, change_id, sent_id, conflict";
 /** Where each kind of record is kept, and the column that names it. */
 const stores = { entry: { table: "entries", key: "id" }, reflection: { table: "monthly_reflections", key: "month" } } as const;
-const syncRow = (db: SQLiteDatabase, type: RemoteChange["type"], id: string) =>
+const syncRow = (db: ArchiveDatabase, type: RemoteChange["type"], id: string) =>
   db.getFirstAsync<SyncRow>(`SELECT ${syncColumns} FROM ${stores[type].table} WHERE ${stores[type].key} = ?`, id);
 
 export class DifferentAccountError extends Error {}
@@ -21,7 +21,7 @@ export class DifferentAccountError extends Error {}
 export class AccountOutdatedError extends Error {}
 
 /** Joins this archive to an account. Refused when it already belongs to another one. */
-export async function linkAccount(db: SQLiteDatabase, userId: string, email: string): Promise<void> {
+export async function linkAccount(db: ArchiveDatabase, userId: string, email: string): Promise<void> {
   await transaction(db, async () => {
     const link = await getAccountLink(db);
     if (link.userId && link.userId !== userId) throw new DifferentAccountError(link.email);
@@ -29,7 +29,7 @@ export async function linkAccount(db: SQLiteDatabase, userId: string, email: str
   });
 }
 /** Forgets the account and keeps every record, ready to be sent somewhere new. */
-export async function unlinkAccount(db: SQLiteDatabase): Promise<void> {
+export async function unlinkAccount(db: ArchiveDatabase): Promise<void> {
   await transaction(db, async () => {
     for (const { table } of Object.values(stores)) await db.runAsync(`UPDATE ${table} SET sync_state = 'local_only', server_version = 0, sent_id = '', conflict = '', change_id = ${newChange}`);
     await db.runAsync("DELETE FROM deleted_entries");
@@ -43,18 +43,18 @@ export async function unlinkAccount(db: SQLiteDatabase): Promise<void> {
 const entryFields = ["title", "note", "area", "kind", "status", "progress", "date", "startDate", "targetDate", "completedDate", "project", "client", "links", "related"] as const satisfies readonly (keyof ArchiveEntry)[];
 const sameEntry = (a: ArchiveEntry, b: ArchiveEntry) => entryFields.every(field => JSON.stringify(a[field]) === JSON.stringify(b[field]));
 
-async function markSynced(db: SQLiteDatabase, change: RemoteChange) {
+async function markSynced(db: ArchiveDatabase, change: RemoteChange) {
   const { table, key } = stores[change.type];
   await db.runAsync(`UPDATE ${table} SET sync_state = 'synced', server_version = ?, change_id = ?, sent_id = '', conflict = '' WHERE ${key} = ?`, change.version, change.changeId, change.id);
 }
-async function writeRemote(db: SQLiteDatabase, change: RemoteChange) {
+async function writeRemote(db: ArchiveDatabase, change: RemoteChange) {
   if (change.type === "entry") await writeEntry(db, change, change.history, { added: [], removedIds: [] });
   else await db.runAsync("INSERT INTO monthly_reflections (id, month, note, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(month) DO UPDATE SET note = excluded.note, updated_at = excluded.updated_at", `reflection-${change.id}`, change.id, change.note, change.updatedAt);
   await markSynced(db, change);
 }
 
 /** Brings in one version from the account. Unsent local work is never overwritten. Returns whether anything visible changed. */
-async function applyRemote(db: SQLiteDatabase, change: RemoteChange): Promise<boolean> {
+async function applyRemote(db: ArchiveDatabase, change: RemoteChange): Promise<boolean> {
   const { table, key } = stores[change.type];
   if (change.type === "entry") {
     const deleted = await db.getFirstAsync<{ server_version: number; sent_id: string }>("SELECT server_version, sent_id FROM deleted_entries WHERE id = ?", change.id);
@@ -102,7 +102,7 @@ async function applyRemote(db: SQLiteDatabase, change: RemoteChange): Promise<bo
 }
 
 /** Everything waiting to be sent. Records that need the person's choice wait for it. */
-async function takeOutgoing(db: SQLiteDatabase): Promise<OutgoingChange[]> {
+async function takeOutgoing(db: ArchiveDatabase): Promise<OutgoingChange[]> {
   const outgoing: OutgoingChange[] = [];
   const waiting = (type: RemoteChange["type"]) => db.getAllAsync<{ id: string }>(`SELECT ${stores[type].key} AS id FROM ${stores[type].table} WHERE sync_state <> 'synced' AND conflict = ''`);
   for (const { id } of await waiting("entry")) {
@@ -127,7 +127,7 @@ function inBatches(changes: OutgoingChange[]): OutgoingChange[][] {
   }
   return batches;
 }
-async function settle(db: SQLiteDatabase, sent: OutgoingChange, result: PushResult): Promise<boolean> {
+async function settle(db: ArchiveDatabase, sent: OutgoingChange, result: PushResult): Promise<boolean> {
   if (result.status === "conflict") return applyRemote(db, result.current);
   if (result.status !== "applied") return false;
   const { table, key } = stores[sent.type];
@@ -142,11 +142,11 @@ async function settle(db: SQLiteDatabase, sent: OutgoingChange, result: PushResu
 
 type Linked = <T>(work: () => Promise<T>) => Promise<T>;
 /** Gives recordings a new identity, so they can be sent again after the account was told they were removed. */
-const renewVoice = (db: SQLiteDatabase, column: "id" | "entry_id", value: string) =>
+const renewVoice = (db: ArchiveDatabase, column: "id" | "entry_id", value: string) =>
   db.runAsync(`UPDATE voice_entries SET id = lower(hex(randomblob(16))), uploaded = 0 WHERE ${column} = ? AND length(audio) > 0`, value);
 
 /** Matches recordings and files with the account. They never change once made, so each one is only ever added or removed. */
-async function syncVoice(db: SQLiteDatabase, linked: Linked, voice: VoiceTransport): Promise<SyncOutcome> {
+async function syncVoice(db: ArchiveDatabase, linked: Linked, voice: VoiceTransport): Promise<SyncOutcome> {
   let changed = false;
   let rejected = 0;
   const removed = (await db.getAllAsync<{ id: string }>("SELECT id FROM deleted_voice")).map(row => row.id);
@@ -196,7 +196,7 @@ async function syncVoice(db: SQLiteDatabase, linked: Linked, voice: VoiceTranspo
 
 export type SyncOutcome = { changed: boolean; rejected: number };
 /** Reads what is new in the account, then sends what is new here. Safe to repeat after any failure. */
-export async function syncArchive(db: SQLiteDatabase, userId: string, account: Transport): Promise<SyncOutcome> {
+export async function syncArchive(db: ArchiveDatabase, userId: string, account: Transport): Promise<SyncOutcome> {
   let changed = false;
   let rejected = 0;
   // Checked with every write, because the archive may be erased or unlinked while a request is on its way.
@@ -244,7 +244,7 @@ export async function syncArchive(db: SQLiteDatabase, userId: string, account: T
 }
 
 export type SyncCounts = { waiting: number; conflicts: number };
-export async function countUnsynced(db: SQLiteDatabase): Promise<SyncCounts> {
+export async function countUnsynced(db: ArchiveDatabase): Promise<SyncCounts> {
   const row = await db.getFirstAsync<SyncCounts>(`SELECT
     (SELECT count(*) FROM entries WHERE sync_state <> 'synced' AND conflict = '') + (SELECT count(*) FROM monthly_reflections WHERE sync_state <> 'synced' AND conflict = '') + (SELECT count(*) FROM deleted_entries) + (SELECT count(*) FROM deleted_voice)
     + (SELECT count(*) FROM voice_entries v JOIN entries e ON e.id = v.entry_id WHERE v.uploaded < 2 AND length(v.audio) > 0 AND e.conflict = '') AS waiting,
@@ -253,14 +253,14 @@ export async function countUnsynced(db: SQLiteDatabase): Promise<SyncCounts> {
 }
 
 export type EntrySync = { changeId: string; state: "waiting" | "synced" | "conflict" };
-export async function getEntrySync(db: SQLiteDatabase, id: string): Promise<EntrySync> {
+export async function getEntrySync(db: ArchiveDatabase, id: string): Promise<EntrySync> {
   const row = await syncRow(db, "entry", id);
   return { changeId: row?.change_id ?? "", state: row?.conflict ? "conflict" : row?.sync_state === "synced" ? "synced" : "waiting" };
 }
 
 export type Conflict = { type: "entry"; mine: EntryChange; theirs: EntryChange } | { type: "reflection"; mine: ReflectionChange; theirs: ReflectionChange };
 /** Records changed in two places, with both versions. */
-export async function listConflicts(db: SQLiteDatabase): Promise<Conflict[]> {
+export async function listConflicts(db: ArchiveDatabase): Promise<Conflict[]> {
   const found: Conflict[] = [];
   for (const { id, conflict } of await db.getAllAsync<{ id: string; conflict: string }>("SELECT id, conflict FROM entries WHERE conflict <> '' ORDER BY date DESC")) {
     const mine = await readEntryChange(db, id);
@@ -273,7 +273,7 @@ export async function listConflicts(db: SQLiteDatabase): Promise<Conflict[]> {
   return found;
 }
 /** Settles a conflict the way the person chose. History from both sides stays either way. */
-export async function resolveConflict(db: SQLiteDatabase, { type, mine, theirs }: Conflict, keep: "mine" | "theirs"): Promise<void> {
+export async function resolveConflict(db: ArchiveDatabase, { type, mine, theirs }: Conflict, keep: "mine" | "theirs"): Promise<void> {
   const { table, key } = stores[type];
   await transaction(db, async () => {
     // A newer version may have arrived while the choice was on screen. The person has not seen that one.

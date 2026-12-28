@@ -1,12 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useState, type PropsWithChildren } from "react";
 import { Appearance, View } from "react-native";
 import { usePathname, useRootNavigationState, useRouter, type Href } from "expo-router";
-import { useSQLiteContext } from "expo-sqlite";
+import { useDatabase } from "@/features/archive/DatabaseProvider";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Welcome } from "@/features/preferences/Welcome";
 import { useSync } from "@/features/sync/SyncProvider";
+import { onOtherTabChange } from "@/lib/tabs";
 import { applyScheme, palette, type Scheme } from "@/lib/theme";
+import { hasUnsaved } from "@/lib/unsaved";
 import { getSetting, setSetting } from "@/services/database";
 
 export type AppearanceChoice = "System" | "Light" | "Dark";
@@ -34,7 +36,7 @@ function OpenNext({ href, onOpened }: { href: Href; onOpened: () => void }) {
 
 /** Loads preferences before anything is drawn, then shows the welcome once and the app after it. */
 export function PreferencesProvider({ children }: PropsWithChildren) {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const path = usePathname();
   const { email } = useSync();
   const [next, setNext] = useState<Href | null>(null);
@@ -50,6 +52,8 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
     // Preferences are not worth blocking the archive for, so a failed read falls back to the defaults.
     getSetting(db, "preferences", defaults).then(show, () => show({ ...defaults, welcomed: true }));
   }, [db, show]);
+  // Another tab may have changed the name or colours, or erased everything. Unsaved words here come first.
+  useEffect(() => onOtherTabChange(() => { if (!hasUnsaved()) getSetting(db, "preferences", defaults).then(show, () => undefined); }), [db, show]);
   const signedInFirst = !!email && !!values && !values.welcomed;
   useEffect(() => {
     // Someone who signed in has already begun. They are not welcomed again.

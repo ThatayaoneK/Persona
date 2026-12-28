@@ -67,14 +67,22 @@ try {
   await words(page, "Page not found").waitFor();
   await page.goto(`${site}/backup`);
 
-  step = "moving to a second tab and back";
-  const second = await open();
-  await second.goto(site);
-  await shown(second, "button", { name: "Use it here" }).click();
-  await words(second, "First moment").waitFor();
-  await shown(page, "button", { name: "Use it here" }).click();
-  await words(page, "Backup and restore").waitFor();
-  await second.close();
+  step = "using several tabs at once";
+  await page.goto(site);
+  await words(page, "First moment").waitFor();
+  const others = [await open(), await open()];
+  for (const other of others) { await other.goto(site); await words(other, "First moment").waitFor(); }
+  await shown(others[0], "button", { name: "Capture" }).click();
+  await others[0].getByLabel("Title").fill("From another tab");
+  await shown(others[0], "button", { name: "Save private entry" }).click();
+  // Nobody touches the other two. The entry appears in them by itself.
+  for (const tab of [page, others[1], others[0]]) await words(tab, "From another tab").waitFor();
+  // Every tab saves at the same moment, and nothing is lost.
+  const tabs = [page, ...others];
+  for (const [i, tab] of tabs.entries()) { await shown(tab, "button", { name: "Capture" }).click(); await tab.getByLabel("Title").fill(`Together ${i}`); }
+  await Promise.all(tabs.map(tab => shown(tab, "button", { name: "Save private entry" }).click()));
+  for (const tab of tabs) for (const i of tabs.keys()) await words(tab, `Together ${i}`).waitFor();
+  for (const other of others) await other.close();
 
   step = "opening without a connection";
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));

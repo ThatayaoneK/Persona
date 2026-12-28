@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { carryForward, deleteEntry, eraseEverything, exportArchive, getEntry, getMonthlyReflection, getSetting, getVoiceAudio, initializeDatabase, listEntries, listVoiceNotes, restoreArchive, saveEntry, saveMonthlyReflection, setSetting } from "./database.ts";
+import { ChangedElsewhereError, carryForward, deleteEntry, eraseEverything, exportArchive, getEntry, getMonthlyReflection, getSetting, getVoiceAudio, initializeDatabase, listEntries, listVoiceNotes, restoreArchive, saveEntry, saveMonthlyReflection, setSetting } from "./database.ts";
 import { openTestDatabase } from "./testDatabase.mjs";
 
 const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], ...over });
@@ -116,4 +116,22 @@ test("erasing leaves nothing in any table", async () => {
   const tables = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
   assert.equal(tables.length, 8);
   for (const { name } of tables) assert.equal(db.raw.prepare(`SELECT count(*) AS n FROM ${name}`).get().n, 0, name);
+});
+
+test("an entry or reflection changed in another tab is reported before anything is replaced", async () => {
+  const db = await open();
+  await saveEntry(db, entry(), []);
+  const { change_id: opened } = await db.getFirstAsync("SELECT change_id FROM entries");
+  await saveEntry(db, entry({ title: "From the other tab" }), [], undefined, opened);
+  let now;
+  await assert.rejects(saveEntry(db, entry({ title: "From this tab" }), [], undefined, opened), problem => { now = problem.now; return problem instanceof ChangedElsewhereError; });
+  assert.equal((await getEntry(db, "a")).title, "From the other tab");
+  await saveEntry(db, entry({ title: "From this tab" }), [], undefined, now);
+  assert.equal((await getEntry(db, "a")).title, "From this tab");
+
+  await saveMonthlyReflection(db, "2026-03", "One", "");
+  await assert.rejects(saveMonthlyReflection(db, "2026-03", "Two", ""), ChangedElsewhereError);
+  assert.equal((await getMonthlyReflection(db, "2026-03")).note, "One");
+  await saveMonthlyReflection(db, "2026-03", "Two", "One");
+  assert.equal((await getMonthlyReflection(db, "2026-03")).note, "Two");
 });

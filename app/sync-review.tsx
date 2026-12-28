@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
-import { useSQLiteContext } from "expo-sqlite";
+import { useDatabase } from "@/features/archive/DatabaseProvider";
 import { Button, Page } from "@/components/ui";
 import { differences } from "@/features/sync/differences";
 import { useSync } from "@/features/sync/SyncProvider";
@@ -11,7 +11,7 @@ import { listConflicts, resolveConflict, type Conflict } from "@/services/sync";
 
 /** Records changed on two devices, one card each, until the person picks a version. */
 export default function SyncReviewRoute() {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const back = useBack();
   const { revision, syncNow } = useSync();
   const [conflicts, setConflicts] = useState<Conflict[] | null>(null);

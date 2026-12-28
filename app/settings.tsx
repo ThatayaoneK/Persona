@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import Constants from "expo-constants";
-import { useSQLiteContext } from "expo-sqlite";
+import { useDatabase } from "@/features/archive/DatabaseProvider";
 import { Ionicons } from "@expo/vector-icons";
 import { Button, Choices, Confirm, Page, Section, type IconName } from "@/components/ui";
 import { usePreferences } from "@/features/preferences/Preferences";
@@ -12,7 +12,7 @@ import { base, palette, text } from "@/lib/theme";
 import { eraseEverything } from "@/services/database";
 
 export default function SettingsRoute() {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const back = useBack();
   const preferences = usePreferences();

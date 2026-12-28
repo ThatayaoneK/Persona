@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useSQLiteContext } from "expo-sqlite";
+import { useDatabase } from "@/features/archive/DatabaseProvider";
 import { ArchiveStatus, EntryList } from "@/components/EntryList";
 import { MonthlyReflection } from "@/components/MonthlyReflection";
 import { Button, MonthSwitcher, Page, Section } from "@/components/ui";
@@ -15,7 +15,7 @@ import { carryForward } from "@/services/database";
 import type { ArchiveEntry, EntryKind } from "@/types/entry";
 
 export default function MonthlyPlanRoute() {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const back = useBack();
   const [month, setMonth] = useState(monthOf(todayKey()));

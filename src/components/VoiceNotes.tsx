@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { createAudioPlayer, useAudioRecorder, useAudioRecorderState, type AudioPlayer } from "expo-audio";
-import { useSQLiteContext } from "expo-sqlite";
+import { useDatabase } from "@/features/archive/DatabaseProvider";
 import { Button, IconButton } from "@/components/ui";
 import { newId } from "@/lib/ids";
 import { base, text } from "@/lib/theme";
@@ -63,7 +63,7 @@ export function VoiceNotes({ notes, onAdd, onRemove, onRecording }: Props) {
 }
 
 function NoteRow({ note, active, onPlay, onRemove, disabled }: { note: VoiceNote | VoiceRecording; active: boolean; onPlay: (active: boolean) => void; onRemove: () => void; disabled: boolean }) {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const [position, setPosition] = useState(0);
   const [error, setError] = useState("");
   const finished = useRef(onPlay);

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Image, Platform, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useSQLiteContext } from "expo-sqlite";
+import { useDatabase } from "@/features/archive/DatabaseProvider";
 import { Button, IconButton } from "@/components/ui";
 import { newId } from "@/lib/ids";
 import { base, palette, text } from "@/lib/theme";
@@ -36,7 +36,7 @@ export function Attachments({ files, onAdd, onRemove }: Props) {
 }
 
 function FileRow({ file, onRemove }: { file: VoiceNote | VoiceRecording; onRemove: () => void }) {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const [photo, setPhoto] = useState("");
   const [message, setMessage] = useState("");
   const isPhoto = file.mimeType.startsWith("image/");
