@@ -17,7 +17,7 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 | Full backup and restore as one ZIP | `app/backup.tsx` | Yes |
 | Account: create, confirm by email, sign in, reset password, sign out, delete | `app/account.tsx`, `app/reset-password.tsx`, `src/services/supabase.ts` | Sign-in, sign-out and deletion on the live project. Creating an account by email and resetting a password only against a local stand-in |
 | Sync between devices: offline edits, retries, deletions, and a choice when a record changed in two places | `src/services/sync.ts`, `src/features/sync`, `app/sync-review.tsx` | Yes, two browsers on the live project, plus the migration on a local Postgres |
-| Voice notes, photos and files between devices, in a private Supabase bucket | `src/services/sync.ts`, `src/services/supabase.ts` | Voice notes: two browsers on the live project, with a simulated microphone. Photos and files: only against a local stand-in so far |
+| Voice notes, photos and files between devices, in a private Supabase bucket | `src/services/sync.ts`, `src/services/supabase.ts` | Yes, two browsers on the live project, with a simulated microphone |
 | Website: opens and works without a connection, installs like an app, moves between tabs, names each tab, warns before closing with unsaved words | `scripts`, `src/lib/offline.web.ts`, `src/components/TabGate.web.tsx`, `app/+html.tsx` | Yes. The main path (saving with a photo, reload, backup, two tabs, offline) runs in Chromium, Firefox and WebKit on every push. The browser's own install prompt was not exercised |
 | Settings: name, light and dark appearance, erase everything, first-run welcome | `src/features/preferences` | Yes |
 
@@ -34,7 +34,7 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 Transcription and AI suggestions, and phone notifications.
 
 ## Supabase
-The app points at the Persona project through `extra.supabase` in `app.json`. `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` override it. The publishable key is meant to be public; a secret key must never be added. The schema is `supabase/migrations`. The first two files were run on the live project by hand in the SQL editor on 27 December 2026, so Supabase's own migration list does not show them. Do not run them again. `20261228120000_details_and_files.sql` has not been run there yet. Until it is, this version keeps everything on the device and says the account is waiting for an update.
+The app points at the Persona project through `extra.supabase` in `app.json`. `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` override it. The publishable key is meant to be public; a secret key must never be added. The schema is `supabase/migrations`. The first two files were run on the live project by hand in the SQL editor on 27 December 2026, so Supabase's own migration list does not show them. Do not run them again. `20261228120000_details_and_files.sql` was run the same way on 28 December 2026. The app needs all three: on an account without the last one it keeps everything on the device and says the account is waiting for an update.
 
 ## Data rules
 - Change the schema only by adding a step to `migrations` in `src/services/database.ts`. Never edit a released step.
