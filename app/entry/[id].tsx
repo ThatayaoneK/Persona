@@ -12,6 +12,7 @@ import { namesUsed } from "@/features/archive/filters";
 import { maxLinks, toLink } from "@/features/archive/links";
 import { validateEntryDraft } from "@/features/archive/validation";
 import { useSync } from "@/features/sync/SyncProvider";
+import { useKeptDraft } from "@/hooks/useKeptDraft";
 import { useArchive } from "@/hooks/useArchive";
 import { useBack } from "@/hooks/useBack";
 import { shortDate, todayKey } from "@/lib/dates";
@@ -71,6 +72,8 @@ function EntryForm({ id, area, kind, month, about }: { id: string; area?: string
   const change = (next: Partial<Draft>) => { setError(""); setDraft(now => ({ ...now, ...next })); };
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || newNotes.length > 0 || removedIds.length > 0 || recording;
   useUnsaved(dirty);
+  // The device's own Back button, a reload or a closed app never asks first, so words for a new entry are kept until they are saved or let go.
+  const keptDraft = useKeptDraft(isNew ? `draft:${kind ?? ""}:${about ?? ""}:${month ?? ""}` : "", initial, draft, found => setDraft(now => now === initial ? { ...now, ...found } : now));
   const untouched = useRef(true);
   untouched.current = !dirty && !saving;
   const shown = useRef(revision);
@@ -127,6 +130,7 @@ function EntryForm({ id, area, kind, month, about }: { id: string; area?: string
     setSaving(true); setError("");
     try {
       await saveEntry(db, { ...fields, id: entry?.id ?? newId(), updatedAt: new Date().toISOString(), history: [], plannedMonths: isNew && month && /^\d{4}-\d{2}$/.test(month) ? [month] : [] }, updates, { added: newNotes, removedIds }, synced?.changeId);
+      keptDraft.forget();
       keepStorage();
       goBack();
     } catch (problem) {
@@ -150,8 +154,9 @@ function EntryForm({ id, area, kind, month, about }: { id: string; area?: string
   </Page>;
 
   return <Page backLabel="Back" onBack={leave} title={isNew ? "Capture a moment" : entry?.title ?? ""} tabTitle={isNew ? "Capture a moment" : "Entry"}>
-    {asking === "discard" && <Confirm question="Leave without saving?" detail="Anything you typed or recorded here since you last saved will be lost." action="Discard changes" cancel="Keep editing" onConfirm={goBack} onCancel={() => setAsking(null)} />}
+    {asking === "discard" && <Confirm question="Leave without saving?" detail="Anything you typed or recorded here since you last saved will be lost." action="Discard changes" cancel="Keep editing" onConfirm={() => { keptDraft.forget(); goBack(); }} onCancel={() => setAsking(null)} />}
     {synced?.state === "conflict" && <View accessibilityRole="alert" style={[base.card, { padding: 16, gap: 10 }]}><Text style={text.body}>This entry was also changed on another device. You can choose which version to keep.</Text><Button tone="plain" title="Choose versions" onPress={() => router.push("/sync-review")} /></View>}
+    {keptDraft.restored && <View style={[base.card, { padding: 14, gap: 10, alignItems: "flex-start" }]}><Text accessibilityRole="alert" style={text.body}>These are words you started earlier and did not save.</Text><Button tone="plain" title="Start fresh" onPress={() => { keptDraft.forget(); setDraft(initial); }} /></View>}
     <Text style={text.label}>Title</Text>
     <TextInput accessibilityLabel="Title" value={draft.title} onChangeText={title => change({ title })} maxLength={100} placeholder="Give this moment a name" placeholderTextColor={palette.muted} style={base.field} />
     <Text style={text.label}>Notes</Text>

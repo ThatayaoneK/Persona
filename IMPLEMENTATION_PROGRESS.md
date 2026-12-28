@@ -23,6 +23,7 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 
 ## Known limits
 - On the web, any number of tabs share one archive. The browser lets one tab at a time open the SQLite files, so tabs pass them on automatically: each opens them when it has something to do and lets go when another tab asks or when it goes to the background. Changes appear in the other tabs by themselves. If the same record is edited in two tabs, the second save says so before it replaces anything. `src/services/browserDatabase.ts` talks to the worker inside `expo-sqlite` 58 directly, so check it with `node e2e/website.mjs chromium` after every `expo-sqlite` upgrade.
+- Words typed for a new entry are kept on the device until they are saved or let go, so the Back button or a reload does not lose them. Photos, files and recordings that were not saved are not kept.
 - While Persona is in view and signed in, it looks for changes from other devices every 15 seconds.
 - Settings do not sync. The app says so.
 - Links in account emails only work once the website address and `persona://` are on the Supabase project's list of allowed redirects.
