@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { AppShell } from "@/components/AppShell";
 import { ArchiveStatus, EntryList } from "@/components/EntryList";
 import { Button, Section } from "@/components/ui";
+import { MemoryCard } from "@/features/memories/MemoryCard";
 import { PassedPlan } from "@/features/overview/PassedPlan";
 import { lastAdded, summarise } from "@/features/overview/summary";
 import { usePreferences } from "@/features/preferences/Preferences";
@@ -32,7 +33,7 @@ export function OverviewScreen() {
   const lastYear = String(Number(today.slice(0, 4)) - 1);
   const wrapped = useWrappedYears().includes(lastYear) && month.endsWith("-01");
   const recent = lastAdded(entries, 4);
-  const summary = summarise(entries, today, recent);
+  const summary = summarise(entries, today);
   return <AppShell screen="Overview">
     <View style={styles.hero}><Text style={text.eyebrow}>{longDate(today)}</Text><Text accessibilityRole="header" style={text.title}>{!name ? "Welcome to " : loading || entries.length ? "Welcome back, " : "Welcome, "}<Text style={{ color: palette.green, fontStyle: "italic" }}>{name || "Persona"}.</Text></Text><Text style={text.body}>A quiet space for the moments, goals, and little things that make up your life.</Text></View>
     <ArchiveStatus loading={loading} error={error} retry={() => void refresh()} />
@@ -46,7 +47,7 @@ export function OverviewScreen() {
       {summary.upcoming.length > 0 && <Section title="Coming up"><EntryList files={files} entries={summary.upcoming} dateFor={entry => entry.targetDate} empty="" /></Section>}
       {summary.current.length > 0 && <Section title="In progress"><EntryList files={files} entries={summary.current} empty="" /></Section>}
       <Section title="Recent entries"><EntryList files={files} entries={recent} empty="Your archive is ready for its first moment." /><Button tone="plain" title="View timeline" onPress={() => showTimeline("all")} /></Section>
-      {summary.remembered.length > 0 && <Section title="Worth remembering"><EntryList files={files} entries={summary.remembered} empty="" /></Section>}
+      <MemoryCard entries={entries} today={today} onChanged={() => void refresh()} />
     </>}
   </AppShell>;
 }

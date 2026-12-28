@@ -45,6 +45,10 @@ export type EntryExtra = {
   milestone?: true;
   /** The life threads it belongs to, by id. An id can point to a thread that was deleted since. */
   threads?: string[];
+  /** What the person practised or learned, in their own words. */
+  skills?: string[];
+  /** Never brought back as a memory. */
+  quiet?: true;
   /** This record is a life thread itself. It is kept, synced and backed up like an entry, and never shown as one. */
   thread?: true;
 };

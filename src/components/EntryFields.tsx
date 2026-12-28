@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { Button, Choices, DateField } from "@/components/ui";
 import { withProgress, withStatus, type Draft } from "@/features/archive/draft";
@@ -28,6 +29,23 @@ export function StatusFields({ draft, onChange }: Props) {
   </>;
 }
 
+/** Skills in the person's own words, one at a time, with the ones used before to pick from. */
+export function SkillsField({ skills, used, onChange }: { skills: string[]; used: string[]; onChange: (skills: string[]) => void }) {
+  const [typed, setTyped] = useState("");
+  const has = (name: string) => skills.some(item => item.toLowerCase() === name.toLowerCase());
+  const words = typed.trim();
+  const add = (name: string) => { if (name && !has(name)) onChange([...skills, name]); setTyped(""); };
+  const matches = used.filter(name => !has(name) && name.toLowerCase().includes(words.toLowerCase())).slice(0, 5);
+  return <View style={{ gap: 8 }}>
+    <Text style={text.label}>Skills</Text>
+    {skills.length > 0 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{skills.map(name => <Button key={name} tone="plain" icon="close" title={name} label={`Remove skill ${name}`} onPress={() => onChange(skills.filter(item => item !== name))} />)}</View>}
+    {skills.length < 20 && <View style={{ flexDirection: "row", gap: 8 }}>
+      <TextInput accessibilityLabel="Add a skill" value={typed} onChangeText={setTyped} onSubmitEditing={() => add(words)} submitBehavior="submit" maxLength={60} placeholder="Something you practised or learned" placeholderTextColor={palette.muted} style={[base.field, { flex: 1, minWidth: 0 }]} />
+      <Button tone="plain" title="Add" label="Add skill" disabled={!words} onPress={() => add(words)} />
+    </View>}
+    {matches.length > 0 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{matches.map(name => <Button key={name} tone="plain" title={name} label={`Add skill ${name}`} onPress={() => add(name)} />)}</View>}
+  </View>;
+}
 /** A free name, with the ones used before to pick from, so one project is not written two ways. */
 function NameField({ label, value, used, onChange }: { label: string; value: string; used: string[]; onChange: (value: string) => void }) {
   const typed = value.trim().toLowerCase();

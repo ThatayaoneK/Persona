@@ -8,7 +8,7 @@ export const noFilters: Filters = { query: "", area: "All", kind: "All", status:
 const wordsIn = (query: string) => query.trim().toLowerCase().split(/\s+/).filter(Boolean);
 /** Everything about an entry that can be searched for: its words, the names of its files, and its month and year. */
 const searchable = (entry: ArchiveEntry, files: KeptFile[]) => [
-  entry.title, entry.note, ...(entry.extra.unsorted ? [] : [entry.kind]), kindOf(entry), entry.area, entry.status, statusNames[entry.status], entry.project, entry.client, ...entry.links, entry.extra.milestone ? "milestone" : "", monthLabel(monthOf(entry.date)),
+  entry.title, entry.note, ...(entry.extra.unsorted ? [] : [entry.kind]), kindOf(entry), entry.area, entry.status, statusNames[entry.status], entry.project, entry.client, ...entry.links, entry.extra.milestone ? "milestone" : "", ...entry.extra.skills ?? [], monthLabel(monthOf(entry.date)),
   ...files.map(file => file.name), ...entry.history.map(item => item.text).filter(text => !isAutomatic(text)),
 ].join(" ").toLowerCase();
 

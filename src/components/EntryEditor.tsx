@@ -2,11 +2,12 @@ import { useState } from "react";
 import { Pressable, Text, TextInput, View, type TextStyle } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAttachments } from "@/components/Attachments";
-import { ScheduleFields, StatusFields, WorkFields } from "@/components/EntryFields";
+import { ScheduleFields, SkillsField, StatusFields, WorkFields } from "@/components/EntryFields";
 import { LinkedEntries } from "@/components/LinkedEntries";
 import { Links } from "@/components/Links";
 import { Button, CheckRow, Choices, DateField, ToggleRow } from "@/components/ui";
 import { useVoiceNotes } from "@/components/VoiceNotes";
+import { skillsUsed } from "@/features/growth/growth";
 import { hasSchedule, kindHints, type Draft } from "@/features/archive/draft";
 import { fromDateKey, toDateKey, todayKey } from "@/lib/dates";
 import { base, palette, serif, text } from "@/lib/theme";
@@ -81,8 +82,10 @@ export function EntryEditor({ id, draft, entries, threads, onChange, onPlace, ke
       {(draft.area === "Work" || !!draft.project || !!draft.client) && <WorkFields draft={draft} onChange={onChange} entries={entries} />}
       <View style={[base.card, { paddingHorizontal: 16 }]}>
         <ToggleRow title="A milestone" detail="A moment that mattered to you, big or small." value={!!draft.extra.milestone} onChange={on => onChange({ extra: { ...draft.extra, milestone: on || undefined } })} />
+        {!isNew && <ToggleRow title="Can come back as a memory" detail="Persona sometimes shows an earlier moment on Overview." value={!draft.extra.quiet} onChange={on => onChange({ extra: { ...draft.extra, quiet: on ? undefined : true } })} />}
         {threads.map(thread => <CheckRow key={thread.id} title={thread.title} detail="Life thread" checked={!!draft.extra.threads?.includes(thread.id)} onChange={on => onChange({ extra: { ...draft.extra, threads: on ? [...draft.extra.threads ?? [], thread.id] : draft.extra.threads?.filter(item => item !== thread.id) } })} />)}
       </View>
+      <SkillsField skills={draft.extra.skills ?? []} used={skillsUsed(entries)} onChange={skills => onChange({ extra: { ...draft.extra, skills } })} />
       <LinkedEntries id={id} entries={entries} related={draft.related} onChange={related => onChange({ related })} />
     </>}
   </>;

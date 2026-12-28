@@ -15,6 +15,9 @@ export function differences(conflict: Conflict): { label: string; mine: string; 
   const threads = ({ extra }: EntryChange) => extra.threads ?? [];
   if (!mine.extra.milestone !== !theirs.extra.milestone) found.push({ label: "Milestone", mine: mine.extra.milestone ? "Yes" : "No", theirs: theirs.extra.milestone ? "Yes" : "No" });
   if (threads(mine).join() !== threads(theirs).join()) found.push({ label: "Life threads", mine: `In ${threads(mine).length}`, theirs: `In ${threads(theirs).length}` });
+  const skills = ({ extra }: EntryChange) => extra.skills?.join(", ") || "None";
+  if (skills(mine) !== skills(theirs)) found.push({ label: "Skills", mine: skills(mine), theirs: skills(theirs) });
+  if (!mine.extra.quiet !== !theirs.extra.quiet) found.push({ label: "Can come back as a memory", mine: mine.extra.quiet ? "No" : "Yes", theirs: theirs.extra.quiet ? "No" : "Yes" });
   if (!mine.extra.unsorted === !theirs.extra.unsorted) return found;
   return [...found.filter(item => item.label !== "Record type"), { label: "Record type", mine: kindOf(mine), theirs: kindOf(theirs) }];
 }

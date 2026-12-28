@@ -1,15 +1,16 @@
 import { useMemo, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { AppShell } from "@/components/AppShell";
 import { ArchiveStatus, EntryList } from "@/components/EntryList";
 import { Button, Choices, ToggleRow } from "@/components/ui";
 import { filterEntries, filterReflections, namesUsed, noFilters, type Filters } from "@/features/archive/filters";
+import { GlanceView } from "@/features/archive/GlanceView";
 import { groupFor } from "@/features/archive/groups";
 import { useArchive } from "@/hooks/useArchive";
 import { monthLabel, monthNames } from "@/lib/dates";
-import { base, palette, serif, text, themed } from "@/lib/theme";
+import { WIDE, base, palette, serif, text, themed } from "@/lib/theme";
 import { entryKinds, entryStatuses, kindNames, statusNames, unsortedName, type Workspace } from "@/types/entry";
 
 const typeNames = { All: "All", ...kindNames, Unsorted: unsortedName };
@@ -25,12 +26,14 @@ const copy = {
 
 export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timeline" }) {
   const router = useRouter();
-  const { entries, reflections, files, loading, error, refresh } = useArchive();
+  const { entries, threads, reflections, files, loading, error, refresh } = useArchive();
   // Overview links here with a filter. A new request replaces whatever filters were set before.
   const { show, request } = useLocalSearchParams<{ show?: string; request?: string }>();
   const linked: Filters = useMemo(() => ({ ...noFilters, ...(show === "achievements" ? { kind: "Achievement", status: "Completed" } : show === "inProgress" ? { status: "In progress" } : {}) }), [show]);
   const [chosen, setChosen] = useState<{ request?: string; filters: Filters }>();
   const [panel, setPanel] = useState<"" | "filters" | "time">("");
+  const wide = useWindowDimensions().width >= WIDE;
+  const [whole, setWhole] = useState(false);
   const [limit, setLimit] = useState(rowsAtATime);
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const filters = chosen && chosen.request === request ? chosen.filters : linked;
@@ -52,6 +55,8 @@ export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timel
   const filtering = active.length > 0 || !!filters.time || !!filters.query.trim();
   const groups = useMemo(() => groupFor(screen, visible, words, filtering), [filtering, screen, visible, words]);
   const empty = !visible.length && !words.length;
+
+  const glancing = !area && whole;
 
   // Only as many rows as were asked for. A project shows its latest few until it is opened.
   let left = limit;
@@ -88,7 +93,10 @@ export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timel
       {projects.length > 0 && <><Text style={text.label}>Project</Text><Choices label="Project" values={[allProjects, ...projects]} selected={filters.project || allProjects} onSelect={value => change({ project: value === allProjects ? "" : value })} /></>}
       <Button title={empty ? "Nothing matches" : `Show ${visible.length} ${visible.length === 1 ? "entry" : "entries"}`} disabled={empty} onPress={() => setPanel("")} />
     </View>}
-    {!area && entries.length > 0 && <Button tone="plain" icon="git-commit-outline" title="Life threads" onPress={() => router.push("/threads")} />}
+    {!area && entries.length > 0 && <>
+      {!wide && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}><Button tone="plain" icon="git-commit-outline" title="Life threads" onPress={() => router.push("/threads")} /><Button tone="plain" icon="leaf-outline" title="Growth map" onPress={() => router.push("/growth")} /></View>}
+      <Choices label="Show Timeline as" values={["A list", "Life at a glance"]} selected={glancing ? "Life at a glance" : "A list"} onSelect={value => setWhole(value !== "A list")} />
+    </>}
     {screen === "Work" && inScope.length > 0 && <Button tone="plain" icon="download-outline" title="Professional export" onPress={() => router.push("/export-work")} />}
     <ArchiveStatus loading={loading} error={error} retry={() => void refresh()} />
     {!loading && !error && <>
@@ -96,7 +104,8 @@ export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timel
         <Text style={text.heading}>{filtering && (inScope.length || notes.length) ? "No entries found" : "Nothing here yet"}</Text>
         <Text style={text.body}>{filtering && (inScope.length || notes.length) ? "Try a different search or clear your filters." : "Capture something you did, noticed or want to remember."}</Text>
       </View>}
-      {drawn.map(group => <View key={group.key} style={{ gap: 8 }}>
+      {glancing && <GlanceView entries={visible} threads={threads} onMonth={time => { change({ time }); setWhole(false); }} />}
+      {!glancing && drawn.map(group => <View key={group.key} style={{ gap: 8 }}>
         {screen === "Work" ? <View style={{ marginTop: 8 }}><Text accessibilityRole="header" style={text.heading}>{group.title}</Text>{group.open > 0 && <Text style={text.small}>{group.open} still open</Text>}</View> : <Text accessibilityRole="header" style={text.eyebrow}>{group.title}</Text>}
         {!!group.reflection && <Pressable accessibilityRole="button" accessibilityLabel={`Monthly reflection for ${group.title}. Open the monthly plan`} onPress={() => router.push({ pathname: "/monthly-plan", params: { month: group.key } })} style={styles.reflection}>
           <Text style={text.small}>Monthly reflection</Text><Text numberOfLines={5} style={styles.words}>{group.reflection}</Text>
@@ -104,7 +113,7 @@ export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timel
         {group.rows.length > 0 && <EntryList entries={group.rows} files={files} empty="" hideArea={!!area} hideProject={screen === "Work"} />}
         {!!group.shortTo && group.entries.length > group.shortTo && <Button tone="plain" title={opened.has(group.key) ? "Show fewer" : `Show all ${group.entries.length}`} label={opened.has(group.key) ? `Show fewer from ${group.title}` : `Show all ${group.entries.length} from ${group.title}`} onPress={() => setOpened(now => { const next = new Set(now); if (!next.delete(group.key)) next.add(group.key); return next; })} />}
       </View>)}
-      {more && <Button tone="plain" title="Show more" onPress={() => setLimit(limit + rowsAtATime)} />}
+      {more && !glancing && <Button tone="plain" title="Show more" onPress={() => setLimit(limit + rowsAtATime)} />}
     </>}
   </AppShell>;
 }

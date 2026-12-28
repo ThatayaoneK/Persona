@@ -56,7 +56,7 @@ export default function SettingsRoute() {
       <LinkRow icon="cloud-outline" title={sync.email ? "Account and sync" : sync.owner ? "Sync your devices" : "Keep your archive safe"} detail={sync.email ? `${sync.email} · ${sync.state}` : sync.owner ? `Signed out of ${sync.owner}.` : "An account keeps a private copy online and brings it to your other devices."} href="/account" last />
     </View></Section>
     <Section title="Your archive"><View style={[base.card, { paddingHorizontal: 16 }]}>
-      <LinkRow icon="notifications-outline" title="Reminders" detail="Choose gentle prompts inside Persona." href="/reminders" />
+      <LinkRow icon="notifications-outline" title="Reminders and memories" detail="Choose gentle prompts, and how often a memory comes back." href="/reminders" />
       <LinkRow icon="download-outline" title="Backup and restore" detail="Keep a copy of everything, or bring one back." href="/backup" last />
     </View></Section>
     <Section title="Privacy"><View style={[base.card, { padding: 16, gap: 8 }]}>

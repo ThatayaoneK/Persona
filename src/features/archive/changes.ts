@@ -3,7 +3,7 @@ import { kindOf, statusNames, type ArchiveEntry } from "../../types/entry.ts";
 export type EntryFields = Omit<ArchiveEntry, "id" | "history" | "updatedAt" | "plannedMonths">;
 
 /** Tells what Persona noted by itself in a history from what the person wrote there. */
-export const isAutomatic = (text: string) => /^(Added( as “.*|, not sorted yet)?|(Added|Removed) \d+ (voice note|file|link|linked entr).*|Updated notes( · .*)?|Carried forward from .*|Marked as a milestone.*|No longer a milestone.*|Added to a life thread.*|Taken out of a life thread.*|(Title|Workspace|Type|Status|Progress|Date|Start date|Target date|Project|Client): .* → .*)$/s.test(text);
+export const isAutomatic = (text: string) => /^(Added( as “.*|, not sorted yet)?|(Added|Removed) \d+ (voice note|file|link|linked entr).*|Updated notes( · .*)?|Carried forward from .*|Marked as a milestone.*|No longer a milestone.*|Added to a life thread.*|Taken out of a life thread.*|Not brought back as a memory.*|Can come back as a memory.*|(Title|Workspace|Type|Status|Progress|Date|Start date|Target date|Project|Client|Skills): .* → .*)$/s.test(text);
 
 /** Describes an edit for the entry's history. Empty when nothing changed. */
 export function describeChanges(before: EntryFields, after: EntryFields): string {
@@ -32,5 +32,8 @@ export function describeChanges(before: EntryFields, after: EntryFields): string
   const [was, is] = [before.extra.threads ?? [], after.extra.threads ?? []];
   if (is.some(id => !was.includes(id))) changes.push("Added to a life thread");
   if (was.some(id => !is.includes(id))) changes.push("Taken out of a life thread");
+  if (!before.extra.quiet !== !after.extra.quiet) changes.push(after.extra.quiet ? "Not brought back as a memory" : "Can come back as a memory");
+  const [knew, knows] = [before.extra.skills ?? [], after.extra.skills ?? []];
+  if (knew.join() !== knows.join()) changes.push(`Skills: ${knew.join(", ") || "none"} → ${knows.join(", ") || "none"}`);
   return changes.join(" · ");
 }

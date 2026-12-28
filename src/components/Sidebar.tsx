@@ -35,6 +35,7 @@ export function Sidebar({ current, area = "Personal", writing }: { current?: str
     {destinations.filter(item => hasWrapped || item.label !== "Wrapped").map(item => <Item key={item.label} label={item.label} icon={item.icon} current={current === item.label} onPress={() => open(item.route)} />)}
     <Item label="Monthly plan" icon="calendar-outline" current={current === "Monthly plan"} onPress={() => { if (current !== "Monthly plan") leave(() => router.push("/monthly-plan")); }} />
     <Item label="Life threads" icon="git-commit-outline" current={current === "Life threads"} onPress={() => { if (current !== "Life threads") leave(() => router.push("/threads")); }} />
+    <Item label="Growth map" icon="leaf-outline" current={current === "Growth map"} onPress={() => { if (current !== "Growth map") leave(() => router.push("/growth")); }} />
     <View style={{ flex: 1 }} />
     {asking && <View accessibilityRole="alert" style={[base.card, { padding: 12, gap: 8 }]}>
       <Text style={text.label}>Leave without saving?</Text><Text style={text.small}>What you have not saved here will be lost.</Text>

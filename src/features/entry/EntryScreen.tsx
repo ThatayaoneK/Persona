@@ -78,7 +78,7 @@ function ReadEntry({ entry, notes, conflict, entries, threads, saved, onEdit, on
     ["Status", entry.extra.unsorted || (entry.kind === "Interest" && entry.status === "Planned") ? "" : `${statusNames[entry.status]}${progress}`],
     ["Started", entry.startDate && fullDate(entry.startDate)], ["Target date", entry.targetDate && fullDate(entry.targetDate)],
     ["Completed", entry.completedDate && entry.completedDate !== entry.date ? fullDate(entry.completedDate) : ""],
-    ["Project", entry.project], ["Client", entry.client],
+    ["Project", entry.project], ["Skills", entry.extra.skills?.join(", ") ?? ""], ["Client", entry.client],
   ].filter(([, value]) => value);
   return <Page key="read" backLabel="Back" onBack={onBack} eyebrow={`${entry.extra.milestone ? "Milestone · " : ""}${kindOf(entry)} · ${entry.area}`} title={entry.title} tabTitle="Entry" bar={<View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
     <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingRight: 16 }}><Ionicons name="chevron-back" size={19} color={palette.green} /><Text style={text.link}>Back</Text></Pressable>
