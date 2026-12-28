@@ -58,12 +58,14 @@ const before = openTestDatabase(plain);
 await initializeDatabase(before);
 await setSetting(before, "preferences", { welcomed: true });
 const today = new Date().toISOString();
-await saveEntry(before, { id: "a", title, note: "", area: "Personal", kind: "Activity", status: "Completed", progress: 100, date: today.slice(0, 10), updatedAt: today, startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [] }, [{ id: "u", date: today.slice(0, 10), text: "Added" }], { added: [{ id: "f", name: "p.bin", recordedAt: today, durationMs: 0, mimeType: "application/octet-stream", audio: new Uint8Array(3_000_000).fill(7) }], removedIds: [] });
+await saveEntry(before, { id: "a", title, note: "", area: "Personal", kind: "Activity", status: "Completed", progress: 100, date: today.slice(0, 10), updatedAt: today, startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], extra: {} }, [{ id: "u", date: today.slice(0, 10), text: "Added" }], { added: [{ id: "f", name: "p.bin", recordedAt: today, durationMs: 0, mimeType: "application/octet-stream", audio: new Uint8Array(3_000_000).fill(7) }], removedIds: [] });
 await saveMonthlyReflection(before, today.slice(0, 7), "A good month");
 before.raw.exec("PRAGMA wal_checkpoint(TRUNCATE)");
 before.raw.close();
 
 adb("root"); await pause(3000); adb("wait-for-device");
+// Tall enough to show a whole screen at once, so a check never depends on what is above the fold.
+shell("wm size 360x1500 && wm density 160");
 adb("install", "-r", process.argv[2]);
 
 await step("a new archive is encrypted from the start", async () => {
