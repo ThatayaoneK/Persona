@@ -25,8 +25,8 @@ const site = online ?? "http://localhost:8099";
 const context = await playwright[name].launchPersistentContext(mkdtempSync(join(tmpdir(), "persona-")), { viewport: { width: 390, height: 844 }, acceptDownloads: true });
 context.setDefaultTimeout(20_000);
 const shown = (page, role, options) => page.getByRole(role, options).filter({ visible: true }).first();
-/** Saves what was written, and closes the message that it was kept. */
-const save = async page => { await shown(page, "button", { name: "Save", exact: true }).click(); await shown(page, "button", { name: "Done" }).click(); };
+/** Saves what was written, and closes the message that it was kept. The address changes last, so a reload before that would open Capture again. */
+const save = async page => { await shown(page, "button", { name: "Save", exact: true }).click(); await shown(page, "button", { name: "Done" }).click(); await page.waitForURL(url => !url.pathname.startsWith("/entry/")); };
 const words = (page, text) => page.getByText(text).filter({ visible: true }).first();
 /** Icons are drawn with a font, which is among the last things to arrive. */
 const drawn = page => page.waitForFunction(() => [...document.fonts].some(font => font.family.includes("ionicons") && font.status === "loaded"));
