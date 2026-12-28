@@ -9,6 +9,18 @@ const ranges = {
 const displayFace = Object.entries(ranges).flatMap(([set, range]) => ["normal", "italic"].map(style =>
   `@font-face { font-family: "Source Serif 4"; font-style: ${style}; font-weight: 200 900; font-display: swap; src: url(/fonts/source-serif-4-${set}-wght-${style}.woff2) format("woff2"); unicode-range: ${range}; }`)).join("\n");
 
+/** For a moment after an update, a page can ask for a script that its server does not have yet. It would stay blank, so it is opened again, a few times at most. */
+const openAgain = `addEventListener("error", function (event) {
+  if (!event.target || event.target.tagName !== "SCRIPT") return;
+  try {
+    var tries = Number(sessionStorage.getItem("persona-tries") || 0);
+    if (tries >= 5 || window.personaOpening) return;
+    window.personaOpening = true;
+    sessionStorage.setItem("persona-tries", String(tries + 1));
+    setTimeout(function () { location.reload(); }, 1500 * (tries + 1));
+  } catch (_) {}
+}, true);`;
+
 export default function Root({ children }: PropsWithChildren) {
   // Expo hands the app's scripts and styles to this shell. Without them the exported site is blank.
   const { htmlAttributes, headNodes, bodyAttributes, bodyNodes } = useServerDocumentContext();
@@ -17,6 +29,7 @@ export default function Root({ children }: PropsWithChildren) {
       <head>
         <meta charSet="utf-8" />
         <title>Persona</title>
+        <script dangerouslySetInnerHTML={{ __html: openAgain }} />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="theme-color" content="#f8f7f2" />
         <meta name="description" content="Persona is a private space to document your life, your work, and the moments that matter." />

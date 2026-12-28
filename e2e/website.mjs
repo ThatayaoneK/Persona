@@ -29,7 +29,7 @@ const words = (page, text) => page.getByText(text).filter({ visible: true }).fir
 const problems = [];
 let step = "opening";
 let page;
-const open = async () => { const made = await context.newPage(); made.on("pageerror", error => problems.push(error.message)); return made; };
+const open = async () => { const made = await context.newPage(); made.on("pageerror", error => problems.push(error.message)); made.on("response", response => { if (response.status() >= 400) console.log(`${response.status()} ${response.url()}`); }); return made; };
 try {
   page = await open();
   step = "reaching sign-up on a first visit";

@@ -36,5 +36,5 @@ jobs:
       - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
       # A push also starts Cloudflare's build. This gives it time to publish before the check.
       - if: github.event_name == 'push'
-        run: sleep 150
+        run: sleep 240
       - run: node e2e/website.mjs ${{ matrix.browser }} https://persona.kekabilet.workers.dev

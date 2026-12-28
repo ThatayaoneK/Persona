@@ -1,5 +1,7 @@
 /** Keeps a copy of the website in this browser, so it opens without a connection. */
 export function keepOfflineCopy(): void {
+  // The page opened, so app/+html.tsx may start counting again.
+  try { sessionStorage.removeItem("persona-tries"); } catch { /* Nothing was counted. */ }
   if (__DEV__ || !("serviceWorker" in navigator)) return;
   const { serviceWorker } = navigator;
   void (async () => {
