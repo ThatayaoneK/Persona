@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import Constants from "expo-constants";
@@ -22,26 +22,42 @@ export default function SettingsRoute() {
   const [name, setName] = useState(preferences.name);
   const [message, setMessage] = useState("");
   const [erasing, setErasing] = useState(false);
-  const saveName = async () => setMessage(await preferences.save({ name: name.trim() }) ? "Name saved." : "Your name could not be saved.");
+  // Saved a moment after the last letter, or when the page is left before that.
+  const waiting = useRef<{ name: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const save = useRef(preferences.save);
+  save.current = preferences.save;
+  const keepName = useCallback(async () => {
+    if (!waiting.current) return true;
+    const { name: typed, timer } = waiting.current;
+    clearTimeout(timer); waiting.current = null;
+    return save.current({ name: typed.trim() });
+  }, []);
+  const changeName = (typed: string) => {
+    setMessage(""); setName(typed);
+    if (waiting.current) clearTimeout(waiting.current.timer);
+    waiting.current = { name: typed, timer: setTimeout(() => void keepName().then(ok => { if (!ok) setMessage("Your name could not be saved."); }), 600) };
+  };
+  useEffect(() => () => { void keepName(); }, [keepName]);
   async function erase() {
+    if (waiting.current) { clearTimeout(waiting.current.timer); waiting.current = null; }
     try { await sync.signOut(); await eraseEverything(db); forgetUnsavedReflections(); sync.syncNow(); router.dismissTo("/"); preferences.reset(); }
     catch { setErasing(false); setMessage("Your archive could not be fully erased. Please try again."); }
   }
   return <Page backLabel="Back to archive" onBack={back} eyebrow="Persona" title="Settings">
     <Section title="You"><View style={[base.card, { padding: 16, gap: 10 }]}>
       <Text style={text.label}>Your name</Text>
-      <View style={{ flexDirection: "row", gap: 8 }}><TextInput accessibilityLabel="Your name" value={name} onChangeText={value => { setMessage(""); setName(value); }} maxLength={45} placeholder="Optional" placeholderTextColor={palette.muted} style={[base.field, { flex: 1, minWidth: 0 }]} /><Button title="Save" disabled={name.trim() === preferences.name} onPress={() => void saveName()} /></View>
+      <TextInput accessibilityLabel="Your name" value={name} onChangeText={changeName} onBlur={() => void keepName()} maxLength={45} placeholder="Optional" placeholderTextColor={palette.muted} style={base.field} />
       <Text style={text.label}>Appearance</Text>
       <Choices label="Appearance" values={["System", "Light", "Dark"]} selected={preferences.appearance} onSelect={appearance => void preferences.save({ appearance }).then(ok => { if (!ok) setMessage("The appearance could not be saved."); })} />
+      <Text style={text.small}>Changes are saved as you make them.</Text>
     </View></Section>
     {!!message && <Text accessibilityRole="alert" style={text.link}>{message}</Text>}
     <Section title="Account"><View style={[base.card, { paddingHorizontal: 16 }]}>
-      <LinkRow icon="cloud-outline" title={sync.email ? "Account and sync" : "Sync your devices"} detail={sync.email ? `${sync.email} · ${sync.state}` : sync.owner ? `Signed out of ${sync.owner}.` : "Optional. Keep a private copy online with an account."} href="/account" last />
+      <LinkRow icon="cloud-outline" title={sync.email ? "Account and sync" : sync.owner ? "Sync your devices" : "Keep your archive safe"} detail={sync.email ? `${sync.email} · ${sync.state}` : sync.owner ? `Signed out of ${sync.owner}.` : "An account keeps a private copy online and brings it to your other devices."} href="/account" last />
     </View></Section>
     <Section title="Your archive"><View style={[base.card, { paddingHorizontal: 16 }]}>
       <LinkRow icon="notifications-outline" title="Reminders" detail="Choose gentle prompts inside Persona." href="/reminders" />
-      <LinkRow icon="download-outline" title="Backup and restore" detail="Keep a copy of everything, or bring one back." href="/backup" />
-      <LinkRow icon="briefcase-outline" title="Professional export" detail="Excel or PDF from the Work records you choose." href="/export-work" last />
+      <LinkRow icon="download-outline" title="Backup and restore" detail="Keep a copy of everything, or bring one back." href="/backup" last />
     </View></Section>
     <Section title="Privacy"><View style={[base.card, { padding: 16, gap: 8 }]}>
       <Text style={text.body}>{sync.email ? "Your archive is on this device and in your account, where only you can read it through Persona. It is not end-to-end encrypted. Persona has no analytics." : "Your archive is stored on this device. Nothing is sent anywhere unless you sign in to an account. Persona has no analytics."}</Text>

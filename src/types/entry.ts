@@ -7,6 +7,8 @@ export const kindNames: Record<EntryKind, string> = {
 };
 export const entryStatuses = ["Planned", "In progress", "Completed", "Paused", "Abandoned"] as const;
 export type EntryStatus = (typeof entryStatuses)[number];
+/** What each status is called wherever it is shown. Stopping is a choice, not a failure. */
+export const statusNames: Record<EntryStatus, string> = { Planned: "Planned", "In progress": "In progress", Completed: "Completed", Paused: "Paused", Abandoned: "Let go" };
 export type Workspace = "Personal" | "Work";
 export type HistoryItem = { id: string; date: string; text: string };
 export type ArchiveEntry = {
@@ -40,3 +42,5 @@ export const noDetails = { project: "", client: "", links: [] as string[], relat
 export type VoiceNote = { id: string; name: string; recordedAt: string; durationMs: number; mimeType: string };
 /** The same, with its content. */
 export type VoiceRecording = VoiceNote & { audio: Uint8Array };
+/** What lists and search need to know about a recording, photo or file. */
+export type KeptFile = Pick<VoiceNote, "name" | "mimeType">;

@@ -1,3 +1,4 @@
+import { momentLabel } from "@/lib/dates";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -57,7 +58,7 @@ export default function AccountRoute() {
       <Text accessibilityLiveRegion="polite" style={text.label}>{sync.state}</Text>
       <Text style={text.body}>{sync.problem || stateDetail[sync.state]}</Text>
       {!!sync.counts.waiting && <Text style={text.small}>{sync.counts.waiting} {sync.counts.waiting === 1 ? "change" : "changes"} waiting to be sent.</Text>}
-      {!!sync.lastSyncedAt && <Text style={text.small}>Last synced {new Date(sync.lastSyncedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}.</Text>}
+      {!!sync.lastSyncedAt && <Text style={text.small}>Last synced {momentLabel(sync.lastSyncedAt)}.</Text>}
       {!!sync.counts.conflicts && <Button title="Choose versions" onPress={() => router.push("/sync-review")} />}
       <Button tone="plain" icon="sync-outline" title="Sync now" disabled={sync.state === "Syncing"} onPress={sync.syncNow} />
     </View></Section>

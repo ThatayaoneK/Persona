@@ -17,14 +17,14 @@ const chartHeight = 112;
 
 /** What a finished year, or any month or quarter, held. Counts describe it. They never score it or compare it with another. */
 export function ReportView({ report }: { report: Report }) {
-  const { months, moments, busiest } = highlights(report);
+  const { months, moments, busiest, tied } = highlights(report);
   const areas = (["Personal", "Work"] as const).map(area => ({ area, count: report.entries.filter(entry => entry.area === area).length })).filter(item => item.count);
   const count = (id: string) => report.sections.find(section => section.id === id)?.entries.length ?? 0;
-  const stats = ([["Achievements", count("achievements")], ["Learning", count("learning")], ["Reflections", count("reflections") + report.reflections.length]] as const).filter(([, value]) => value > 0);
+  const stats = ([["Reached", count("achievements")], ["Learned", count("learning")], ["Noticed", count("reflections") + report.reflections.length]] as const).filter(([, value]) => value > 0);
   return <>
     {moments > 0 && <Text style={styles.headline}>You kept <Text style={styles.strong}>{countLabel(moments, "moment")}</Text>{report.months.length > 1 && months > 0 ? <> across <Text style={styles.strong}>{countLabel(months, "month")}</Text></> : null}.</Text>}
     {stats.length > 0 && <View style={{ flexDirection: "row", gap: 8 }}>{stats.map(([label, value]) => <View key={label} style={[base.card, { flex: 1, padding: 14, gap: 4 }]}><Text style={styles.number}>{value}</Text><Text style={text.small}>{label}</Text></View>)}</View>}
-    {report.months.length > 1 && !!busiest && <MonthChart report={report} busiest={busiest} />}
+    {report.months.length > 1 && !!busiest && <MonthChart report={report} busiest={busiest} tied={tied} />}
     {areas.length > 1 && <Section title="Where it happened"><View style={[base.card, { padding: 16, gap: 12 }]}>{areas.map(({ area, count: value }) => <View key={area} accessible accessibilityLabel={`${area}: ${countLabel(value, "moment")}`} style={{ gap: 6 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}><Text style={text.label}>{area}</Text><Text style={text.body}>{value}</Text></View>
       <View style={{ height: 8, borderRadius: 4, backgroundColor: palette.wash }}><View style={{ height: 8, borderRadius: 4, backgroundColor: palette.fill, width: `${(value / Math.max(...areas.map(item => item.count))) * 100}%` }} /></View>
@@ -35,15 +35,15 @@ export function ReportView({ report }: { report: Report }) {
   </>;
 }
 
-function MonthChart({ report, busiest }: { report: Report; busiest: { month: string; count: number } }) {
+function MonthChart({ report, busiest, tied }: { report: Report; tied: boolean; busiest: { month: string; count: number } }) {
   const router = useRouter();
   const thisMonth = todayKey().slice(0, 7);
   return <Section title="Month by month"><View style={[base.card, { padding: 16, paddingBottom: 8, gap: 12 }]}>
-    <Text style={text.body}><Text style={text.label}>{monthLabel(busiest.month).split(" ")[0]}</Text> held the most, with {countLabel(busiest.count, "moment")}. Choose a month to look closer.</Text>
+    <Text style={text.body}>{!tied && <><Text style={text.label}>{monthLabel(busiest.month).split(" ")[0]}</Text> held the most, with {countLabel(busiest.count, "moment")}. </>}Choose a month to look closer.</Text>
     <View style={{ flexDirection: "row" }}>{report.months.map(({ month, count }) => <Pressable key={month} accessibilityRole="button" accessibilityLabel={`${monthLabel(month)}: ${countLabel(count, "moment")}`} disabled={month > thisMonth}
       onPress={() => router.push({ pathname: "/review", params: { period: month } })} style={({ pressed }) => [styles.column, pressed && { opacity: 0.6 }]}>
       <View style={{ height: chartHeight + 18, alignSelf: "stretch", alignItems: "center", justifyContent: "flex-end", borderBottomWidth: 1, borderBottomColor: palette.line }}>
-        {month === busiest.month && <Text style={styles.value}>{count}</Text>}
+        {count === busiest.count && <Text style={styles.value}>{count}</Text>}
         {count > 0 && <View style={{ width: "70%", maxWidth: 24, height: Math.max(4, (count / busiest.count) * chartHeight), borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: palette.fill }} />}
       </View>
       <Text style={text.small}>{monthLabel(month).slice(0, report.months.length > 3 ? 1 : 3)}</Text>

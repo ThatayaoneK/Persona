@@ -19,14 +19,14 @@ import { keepStorage } from "@/lib/storage";
 import { base, text } from "@/lib/theme";
 import { useUnsaved } from "@/lib/unsaved";
 import { saveEntry } from "@/services/database";
-import { entryKinds, kindNames, noDetails, type EntryKind, type VoiceRecording } from "@/types/entry";
+import { entryKinds, kindNames, noDetails, statusNames, type EntryKind, type VoiceRecording } from "@/types/entry";
 
 const questions: Partial<Record<EntryKind, string>> = {
   Achievement: "What did you reach?", Reflection: "What did you notice?", Intention: "What would you like to do?", Commitment: "What are you committing to?",
 };
 /** Something that already happened is done. Something ahead, or something to be done over time, is not. */
 function startingStatus(kind: EntryKind, date: string): Pick<Draft, "status" | "progress"> {
-  const done = kind === "Achievement" || kind === "Reflection" || ((kind === "Activity" || kind === "Learning") && date <= todayKey());
+  const done = kind === "Reflection" || ((kind === "Achievement" || kind === "Activity" || kind === "Learning") && date <= todayKey());
   return done ? { status: "Completed", progress: "100" } : { status: "Planned", progress: "0" };
 }
 function blankDraft(area: string | undefined, kind: EntryKind, about?: string): Draft {
@@ -82,7 +82,7 @@ export function CaptureScreen({ area, kind: asked, month, about, onAnother }: Pr
     setSaving(true); setError("");
     const id = newId();
     try {
-      await saveEntry(db, { ...fields, id, updatedAt: new Date().toISOString(), history: [], plannedMonths: month && /^\d{4}-\d{2}$/.test(month) ? [month] : [] }, [{ id: newId(), date: todayKey(), text: `Added as “${kindNames[fields.kind]}” · ${fields.status}` }], { added, removedIds: [] });
+      await saveEntry(db, { ...fields, id, updatedAt: new Date().toISOString(), history: [], plannedMonths: month && /^\d{4}-\d{2}$/.test(month) ? [month] : [] }, [{ id: newId(), date: todayKey(), text: `Added as “${kindNames[fields.kind]}” · ${statusNames[fields.status]}` }], { added, removedIds: [] });
       keptDraft.forget();
       keepStorage();
       setSaved({ id, title: fields.title, date: fields.date });

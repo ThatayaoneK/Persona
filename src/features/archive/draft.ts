@@ -11,7 +11,7 @@ export const kindHints: Record<EntryKind, string> = {
   Intention: "A direction you would like to move in.",
   Commitment: "Something you have decided to follow through on.",
   Activity: "Something you did or are doing.",
-  Achievement: "A milestone you reached, planned or not.",
+  Achievement: "Something you reached, planned or not.",
   Reflection: "Something you noticed about yourself or your life.",
   Learning: "A skill, idea or lesson you are exploring.",
 };
@@ -26,6 +26,9 @@ export function withProgress(draft: Draft, value: string): Partial<Draft> {
   const status = percent === 100 ? "Completed" : draft.status === "Completed" || (draft.status === "Planned" && percent > 0) ? "In progress" : draft.status;
   return { progress: digits, status };
 }
+/** What a new status changes about a saved entry. */
+export const statusChange = (entry: ArchiveEntry, status: EntryStatus, today: string): Pick<EntryFields, "status" | "progress" | "completedDate"> =>
+  ({ status, progress: status === "Completed" ? 100 : entry.progress === 100 ? 0 : entry.progress, completedDate: status === "Completed" ? entry.completedDate || today : "" });
 /** What is saved, or why it can't be. `completedOn` is used when it is completed and no day was kept for that yet. */
 export function toFields({ link: typed, ...rest }: Draft, completedOn: string): EntryFields | string {
   const link = toLink(typed);

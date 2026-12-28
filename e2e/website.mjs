@@ -75,6 +75,27 @@ try {
   await words(page, "Changes saved.").waitFor();
   await words(page, "Written later").waitFor();
 
+  step = "adding an update to something that is still open";
+  await shown(page, "button", { name: "Edit", exact: true }).click();
+  await shown(page, "button", { name: "More details" }).click();
+  await shown(page, "radio", { name: "In progress" }).click();
+  await shown(page, "button", { name: "Save changes" }).click();
+  await shown(page, "button", { name: "Add an update" }).click();
+  await page.getByLabel("What happened?").fill("One step further");
+  await shown(page, "radio", { name: "Completed" }).click();
+  await shown(page, "button", { name: "Save update" }).click();
+  await page.getByLabel("What happened?").waitFor({ state: "detached" });
+  await words(page, "One step further").waitFor();
+
+  step = "finding it in Timeline by those words and by its year";
+  await page.goto(`${site}/timeline`);
+  await page.getByLabel("Search your archive").fill("one step further");
+  await shown(page, "button", { name: /^First moment\./ }).waitFor();
+  await shown(page, "button", { name: "Clear search and filters" }).click();
+  await shown(page, "button", { name: /Go to a year or month/ }).click();
+  await shown(page, "radio", { name: String(new Date().getFullYear()) }).click();
+  await shown(page, "button", { name: /^First moment\./ }).waitFor();
+
   step = "keeping Wrapped out of sight until a year is over";
   if (await page.getByRole("tab", { name: "Wrapped" }).filter({ visible: true }).count()) throw new Error("Wrapped is showing already.");
 

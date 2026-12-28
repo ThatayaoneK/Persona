@@ -58,6 +58,10 @@ export function EntryEditor({ id, draft, entries, onChange, onPlace, kept, onAdd
     <Text style={[text.label, { marginTop: 8 }]}>When and where</Text>
     <Choices label="Day" values={days} selected={day} onSelect={pickDay} />
     {day === "Another day" && <DateField startOpen={otherDay} label="Date" value={draft.date} onChange={date => onPlace({ date })} />}
+    {draft.kind === "Achievement" && draft.date > todayKey() && <View accessibilityLiveRegion="polite" style={[base.card, { padding: 14, gap: 10, alignItems: "flex-start" }]}>
+      <Text style={text.body}>This day is still ahead. Is it something you want to do?</Text>
+      <Button tone="plain" title="Yes, make it something I want to do" onPress={() => onPlace({ kind: "Intention" })} />
+    </View>}
     <Choices label="Workspace" values={["Personal", "Work"]} selected={draft.area} onSelect={value => onChange({ area: value })} />
     <Pressable accessibilityRole="button" accessibilityLabel="More details" accessibilityState={{ expanded: details }} onPress={() => onDetails(!details)} style={{ minHeight: 52, marginTop: 8, borderTopWidth: 1, borderTopColor: palette.line, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
       <Text style={text.link}>More details</Text><Ionicons name={details ? "chevron-up" : "chevron-down"} size={18} color={palette.green} />

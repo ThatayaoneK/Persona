@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from "react";
-import { Platform, Pressable, ScrollView, Switch, Text, View, useWindowDimensions } from "react-native";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode, type RefObject } from "react";
+import { Dimensions, Keyboard, Platform, Pressable, ScrollView, Switch, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Sidebar } from "@/components/Sidebar";
 import { choiceKeys } from "@/lib/web";
 import { WIDE, base, palette, text, themed } from "@/lib/theme";
-import { addMonths, isDateKey, longDate, monthGrid, monthLabel, monthOf, timeLabel, todayKey } from "@/lib/dates";
+import { addMonths, fullDate, isDateKey, longDate, monthGrid, monthLabel, monthNames, monthOf, timeLabel, todayKey } from "@/lib/dates";
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -38,6 +38,20 @@ export function Confirm({ question, detail, action, cancel = "Cancel", onConfirm
 export function usePageTitle(title: string) {
   useFocusEffect(useCallback(() => { if (Platform.OS === "web") document.title = title === "Persona" ? title : `${title} · Persona`; }, [title]));
 }
+type Opened = ComponentRef<typeof View>;
+/** Scrolls the page just enough to show something that opened below the edge of the screen. */
+export const Reveal = createContext<(opened: Opened) => void>(() => undefined);
+/** `covered` is how much of the bottom of the screen the menu takes. */
+export function useReveal(frame: RefObject<ComponentRef<typeof ScrollView> | null>, covered = 0) {
+  const offset = useRef(0);
+  const reveal = useCallback((opened: Opened) => opened.measureInWindow((_x, y, _width, height) => {
+    const hidden = y + height + 16 + covered - Dimensions.get("window").height;
+    // Something taller than the screen is shown from its top.
+    if (hidden > 0) frame.current?.scrollTo({ y: offset.current + Math.min(hidden, y - 90), animated: true });
+  }), [covered, frame]);
+  const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => { offset.current = event.nativeEvent.contentOffset.y; }, []);
+  return { reveal, onScroll };
+}
 /** Page frame for screens opened on top of the tabs. */
 export function Page({ backLabel, onBack, eyebrow, title, intro, tabTitle = title, bar, ownFocus, card, writing, children }: PropsWithChildren<{ backLabel: string; onBack: () => void; eyebrow?: string; title: string; intro?: string; /** For the browser tab, when the title itself is private. */ tabTitle?: string; /** Takes the place of the back link and stays in view while the rest scrolls. */ bar?: ReactNode; /** Set when a field on the page takes the focus itself. */ ownFocus?: boolean; /** Draws a short message as a card. */ card?: boolean; /** The menu leaves out Capture while an entry is being written. */ writing?: boolean }>) {
   usePageTitle(tabTitle);
@@ -45,12 +59,13 @@ export function Page({ backLabel, onBack, eyebrow, title, intro, tabTitle = titl
   const frame = useRef<ComponentRef<typeof ScrollView>>(null);
   // A browser keeps the focus on the button that was pressed, which is now gone. Moving it here makes a screen reader say where it is.
   useEffect(() => { if (Platform.OS === "web" && !ownFocus) (frame.current?.getScrollableNode() as HTMLElement | undefined)?.focus({ preventScroll: true }); }, [ownFocus]);
-  const page = <ScrollView ref={frame} role="main" aria-label={bar ? tabTitle : title} tabIndex={-1} style={{ flex: 1, backgroundColor: palette.paper }} contentContainerStyle={[styles.page, wide && styles.pageWide, card && styles.pageCard]} keyboardShouldPersistTaps="handled">
+  const { reveal, onScroll } = useReveal(frame);
+  const page = <ScrollView ref={frame} onScroll={onScroll} scrollEventThrottle={50} role="main" aria-label={bar ? tabTitle : title} tabIndex={-1} style={{ flex: 1, backgroundColor: palette.paper }} contentContainerStyle={[styles.page, wide && styles.pageWide, card && styles.pageCard]} keyboardShouldPersistTaps="handled">
     {!bar && <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack} style={styles.back}><Ionicons name="chevron-back" size={19} color={palette.green} /><Text style={text.link}>{backLabel}</Text></Pressable>}
     {!!eyebrow && <Text style={text.eyebrow}>{eyebrow}</Text>}
     <Text accessibilityRole="header" style={text.title}>{title}</Text>
     {!!intro && <Text style={text.body}>{intro}</Text>}
-    {children}
+    <Reveal.Provider value={reveal}>{children}</Reveal.Provider>
   </ScrollView>;
   const body = bar ? <View style={{ flex: 1, minWidth: 0, backgroundColor: palette.paper }}><View style={[styles.bar, wide && styles.barWide]}>{bar}</View>{page}</View> : page;
   return wide ? <View style={{ flex: 1, flexDirection: "row", backgroundColor: palette.paper }}><Sidebar current={tabTitle} writing={writing} />{body}</View> : body;
@@ -60,10 +75,35 @@ export function Section({ title, children }: { title: string; children: ReactNod
 }
 
 export function MonthSwitcher({ month, onChange }: { month: string; onChange: (month: string) => void }) {
-  return <View style={styles.switcher}>
+  const [choosing, setChoosing] = useState(false);
+  return <View style={{ gap: 8 }}><View style={styles.switcher}>
     <IconButton icon="chevron-back" label="Previous month" onPress={() => onChange(addMonths(month, -1))} />
-    <Text style={[text.label, { flex: 1, textAlign: "center" }]}>{monthLabel(month)}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${monthLabel(month)}. Choose another month`} accessibilityState={{ expanded: choosing }} onPress={() => setChoosing(!choosing)} style={styles.monthButton}>
+      <Text style={text.label}>{monthLabel(month)}</Text><Ionicons name={choosing ? "chevron-up" : "chevron-down"} size={15} color={palette.muted} />
+    </Pressable>
     <IconButton icon="chevron-forward" label="Next month" onPress={() => onChange(addMonths(month, 1))} />
+  </View>
+  {choosing && <MonthPicker month={month} onPick={next => { setChoosing(false); onChange(next); }} />}
+  </View>;
+}
+const yearsShown = 12;
+/** Goes straight to any month, however long ago. The year opens a list of years. */
+function MonthPicker({ month, onPick }: { month: string; onPick: (month: string) => void }) {
+  const [year, setYear] = useState(Number(month.slice(0, 4)));
+  const [years, setYears] = useState(false);
+  const step = (by: number) => setYear(now => Math.min(9999, Math.max(1000, now + by * (years ? yearsShown : 1))));
+  // Ends a little after the year in view, because most people look back.
+  const list = Array.from({ length: yearsShown }, (_, i) => year - yearsShown + 2 + i);
+  const cell = (label: string, name: string, on: boolean, press: () => void) => <Pressable key={name} accessibilityRole="button" accessibilityLabel={on ? `${name}, chosen` : name} onPress={press} style={[styles.pick, on && { backgroundColor: palette.fill }]}><Text style={{ color: on ? "white" : palette.ink, fontWeight: "600" }}>{label}</Text></Pressable>;
+  return <View style={{ gap: 6 }}>
+    <View style={styles.switcher}>
+      <IconButton icon="chevron-back" label={years ? "Earlier years" : "Previous year"} onPress={() => step(-1)} />
+      <Pressable accessibilityRole="button" accessibilityLabel={`${year}. Choose another year`} accessibilityState={{ expanded: years }} onPress={() => setYears(!years)} style={styles.monthButton}><Text style={text.label}>{years ? `${list[0]} to ${list.at(-1)}` : year}</Text><Ionicons name={years ? "chevron-up" : "chevron-down"} size={15} color={palette.muted} /></Pressable>
+      <IconButton icon="chevron-forward" label={years ? "Later years" : "Next year"} onPress={() => step(1)} />
+    </View>
+    <View style={styles.picks}>{years
+      ? list.map(item => cell(String(item), String(item), item === year, () => { setYear(item); setYears(false); }))
+      : monthNames.map((name, i) => { const key = `${year}-${String(i + 1).padStart(2, "0")}`; return cell(name.slice(0, 3), monthLabel(key), key === month, () => onPick(key)); })}</View>
   </View>;
 }
 export function IconButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
@@ -74,15 +114,24 @@ export function IconButton({ icon, label, onPress }: { icon: IconName; label: st
 export function DateField({ label, value, onChange, optional, startOpen = false }: { label: string; value: string; onChange: (value: string) => void; optional?: boolean; startOpen?: boolean }) {
   const [open, setOpen] = useState(startOpen);
   const [month, setMonth] = useState(monthOf(value || todayKey()));
+  const reveal = useContext(Reveal);
+  const calendar = useRef<Opened>(null);
+  useEffect(() => {
+    if (!open) return;
+    Keyboard.dismiss();
+    // Measured once it is drawn and the keyboard has gone.
+    const timer = setTimeout(() => { if (calendar.current) reveal(calendar.current); }, 250);
+    return () => clearTimeout(timer);
+  }, [open, reveal]);
   const pick = (next: string) => { onChange(next); setOpen(false); };
   return <View style={{ gap: 8 }}>
     <Text style={text.label}>{label}</Text>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value ? `${longDate(value)}, ${value.slice(0, 4)}` : "not set"}. Change`} accessibilityState={{ expanded: open }} onPress={() => { setMonth(monthOf(value || todayKey())); setOpen(!open); }} style={styles.dateButton}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value ? fullDate(value) : "not set"}. Change`} accessibilityState={{ expanded: open }} onPress={() => { setMonth(monthOf(value || todayKey())); setOpen(!open); }} style={styles.dateButton}>
       <Ionicons name="calendar-outline" size={18} color={palette.green} />
-      <Text style={{ color: value ? palette.ink : palette.muted, flex: 1 }}>{value && isDateKey(value) ? `${longDate(value)}, ${value.slice(0, 4)}` : "Not set"}</Text>
+      <Text style={{ color: value ? palette.ink : palette.muted, flex: 1 }}>{value && isDateKey(value) ? fullDate(value) : "Not set"}</Text>
       <Ionicons name={open ? "chevron-up" : "chevron-down"} size={16} color={palette.muted} />
     </Pressable>
-    {open && <View style={[base.card, { padding: 12, gap: 8 }]}>
+    {open && <View ref={calendar} style={[base.card, { padding: 12, gap: 8 }]}>
       <MonthSwitcher month={month} onChange={setMonth} />
       {monthGrid(month).map((week, i) => <View key={i} style={{ flexDirection: "row" }}>{week.map((day, j) => day
         ? <Pressable key={day} accessibilityRole="button" accessibilityLabel={day === value ? `${longDate(day)}, chosen` : longDate(day)} onPress={() => pick(day)} style={[styles.day, day === value && { backgroundColor: palette.fill }]}><Text style={{ color: day === value ? "white" : day === todayKey() ? palette.green : palette.ink, fontWeight: day === todayKey() ? "700" : "400" }}>{Number(day.slice(8))}</Text></Pressable>
@@ -93,10 +142,10 @@ export function DateField({ label, value, onChange, optional, startOpen = false 
 }
 
 const styles = themed(() => ({
-  button: { minHeight: 46, borderRadius: 13, paddingHorizontal: 16, backgroundColor: palette.fill, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "transparent" },
+  button: { minHeight: 48, borderRadius: 13, paddingHorizontal: 16, backgroundColor: palette.fill, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "transparent" },
   plain: { backgroundColor: palette.panel, borderColor: palette.line }, danger: { backgroundColor: palette.dangerFill },
   buttonText: { fontWeight: "700", fontSize: 14 },
-  choice: { borderWidth: 1, borderColor: palette.line, borderRadius: 20, minHeight: 38, justifyContent: "center", paddingHorizontal: 13 },
+  choice: { borderWidth: 1, borderColor: palette.line, borderRadius: 24, minHeight: 48, justifyContent: "center", paddingHorizontal: 13 },
   choiceSelected: { backgroundColor: palette.wash, borderColor: palette.green }, choiceText: { color: palette.muted, fontSize: 13, fontWeight: "600" },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   confirm: { padding: 16, gap: 10, borderColor: palette.danger },
@@ -107,6 +156,8 @@ const styles = themed(() => ({
   barWide: { maxWidth: 820, alignSelf: "center", paddingHorizontal: 36, paddingTop: 24 },
   back: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" },
   switcher: { flexDirection: "row", alignItems: "center", gap: 8 },
+  monthButton: { flex: 1, minHeight: 44, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center" },
+  picks: { flexDirection: "row", flexWrap: "wrap" }, pick: { width: "25%", height: 46, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   iconButton: { width: 44, height: 44, borderRadius: 14, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.panel, alignItems: "center", justifyContent: "center" },
   dateButton: { ...base.field, flexDirection: "row", alignItems: "center", gap: 10 },
   day: { flex: 1, height: 42, borderRadius: 10, alignItems: "center", justifyContent: "center" },

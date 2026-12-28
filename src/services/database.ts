@@ -1,7 +1,7 @@
 import type { ArchiveDatabase } from "@/types/database";
 import type { Backup, Reflection } from "@/features/export/backup";
 import type { EntryChange, ReflectionChange } from "@/types/sync";
-import type { ArchiveEntry, HistoryItem, VoiceNote, VoiceRecording } from "@/types/entry";
+import type { ArchiveEntry, HistoryItem, KeptFile, VoiceNote, VoiceRecording } from "@/types/entry";
 
 export type MonthlyReflection = { id: string; month: string; note: string; updatedAt: string };
 type EntryRow = Omit<ArchiveEntry, "history" | "updatedAt" | "startDate" | "targetDate" | "completedDate" | "plannedMonths" | "links" | "related"> & { links: string; related: string; updated_at: string; start_date: string; target_date: string; completed_date: string };
@@ -229,6 +229,11 @@ export async function removeEntry(db: ArchiveDatabase, id: string): Promise<void
 /** Recordings and files that are known here but whose content has not arrived from the account yet. */
 export async function countMissingAudio(db: ArchiveDatabase): Promise<number> {
   return (await db.getFirstAsync<{ n: number }>("SELECT count(*) AS n FROM voice_entries WHERE length(audio) = 0"))?.n ?? 0;
+}
+/** Recordings and files by the entry they belong to, without their content. A recording has no name. */
+export async function listFiles(db: ArchiveDatabase): Promise<ReadonlyMap<string, KeptFile[]>> {
+  const rows = await db.getAllAsync<KeptFile & { entry_id: string }>("SELECT entry_id, name, mime_type AS mimeType FROM voice_entries ORDER BY recorded_at");
+  return groupBy(rows, row => row.entry_id, ({ name, mimeType }): KeptFile => ({ name, mimeType }));
 }
 /** How many recordings and files each entry has. */
 export async function countFiles(db: ArchiveDatabase): Promise<ReadonlyMap<string, number>> {

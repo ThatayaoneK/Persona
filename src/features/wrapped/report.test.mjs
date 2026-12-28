@@ -23,13 +23,13 @@ test("a year gets a Wrapped only once it is over", () => {
 });
 test("highlights describe the period and name the earliest busiest month", () => {
   const all = [make("a", { date: "2026-02-01" }), make("b", { date: "2026-05-01" }), make("c", { date: "2025-12-01", completedDate: "2026-01-02" })];
-  assert.deepEqual(highlights(buildReport(all, [], "2026")), { moments: 3, months: 2, busiest: { month: "2026-02", count: 1 } });
-  assert.deepEqual(highlights(buildReport([], [], "2026")), { moments: 0, months: 0, busiest: null });
+  assert.deepEqual(highlights(buildReport(all, [], "2026")), { moments: 3, months: 2, busiest: { month: "2026-02", count: 1 }, tied: true });
+  assert.deepEqual(highlights(buildReport([], [], "2026")), { moments: 0, months: 0, busiest: null, tied: false });
 });
 test("sharing includes only what was chosen", () => {
   const report = buildReport([make("win", { kind: "Achievement", note: "private" }), make("trip")], [], "2026");
-  assert.equal(shareText(report, new Set(["win"]), false), "My 2026 in review\n\nAchievements\n• win");
-  assert.equal(shareText(report, new Set(["win"]), true), "My 2026 in review\n\nAchievements\n• win\n  private");
+  assert.equal(shareText(report, new Set(["win"]), false), "My 2026 in review\n\nWhat I reached\n• win");
+  assert.equal(shareText(report, new Set(["win"]), true), "My 2026 in review\n\nWhat I reached\n• win\n  private");
 });
 test("quarters and months cover the right months", () => {
   assert.deepEqual(monthsIn("2026-Q1"), ["2026-01", "2026-02", "2026-03"]);

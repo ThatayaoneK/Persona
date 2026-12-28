@@ -7,16 +7,19 @@ import { LinkedEntries } from "@/components/LinkedEntries";
 import { Links } from "@/components/Links";
 import { Button, Confirm, Page, Section } from "@/components/ui";
 import { VoiceList } from "@/components/VoiceNotes";
+import { isAutomatic } from "@/features/archive/changes";
 import { useDatabase } from "@/features/archive/DatabaseProvider";
+import { AddUpdate, updateKey } from "@/features/entry/AddUpdate";
 import { EditEntry, draftKey } from "@/features/entry/EditEntry";
+import { isUnfinished } from "@/features/monthly/plan";
 import { useSync } from "@/features/sync/SyncProvider";
 import { useArchive } from "@/hooks/useArchive";
 import { useBack } from "@/hooks/useBack";
-import { longDate, shortDate } from "@/lib/dates";
+import { fullDate, shortDate } from "@/lib/dates";
 import { base, palette, serif, text } from "@/lib/theme";
 import { deleteEntry, getEntry, listVoiceNotes, setSetting } from "@/services/database";
 import { getEntrySync, type EntrySync } from "@/services/sync";
-import { kindNames, type ArchiveEntry, type VoiceNote } from "@/types/entry";
+import { kindNames, statusNames, type ArchiveEntry, type VoiceNote } from "@/types/entry";
 
 type Loaded = { entry: ArchiveEntry; notes: VoiceNote[]; synced: EntrySync | null };
 /** An entry opens as something to read. Changing it is a step of its own. */
@@ -56,32 +59,31 @@ export function EntryScreen({ id }: { id: string }) {
   };
   // Starts over when the entry changed elsewhere and nothing was typed yet.
   if (editing) return <EditEntry key={`${entry.updatedAt} ${synced?.changeId}`} entry={entry} notes={notes} changeId={synced?.changeId} entries={entries} onTyped={value => { typed.current = value; }} onClose={close} />;
-  return <ReadEntry entry={entry} notes={notes} conflict={synced?.state === "conflict"} entries={entries} saved={saved} onEdit={() => { setSaved(false); setEditing(true); }} onBack={goBack} />;
+  return <ReadEntry entry={entry} notes={notes} conflict={synced?.state === "conflict"} entries={entries} saved={saved} onEdit={() => { setSaved(false); setEditing(true); }} onUpdated={() => { setSaved(true); setLoad("loading"); }} onBack={goBack} />;
 }
 
-function ReadEntry({ entry, notes, conflict, entries, saved, onEdit, onBack }: { entry: ArchiveEntry; notes: VoiceNote[]; conflict: boolean; entries: ArchiveEntry[]; saved: boolean; onEdit: () => void; onBack: () => void }) {
+function ReadEntry({ entry, notes, conflict, entries, saved, onEdit, onUpdated, onBack }: { entry: ArchiveEntry; notes: VoiceNote[]; conflict: boolean; entries: ArchiveEntry[]; saved: boolean; onEdit: () => void; onUpdated: () => void; onBack: () => void }) {
   const db = useDatabase();
   const router = useRouter();
   const { email } = useSync();
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
   async function remove() {
-    try { await deleteEntry(db, entry.id); void setSetting(db, draftKey(entry), "").catch(() => undefined); onBack(); }
+    try { await deleteEntry(db, entry.id); for (const key of [draftKey(entry), updateKey(entry.id)]) void setSetting(db, key, "").catch(() => undefined); onBack(); }
     catch { setDeleting(false); setError("This entry could not be deleted. It is still in your archive."); }
   }
-  const year = (key: string) => `${longDate(key)}, ${key.slice(0, 4)}`;
   const progress = entry.progress > 0 && entry.progress < 100 ? ` · ${entry.progress}%` : "";
   const facts = [
-    ["Status", entry.kind === "Interest" && entry.status === "Planned" ? "" : `${entry.status}${progress}`],
-    ["Started", entry.startDate && year(entry.startDate)], ["Target date", entry.targetDate && year(entry.targetDate)],
-    ["Completed", entry.completedDate && entry.completedDate !== entry.date ? year(entry.completedDate) : ""],
+    ["Status", entry.kind === "Interest" && entry.status === "Planned" ? "" : `${statusNames[entry.status]}${progress}`],
+    ["Started", entry.startDate && fullDate(entry.startDate)], ["Target date", entry.targetDate && fullDate(entry.targetDate)],
+    ["Completed", entry.completedDate && entry.completedDate !== entry.date ? fullDate(entry.completedDate) : ""],
     ["Project", entry.project], ["Client", entry.client],
   ].filter(([, value]) => value);
   return <Page key="read" backLabel="Back" onBack={onBack} eyebrow={`${kindNames[entry.kind]} · ${entry.area}`} title={entry.title} tabTitle="Entry" bar={<View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
     <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingRight: 16 }}><Ionicons name="chevron-back" size={19} color={palette.green} /><Text style={text.link}>Back</Text></Pressable>
     <Button tone="plain" icon="create-outline" title="Edit" onPress={onEdit} />
   </View>}>
-    <Text style={text.body}>{year(entry.date)}</Text>
+    <Text style={text.body}>{fullDate(entry.date)}</Text>
     {saved && <Text accessibilityRole="alert" style={text.link}>Changes saved.</Text>}
     {conflict && <View accessibilityRole="alert" style={[base.card, { padding: 16, gap: 10 }]}><Text style={text.body}>This entry was also changed on another device. You can choose which version to keep.</Text><Button tone="plain" title="Choose versions" onPress={() => router.push("/sync-review")} /></View>}
     {!!entry.note && <Text selectable style={{ color: palette.ink, fontFamily: serif, fontSize: 20, lineHeight: 31, marginVertical: 6 }}>{entry.note}</Text>}
@@ -89,9 +91,10 @@ function ReadEntry({ entry, notes, conflict, entries, saved, onEdit, onBack }: {
     <VoiceList notes={notes.filter(note => !note.name)} />
     {entry.links.length > 0 && <Links links={entry.links} />}
     {facts.length > 0 && <View style={[base.card, { paddingHorizontal: 16, paddingVertical: 6 }]}>{facts.map(([label, value]) => <View key={label} style={{ flexDirection: "row", gap: 12, paddingVertical: 8 }}><Text style={[text.body, { width: 96 }]}>{label}</Text><Text style={[text.label, { flex: 1, lineHeight: 21 }]}>{value}</Text></View>)}</View>}
+    {isUnfinished(entry) && entry.kind !== "Reflection" && <AddUpdate entry={entry} onSaved={onUpdated} />}
     <LinkedEntries id={entry.id} entries={entries} related={entry.related} />
     {entry.kind !== "Reflection" && <Button tone="plain" icon="create-outline" title="Write a reflection about this" onPress={() => router.push({ pathname: "/entry/[id]", params: { id: "new", kind: "Reflection", area: entry.area, about: entry.id } })} />}
-    <Section title="History"><View style={base.card}>{entry.history.map((item, i) => <Text key={item.id} style={[text.body, { padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: palette.line }]}><Text style={text.label}>{shortDate(item.date)}</Text> · {item.text}</Text>)}</View></Section>
+    <Section title="History"><View style={base.card}>{entry.history.map((item, i) => <Text key={item.id} style={[text.body, { padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: palette.line }]}><Text style={text.label}>{shortDate(item.date)}</Text> · <Text style={!isAutomatic(item.text) && { color: palette.ink }}>{item.text}</Text></Text>)}</View></Section>
     {!!error && <Text accessibilityRole="alert" style={text.error}>{error}</Text>}
     {deleting
       ? <Confirm question="Delete this entry?" detail={email ? "This also removes its history, voice notes and files, here and on your other devices. It can’t be undone." : "This also removes its history, voice notes and files from this device. It can’t be undone."} action="Delete entry" cancel="Keep it" onConfirm={() => void remove()} onCancel={() => setDeleting(false)} />

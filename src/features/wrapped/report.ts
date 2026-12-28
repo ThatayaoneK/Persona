@@ -37,21 +37,22 @@ export function buildReport(all: ArchiveEntry[], notes: MonthlyNote[], period: s
   const entries = all.filter(entry => isInPeriod(entry, period));
   const isGoal = (entry: ArchiveEntry) => entry.kind === "Intention" || entry.kind === "Commitment";
   const sections: ReportSection[] = [
-    { id: "achievements", title: "Achievements", entries: entries.filter(entry => entry.kind === "Achievement" && entry.status === "Completed") },
-    { id: "intentions", title: "Intentions and commitments kept", entries: entries.filter(entry => isGoal(entry) && entry.status === "Completed") },
+    { id: "achievements", title: "What I reached", entries: entries.filter(entry => entry.kind === "Achievement" && entry.status === "Completed") },
+    { id: "intentions", title: "What I wanted to do, and did", entries: entries.filter(entry => isGoal(entry) && entry.status === "Completed") },
     { id: "unfinished", title: "Still open, paused or let go", entries: entries.filter(entry => isGoal(entry) && entry.status !== "Completed") },
-    { id: "experiences", title: "Experiences and interests", entries: entries.filter(entry => entry.area === "Personal" && (entry.kind === "Activity" || entry.kind === "Interest")) },
-    { id: "work", title: "Work contributions", entries: entries.filter(entry => entry.area === "Work" && entry.kind === "Activity") },
-    { id: "learning", title: "Skills and learning", entries: entries.filter(entry => entry.kind === "Learning") },
-    { id: "reflections", title: "Reflections", entries: entries.filter(entry => entry.kind === "Reflection") },
+    { id: "experiences", title: "What I did and was curious about", entries: entries.filter(entry => entry.area === "Personal" && (entry.kind === "Activity" || entry.kind === "Interest")) },
+    { id: "work", title: "What I did at work", entries: entries.filter(entry => entry.area === "Work" && entry.kind === "Activity") },
+    { id: "learning", title: "What I learned", entries: entries.filter(entry => entry.kind === "Learning") },
+    { id: "reflections", title: "What I noticed", entries: entries.filter(entry => entry.kind === "Reflection") },
   ];
   const months = covered.map(month => ({ month, count: entries.filter(entry => entry.date.startsWith(month)).length }));
   return { period, entries, sections: sections.filter(section => section.entries.length), reflections: notes.filter(item => covered.includes(item.month) && item.note).sort((a, b) => a.month.localeCompare(b.month)), months };
 }
 /** A few plain facts about a period. The busiest month is the earliest one when several hold as much. */
-export function highlights(report: Report): { moments: number; months: number; busiest: { month: string; count: number } | null } {
+export function highlights(report: Report): { moments: number; months: number; busiest: { month: string; count: number } | null; /** Several months held as much, so none held the most. */ tied: boolean } {
   const active = report.months.filter(item => item.count);
-  return { moments: report.entries.length, months: active.length, busiest: active.reduce<{ month: string; count: number } | null>((most, item) => most && most.count >= item.count ? most : item, null) };
+  const busiest = active.reduce<{ month: string; count: number } | null>((most, item) => most && most.count >= item.count ? most : item, null);
+  return { moments: report.entries.length, months: active.length, busiest, tied: active.filter(item => item.count === busiest?.count).length > 1 };
 }
 /** The text that will be shared: only the chosen records, and no notes unless they were asked for. */
 export function shareText(report: Report, chosen: ReadonlySet<string>, withNotes: boolean): string {

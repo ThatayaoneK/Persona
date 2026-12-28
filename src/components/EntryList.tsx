@@ -1,14 +1,14 @@
 import { ActivityIndicator, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { EntryCard } from "@/components/EntryCard";
+import { EntryCard, type RowSettings } from "@/components/EntryCard";
 import { Button } from "@/components/ui";
 import { base, palette, text } from "@/lib/theme";
-import type { ArchiveEntry } from "@/types/entry";
+import type { ArchiveEntry, KeptFile } from "@/types/entry";
 
-export function EntryList({ entries, empty, dateFor }: { entries: ArchiveEntry[]; empty: string; dateFor?: (entry: ArchiveEntry) => string }) {
+export function EntryList({ entries, files, empty, dateFor, ...row }: RowSettings & { entries: ArchiveEntry[]; /** Marks the entries that have a photo, file or recording. */ files?: ReadonlyMap<string, KeptFile[]>; empty: string; dateFor?: (entry: ArchiveEntry) => string }) {
   const router = useRouter();
   return <View style={[base.card, { overflow: "hidden" }]}>{entries.length
-    ? entries.map((entry, i) => <EntryCard key={entry.id} entry={entry} date={dateFor?.(entry)} last={i === entries.length - 1} onPress={() => router.push({ pathname: "/entry/[id]", params: { id: entry.id } })} />)
+    ? entries.map((entry, i) => <EntryCard key={entry.id} {...row} entry={entry} files={files?.get(entry.id)} date={dateFor?.(entry)} last={i === entries.length - 1} onPress={() => router.push({ pathname: "/entry/[id]", params: { id: entry.id } })} />)
     : <Text style={[text.body, { padding: 20 }]}>{empty}</Text>}</View>;
 }
 

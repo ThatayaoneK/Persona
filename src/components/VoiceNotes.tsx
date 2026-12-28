@@ -1,3 +1,4 @@
+import { momentLabel } from "@/lib/dates";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { createAudioPlayer, useAudioRecorder, useAudioRecorderState, type AudioPlayer } from "expo-audio";
@@ -99,7 +100,7 @@ function NoteRow({ note, active, onPlay, onRemove, disabled }: { note: VoiceNote
   }, [active, db, note.id]);
   return <View style={[base.card, { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 14 }]}>
     <IconButton icon={active ? "stop" : "play"} label={active ? "Stop playing" : "Play voice note"} onPress={() => { if (!disabled) { setError(""); onPlay(!active); } }} />
-    <View style={{ flex: 1 }}><Text style={text.label}>{active ? `${clock(position)} of ${clock(note.durationMs)}` : clock(note.durationMs)}</Text><Text style={text.small}>{error || new Date(note.recordedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</Text></View>
+    <View style={{ flex: 1 }}><Text style={text.label}>{active ? `${clock(position)} of ${clock(note.durationMs)}` : clock(note.durationMs)}</Text><Text style={text.small}>{error || momentLabel(note.recordedAt)}</Text></View>
     {onRemove && <IconButton icon="trash-outline" label="Remove voice note" onPress={onRemove} />}
   </View>;
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useDatabase } from "@/features/archive/DatabaseProvider";
 import { ArchiveStatus, EntryList } from "@/components/EntryList";
 import { MonthlyReflection } from "@/components/MonthlyReflection";
@@ -18,10 +18,11 @@ export default function MonthlyPlanRoute() {
   const db = useDatabase();
   const router = useRouter();
   const back = useBack();
-  const [month, setMonth] = useState(monthOf(todayKey()));
+  const { month: asked = "" } = useLocalSearchParams<{ month?: string }>();
+  const [month, setMonth] = useState(/^\d{4}-(0[1-9]|1[0-2])$/.test(asked) ? asked : monthOf(todayKey()));
   const [carrying, setCarrying] = useState(false);
   const [problem, setProblem] = useState("");
-  const { entries, loading, error, refresh } = useArchive();
+  const { entries, files, loading, error, refresh } = useArchive();
   const previous = addMonths(month, -1);
   const view = viewMonth(entries, month, previous);
   const add = (kind: EntryKind) => router.push({ pathname: "/entry/[id]", params: { id: "new", kind, month } });
@@ -46,12 +47,12 @@ export default function MonthlyPlanRoute() {
         {view.toCarry.length > 1 && <Button title={`Carry all ${view.toCarry.length} forward`} disabled={carrying} onPress={() => void carry(view.toCarry)} />}
       </View>}
       {!!problem && <Text accessibilityRole="alert" style={text.error}>{problem}</Text>}
-      <Section title="Intentions and commitments">
-        <EntryList entries={view.plans} empty="Nothing planned for this month. Interests can stay interests; they do not need to become plans." />
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}><Button icon="add" title="Add an intention" onPress={() => add("Intention")} /><Button tone="plain" icon="add" title="Add a commitment" onPress={() => add("Commitment")} /></View>
+      <Section title="What I want to do">
+        <EntryList files={files} entries={view.plans} empty="Nothing planned for this month. A curiosity can stay a curiosity. It does not need to become a plan." />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}><Button icon="add" title="Add something I want to do" onPress={() => add("Intention")} /><Button tone="plain" icon="add" title="Add a commitment" onPress={() => add("Commitment")} /></View>
       </Section>
-      {view.activities.length > 0 && <Section title="Activities and learning"><EntryList entries={view.activities} empty="" /></Section>}
-      <Section title="Achievements"><EntryList entries={view.achievements} empty="Planned or unexpected, anything you are glad you reached belongs here." /><Button tone="plain" icon="add" title="Add an achievement" onPress={() => add("Achievement")} /></Section>
+      {view.activities.length > 0 && <Section title="What I did and learned"><EntryList files={files} entries={view.activities} empty="" /></Section>}
+      <Section title="What I reached"><EntryList files={files} entries={view.achievements} empty="Planned or unexpected, anything you are glad you reached belongs here." /><Button tone="plain" icon="add" title="Add something I reached" onPress={() => add("Achievement")} /></Section>
       <MonthlyReflection month={month} />
       {month <= monthOf(todayKey()) && <Button tone="plain" icon="sparkles-outline" title={`See ${monthLabel(month)} in review`} onPress={() => router.push({ pathname: "/review", params: { period: month } })} />}
     </>}

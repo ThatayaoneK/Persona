@@ -1,3 +1,4 @@
+import { momentLabel } from "../../lib/dates.ts";
 /** The longest name an entry can have. */
 export const maxTitle = 100;
 /** Words that end in a full stop without ending the sentence. */
@@ -26,7 +27,7 @@ type Kept = { name: string; recordedAt: string; mimeType: string };
 export function nameFromKept(kept: Kept[], link: string): string {
   const [first] = kept;
   if (!first) return link.slice(0, maxTitle);
-  const when = new Date(first.recordedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const when = momentLabel(first.recordedAt);
   if (!first.name) return `Voice note, ${when}`;
   return first.mimeType.startsWith("image/") ? `Photo, ${when}` : first.name.slice(0, maxTitle);
 }

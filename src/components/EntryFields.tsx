@@ -3,7 +3,7 @@ import { Button, Choices, DateField } from "@/components/ui";
 import { withProgress, withStatus, type Draft } from "@/features/archive/draft";
 import { namesUsed } from "@/features/archive/filters";
 import { base, palette, text } from "@/lib/theme";
-import { entryStatuses, type ArchiveEntry } from "@/types/entry";
+import { entryStatuses, statusNames, type ArchiveEntry } from "@/types/entry";
 
 type Props = { draft: Draft; onChange: (next: Partial<Draft>) => void };
 
@@ -22,7 +22,7 @@ export function WorkFields({ draft, onChange, entries }: Props & { entries: Arch
 export function StatusFields({ draft, onChange }: Props) {
   return <>
     <Text style={text.label}>Status</Text>
-    <Choices label="Status" values={entryStatuses} selected={draft.status} onSelect={status => onChange(withStatus(draft, status))} />
+    <Choices label="Status" values={entryStatuses} names={statusNames} selected={draft.status} onSelect={status => onChange(withStatus(draft, status))} />
     <Text style={text.label}>Progress percentage</Text>
     <TextInput accessibilityLabel="Progress percentage" value={draft.progress} onChangeText={value => onChange(withProgress(draft, value))} keyboardType="number-pad" inputMode="numeric" style={base.field} />
   </>;
