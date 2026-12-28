@@ -19,7 +19,7 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 | Sync between devices: offline edits, retries, deletions, and a choice when a record changed in two places | `src/services/sync.ts`, `src/features/sync`, `app/sync-review.tsx` | Yes, two browsers on the live project, plus the migration on a local Postgres |
 | Voice notes, photos and files between devices, in a private Supabase bucket | `src/services/sync.ts`, `src/services/supabase.ts` | Yes, two browsers on the live project, with a simulated microphone |
 | Website: opens and works without a connection, installs like an app, moves between tabs, names each tab, warns before closing with unsaved words | `scripts`, `src/lib/offline.web.ts`, `src/components/TabGate.web.tsx`, `app/+html.tsx` | Yes. The main path (saving with a photo, reload, backup, two tabs, offline) runs in Chromium, Firefox and WebKit on every push. The browser's own install prompt was not exercised |
-| Settings: name, light and dark appearance, erase everything, first-run welcome | `src/features/preferences` | Yes |
+| Settings: name, light and dark appearance, erase everything, first-run welcome with sign-up, sign-in or no account | `src/features/preferences` | Yes |
 
 ## Known limits
 - On the web, Persona is used in one tab at a time, because the SQLite browser storage allows a single connection. A second tab offers "Use it here", which moves the archive over unless the first tab has something unsaved.

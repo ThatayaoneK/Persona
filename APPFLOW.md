@@ -1,7 +1,7 @@
 # Persona Application Flows
 
 ## Onboarding
-Welcome → introduction → privacy explanation → account creation/sign-in → preferences → Overview. Keep onboarding short. Local archive mode must not imply that an account exists.
+Welcome → introduction → privacy explanation → account creation/sign-in → preferences → Overview. Keep onboarding short. The first screen offers creating an account, signing in, and starting without one. Account and password links open directly, before the welcome. Local archive mode must not imply that an account exists.
 
 ## Overview
 Show greeting/current date, monthly summary, current activities, recent achievements and reflections, upcoming milestones, and Capture. Avoid productivity scores.

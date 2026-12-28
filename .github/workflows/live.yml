@@ -4,7 +4,7 @@ name: Live website
 on:
   push:
     branches: [Dev]
-    paths: [.github/workflows/live.yml]
+    paths: [.github/workflows/live.yml, e2e/website.mjs]
   workflow_dispatch:
 
 permissions:
@@ -34,4 +34,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      # A push also starts Cloudflare's build. This gives it time to publish before the check.
+      - if: github.event_name == 'push'
+        run: sleep 150
       - run: node e2e/website.mjs ${{ matrix.browser }} https://persona.kekabilet.workers.dev

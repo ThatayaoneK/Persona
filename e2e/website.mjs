@@ -32,8 +32,12 @@ let page;
 const open = async () => { const made = await context.newPage(); made.on("pageerror", error => problems.push(error.message)); return made; };
 try {
   page = await open();
+  step = "reaching sign-up on a first visit";
+  await page.goto(`${site}/account?mode=create`);
+  // A copy built without account settings, as in CI, says so instead of showing the form.
+  await shown(page, "radio", { name: "Create account", checked: true }).or(words(page, /Accounts are not set up/)).first().waitFor();
   await page.goto(site);
-  await shown(page, "button", { name: "Open my archive" }).click();
+  await shown(page, "button", { name: "Start without an account" }).click();
 
   step = "saving an entry with a photo and a link";
   await shown(page, "button", { name: "Capture" }).click();
