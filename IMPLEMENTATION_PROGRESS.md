@@ -12,7 +12,7 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 | Projects and clients, linked entries, and reflections about an entry | `app/entry/[id].tsx`, `src/components/LinkedEntries.tsx` | Yes |
 | In-app reminders: five kinds, preferred time, quiet hours | `src/features/reminders` | Yes |
 | Overview: counts, coming up, in progress, worth remembering | `src/features/overview` | Yes |
-| Wrapped: any year, quarter or month, seven sections, month counts, consent-based sharing | `src/features/wrapped` | Yes |
+| Wrapped for finished years, hidden until one is over, with months, photos, reflections and seven sections; month and quarter reviews from the monthly plan; consent-based sharing | `src/features/wrapped` | Yes |
 | Professional export: five-sheet workbook and PDF from chosen Work records | `src/features/export`, `app/export-work.tsx` | Workbook yes. On the web, PDF uses the browser's print window |
 | Full backup and restore as one ZIP | `app/backup.tsx` | Yes |
 | Account: create, confirm by email, sign in, reset password, sign out, delete | `app/account.tsx`, `app/reset-password.tsx`, `src/services/supabase.ts` | Sign-in, sign-out and deletion on the live project. Creating an account by email and resetting a password only against a local stand-in |

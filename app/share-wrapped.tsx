@@ -14,7 +14,10 @@ import { shareMessage } from "@/services/share";
 export default function ShareWrappedRoute() {
   const back = useBack();
   const params = useLocalSearchParams<{ period?: string }>();
-  const period = periodPattern.test(params.period ?? "") ? params.period! : todayKey().slice(0, 4);
+  const thisYear = todayKey().slice(0, 4);
+  const asked = periodPattern.test(params.period ?? "") ? params.period! : "";
+  // A year is shared as Wrapped, which opens once the year is over.
+  const period = asked && (asked.length > 4 || asked < thisYear) ? asked : String(Number(thisYear) - 1);
   const { entries, loading, error, refresh } = useArchive();
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [withNotes, setWithNotes] = useState(false);
@@ -29,7 +32,7 @@ export default function ShareWrappedRoute() {
       if (done) setResult(done === "copied" ? "Copied. Nothing was posted. Paste it wherever you like." : "Shared.");
     } catch { setResult("This could not be shared. You can select and copy the preview instead."); }
   }
-  return <Page backLabel="Back to Wrapped" onBack={back} eyebrow={period.length === 4 ? `${period} Wrapped` : periodName(period)} title="Share" intro="Your report is private. Choose the records to include, check the preview, and only then share it.">
+  return <Page backLabel="Back" onBack={back} eyebrow={period.length === 4 ? `${period} Wrapped` : periodName(period)} title="Share" intro="Your review is private. Choose the records to include, check the preview, and only then share it.">
     <ArchiveStatus loading={loading} error={error} retry={() => void refresh()} />
     {!loading && !error && <>
       {report.sections.length ? <RecordPicker groups={report.sections} chosen={chosen} onChange={next => { setResult(""); setChosen(next); }} /> : <Text style={text.body}>There are no records for {periodName(period)} to share.</Text>}

@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { IconButton, usePageTitle } from "@/components/ui";
 import { useSync } from "@/features/sync/SyncProvider";
+import { useWrappedYears } from "@/features/wrapped/WrappedYears";
 import { WIDE, palette, serif, themed } from "@/lib/theme";
 import { onWeb } from "@/lib/web";
 import type { Workspace } from "@/types/entry";
@@ -20,6 +21,7 @@ export function AppShell({ screen, children }: PropsWithChildren<{ screen: Scree
   usePageTitle(screen === "Overview" ? "Persona" : screen);
   const router = useRouter();
   const { email, state, counts } = useSync();
+  const hasWrapped = useWrappedYears().length > 0;
   const wide = useWindowDimensions().width >= WIDE;
   const area: Workspace = screen === "Work" ? "Work" : "Personal";
   const capture = () => router.push({ pathname: "/entry/[id]", params: { id: "new", area } });
@@ -30,7 +32,7 @@ export function AppShell({ screen, children }: PropsWithChildren<{ screen: Scree
     {wide && <View role="navigation" aria-label="Main" style={styles.sidebar}>
       {brand}
       <Text style={styles.sideLabel}>YOUR ARCHIVE</Text>
-      {destinations.map(item => <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={item.label} {...onWeb({ "aria-current": screen === item.label ? "page" : undefined })} onPress={() => router.navigate(item.route)} style={[styles.sideItem, screen === item.label && { backgroundColor: palette.wash }]}>
+      {destinations.filter(item => hasWrapped || item.label !== "Wrapped").map(item => <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={item.label} {...onWeb({ "aria-current": screen === item.label ? "page" : undefined })} onPress={() => router.navigate(item.route)} style={[styles.sideItem, screen === item.label && { backgroundColor: palette.wash }]}>
         <Ionicons name={item.icon} size={18} color={screen === item.label ? palette.green : palette.muted} /><Text style={[styles.sideText, screen === item.label && { color: palette.green }]}>{item.label}</Text>
       </Pressable>)}
       <View style={{ flex: 1 }} />

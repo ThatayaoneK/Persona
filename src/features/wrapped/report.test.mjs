@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildReport, isInPeriod, monthsIn, periodName, quarterOf, shareText, yearsWithRecords } from "./report.ts";
+import { buildReport, finishedYears, highlights, isInPeriod, monthsIn, periodName, quarterOf, shareText } from "./report.ts";
 const make = (id, over) => ({ id, title: id, note: "", area: "Personal", kind: "Activity", status: "Completed", progress: 0, date: "2026-03-04", updatedAt: "", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], ...over });
 
 test("an entry counts in every year it touches", () => {
@@ -16,7 +16,16 @@ test("every record lands in one section and counts match", () => {
   assert.equal(report.months[2].count, 9);
   assert.deepEqual(report.reflections, [{ month: "2026-02", note: "Feb" }]);
 });
-test("years come from records and never run ahead of today", () => assert.deepEqual(yearsWithRecords([make("a", { date: "2024-01-01" }), make("b", { date: "2030-01-01" })], [], "2026"), ["2026", "2024"]));
+test("a year gets a Wrapped only once it is over", () => {
+  assert.deepEqual(finishedYears(["2024", "2026", "2030", "2025"], "2026"), ["2025", "2024"]);
+  assert.deepEqual(finishedYears(["2026"], "2026"), []);
+  assert.deepEqual(finishedYears(["2026"], "2027"), ["2026"]);
+});
+test("highlights describe the period and name the earliest busiest month", () => {
+  const all = [make("a", { date: "2026-02-01" }), make("b", { date: "2026-05-01" }), make("c", { date: "2025-12-01", completedDate: "2026-01-02" })];
+  assert.deepEqual(highlights(buildReport(all, [], "2026")), { moments: 3, months: 2, busiest: { month: "2026-02", count: 1 } });
+  assert.deepEqual(highlights(buildReport([], [], "2026")), { moments: 0, months: 0, busiest: null });
+});
 test("sharing includes only what was chosen", () => {
   const report = buildReport([make("win", { kind: "Achievement", note: "private" }), make("trip")], [], "2026");
   assert.equal(shareText(report, new Set(["win"]), false), "My 2026 in review\n\nAchievements\n• win");

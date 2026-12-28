@@ -48,7 +48,7 @@ Acceptance means verified behavior, not a rendered screen. Cloud work waits for 
 - Acceptance: counts match stored data; date order is correct; empty/loading/error/offline states are accurate.
 
 ## Phase 9 — Wrapped and exports
-**Depends on:** Phases 1, 2, 4, and 6. **Status:** annual Wrapped, monthly and quarterly reports, professional export, and full backup done.
+**Depends on:** Phases 1, 2, 4, and 6. **Status:** annual Wrapped (hidden until the year is over, as Faith asked on 2026-12-28), monthly and quarterly reviews, professional export, and full backup done.
 - Private annual Wrapped and later monthly/quarterly reports; professional workbook (five named sheets) and readable PDF; full JSON/CSV/PDF/ZIP archive export with attachments and history; explicit sharing/export selection.
 - Acceptance: calculations match records; output opens and is understandable; selection is reviewed; no automatic sharing; export history is truthful.
 

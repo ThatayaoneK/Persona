@@ -22,7 +22,9 @@ Choose month → create intentions/commitments → update progress → mid-month
 Chronological archive → search and combined filters → detail → historical updates and evidence.
 
 ## Wrapped
-Choose year, quarter or month → review report sections → select records and sections → preview → keep private, share, or export with explicit consent.
+Wrapped covers finished years only. Until a year with records is over, it is absent from the menu, and its address says when it opens. In January, Overview announces the new one. Months and quarters are looked back on from the monthly plan, at any time.
+
+Choose a finished year → review its months, pictures, words and records → select records and sections → preview → keep private, share, or export with explicit consent.
 
 ## Settings
 Account, privacy, reminders, appearance, data exports, and about. Do not expose unimplemented controls as active.

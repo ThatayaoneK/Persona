@@ -53,6 +53,7 @@ export default function MonthlyPlanRoute() {
       {view.activities.length > 0 && <Section title="Activities and learning"><EntryList entries={view.activities} empty="" /></Section>}
       <Section title="Achievements"><EntryList entries={view.achievements} empty="Planned or unexpected, anything you are glad you reached belongs here." /><Button tone="plain" icon="add" title="Add an achievement" onPress={() => add("Achievement")} /></Section>
       <MonthlyReflection month={month} />
+      {month <= monthOf(todayKey()) && <Button tone="plain" icon="sparkles-outline" title={`See ${monthLabel(month)} in review`} onPress={() => router.push({ pathname: "/review", params: { period: month } })} />}
     </>}
   </Page>;
 }

@@ -225,6 +225,15 @@ export async function countMissingAudio(db: ArchiveDatabase): Promise<number> {
 export async function countFiles(db: ArchiveDatabase): Promise<ReadonlyMap<string, number>> {
   return new Map((await db.getAllAsync<{ id: string; n: number }>("SELECT entry_id AS id, count(*) AS n FROM voice_entries GROUP BY entry_id")).map(row => [row.id, row.n]));
 }
+export type EntryPhoto = VoiceNote & { entryId: string };
+/** Every photo that is here, oldest first, without its content. */
+export async function listPhotos(db: ArchiveDatabase): Promise<EntryPhoto[]> {
+  return db.getAllAsync<EntryPhoto>("SELECT v.id, v.entry_id AS entryId, v.name, v.recorded_at AS recordedAt, v.duration_ms AS durationMs, v.mime_type AS mimeType FROM voice_entries v JOIN entries e ON e.id = v.entry_id WHERE v.mime_type LIKE 'image/%' AND length(v.audio) > 0 ORDER BY e.date, v.recorded_at");
+}
+/** Years in which something happened, finished or was reflected on. */
+export async function listRecordYears(db: ArchiveDatabase): Promise<string[]> {
+  return (await db.getAllAsync<{ year: string }>("SELECT substr(date, 1, 4) AS year FROM entries UNION SELECT substr(completed_date, 1, 4) FROM entries WHERE completed_date <> '' UNION SELECT substr(month, 1, 4) FROM monthly_reflections WHERE note <> ''")).map(row => row.year);
+}
 /** Recordings and files kept with an entry, without their content, which can be large. */
 export async function listVoiceNotes(db: ArchiveDatabase, entryId: string): Promise<VoiceNote[]> {
   return db.getAllAsync<VoiceNote>("SELECT id, name, recorded_at AS recordedAt, duration_ms AS durationMs, mime_type AS mimeType FROM voice_entries WHERE entry_id = ? ORDER BY recorded_at", entryId);

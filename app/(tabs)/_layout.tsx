@@ -2,9 +2,12 @@ import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { WrappedYearsProvider, useWrappedYears } from "@/features/wrapped/WrappedYears";
 import { WIDE, palette } from "@/lib/theme";
 const icons = { index: "grid-outline", personal: "heart-outline", work: "briefcase-outline", timeline: "time-outline", wrapped: "sparkles-outline" } as const;
-export default function TabLayout() {
+export default function TabLayout() { return <WrappedYearsProvider><MainTabs /></WrappedYearsProvider>; }
+function MainTabs() {
+  const hasWrapped = useWrappedYears().length > 0;
   const { width } = useWindowDimensions();
   const desktop = width >= WIDE;
   const { bottom } = useSafeAreaInsets();
@@ -13,6 +16,6 @@ export default function TabLayout() {
     <Tabs.Screen name="personal" options={{ title: "Personal" }} />
     <Tabs.Screen name="work" options={{ title: "Work" }} />
     <Tabs.Screen name="timeline" options={{ title: "Timeline" }} />
-    <Tabs.Screen name="wrapped" options={{ title: "Wrapped" }} />
+    <Tabs.Screen name="wrapped" options={{ title: "Wrapped", ...(hasWrapped ? {} : { href: null }) }} />
   </Tabs>;
 }

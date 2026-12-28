@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ChangedElsewhereError, carryForward, deleteEntry, eraseEverything, exportArchive, getEntry, getMonthlyReflection, getSetting, getVoiceAudio, initializeDatabase, listEntries, listVoiceNotes, restoreArchive, saveEntry, saveMonthlyReflection, setSetting } from "./database.ts";
+import { ChangedElsewhereError, carryForward, deleteEntry, eraseEverything, exportArchive, getEntry, getMonthlyReflection, getSetting, getVoiceAudio, initializeDatabase, listEntries, listPhotos, listRecordYears, listVoiceNotes, restoreArchive, saveEntry, saveMonthlyReflection, setSetting } from "./database.ts";
 import { openTestDatabase } from "./testDatabase.mjs";
 
 const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], ...over });
@@ -134,4 +134,14 @@ test("an entry or reflection changed in another tab is reported before anything 
   assert.equal((await getMonthlyReflection(db, "2026-03")).note, "One");
   await saveMonthlyReflection(db, "2026-03", "Two", "One");
   assert.equal((await getMonthlyReflection(db, "2026-03")).note, "Two");
+});
+
+test("years and photos are found for looking back", async () => {
+  const db = await open();
+  const file = (id, mimeType, audio = new Uint8Array([1])) => ({ id, name: id, recordedAt: "2026-03-04T10:00:00.000Z", durationMs: 0, mimeType, audio });
+  await saveEntry(db, entry({ date: "2025-12-30", completedDate: "2026-01-02" }), [], { added: [file("p", "image/png"), file("d", "application/pdf"), file("missing", "image/png", new Uint8Array())], removedIds: [] });
+  await saveMonthlyReflection(db, "2024-05", "Quiet");
+  await saveMonthlyReflection(db, "2023-05", "");
+  assert.deepEqual((await listRecordYears(db)).sort(), ["2024", "2025", "2026"]);
+  assert.deepEqual((await listPhotos(db)).map(photo => [photo.id, photo.entryId]), [["p", "a"]]);
 });

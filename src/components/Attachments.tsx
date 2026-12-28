@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Image, Platform, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useDatabase } from "@/features/archive/DatabaseProvider";
 import { Button, IconButton } from "@/components/ui";
+import { usePhoto } from "@/hooks/usePhoto";
 import { newId } from "@/lib/ids";
 import { base, palette, text } from "@/lib/theme";
 import { getVoiceAudio } from "@/services/database";
-import { fileSize, giveFile, maxFileSize, openFile, pickFiles } from "@/services/files";
+import { fileSize, giveFile, maxFileSize, pickFiles } from "@/services/files";
 import type { VoiceNote, VoiceRecording } from "@/types/entry";
 
 type Props = { files: (VoiceNote | VoiceRecording)[]; onAdd: (files: VoiceRecording[]) => void; onRemove: (id: string) => void };
@@ -37,26 +38,9 @@ export function Attachments({ files, onAdd, onRemove }: Props) {
 
 function FileRow({ file, onRemove }: { file: VoiceNote | VoiceRecording; onRemove: () => void }) {
   const db = useDatabase();
-  const [photo, setPhoto] = useState("");
+  const { uri: photo, failed } = usePhoto(file);
   const [message, setMessage] = useState("");
   const isPhoto = file.mimeType.startsWith("image/");
-  useEffect(() => {
-    if (!isPhoto) return;
-    let stopped = false;
-    let release: (() => void) | undefined;
-    void (async () => {
-      try {
-        const data = "audio" in file ? file.audio : await getVoiceAudio(db, file.id);
-        if (!data?.length || stopped) return;
-        const opened = await openFile(file.id, file.name, data, file.mimeType);
-        if (stopped) { opened.release(); return; }
-        release = opened.release;
-        setPhoto(opened.uri);
-      } catch { /* The row still offers to save the file. */ }
-    })();
-    return () => { stopped = true; release?.(); };
-    // A file never changes once it is added.
-  }, [db, file.id, isPhoto]);
   async function save() {
     setMessage("");
     try {
@@ -67,7 +51,7 @@ function FileRow({ file, onRemove }: { file: VoiceNote | VoiceRecording; onRemov
     } catch { setMessage("This file could not be opened."); }
   }
   return <View style={[base.card, { overflow: "hidden", borderRadius: 14 }]}>
-    {!!photo && <Image accessibilityLabel={`Photo: ${file.name}`} source={{ uri: photo }} onError={() => setPhoto("")} resizeMode="contain" style={{ width: "100%", height: 240, backgroundColor: palette.wash }} />}
+    {!!photo && <Image accessibilityLabel={`Photo: ${file.name}`} source={{ uri: photo }} onError={failed} resizeMode="contain" style={{ width: "100%", height: 240, backgroundColor: palette.wash }} />}
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 10 }}>
       {!photo && <Ionicons name={isPhoto ? "image-outline" : "document-outline"} size={20} color={palette.green} />}
       <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={2} style={text.label}>{file.name}</Text>{!!message && <Text accessibilityRole="alert" style={text.small}>{message}</Text>}</View>

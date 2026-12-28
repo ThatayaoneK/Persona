@@ -65,6 +65,9 @@ try {
   await shown(page, "img", { name: "Photo: icon-192.png" }).waitFor();
   await words(page, "example.com/page").waitFor();
 
+  step = "keeping Wrapped out of sight until a year is over";
+  if (await page.getByRole("tab", { name: "Wrapped" }).filter({ visible: true }).count()) throw new Error("Wrapped is showing already.");
+
   step = "making a backup";
   await page.goto(`${site}/backup`);
   const [download] = await Promise.all([page.waitForEvent("download"), shown(page, "button", { name: "Export everything" }).click()]);
@@ -102,7 +105,7 @@ try {
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     if (online) await context.setOffline(true);
     else { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
-    await page.goto(`${site}/wrapped`);
+    await page.goto(`${site}/review`);
     await words(page, "First moment").waitFor();
     await drawn(page);
     await page.goto(`${site}/entry/new`);

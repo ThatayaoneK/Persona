@@ -7,6 +7,7 @@ import { Button, Section } from "@/components/ui";
 import { summarise } from "@/features/overview/summary";
 import { usePreferences } from "@/features/preferences/Preferences";
 import { ReminderCards } from "@/features/reminders/ReminderCards";
+import { useWrappedYears } from "@/features/wrapped/WrappedYears";
 import { useArchive } from "@/hooks/useArchive";
 import { useNow } from "@/hooks/useNow";
 import { longDate, monthLabel, monthOf, toDateKey } from "@/lib/dates";
@@ -26,11 +27,15 @@ export function OverviewScreen() {
     { label: "In progress", count: entries.filter(entry => entry.status === "In progress").length, show: "inProgress" },
     { label: "Milestones", count: entries.filter(entry => entry.kind === "Achievement" && entry.status === "Completed").length, show: "achievements" },
   ] as const;
+  // Mentioned through January, while the year is fresh. After that it is found in the menu.
+  const lastYear = String(Number(today.slice(0, 4)) - 1);
+  const wrapped = useWrappedYears().includes(lastYear) && month.endsWith("-01");
   const summary = summarise(entries, today);
   return <AppShell screen="Overview">
     <View style={styles.hero}><Text style={text.eyebrow}>{longDate(today)}</Text><Text accessibilityRole="header" style={text.title}>{name ? "Welcome back, " : "Welcome to "}<Text style={{ color: palette.green, fontStyle: "italic" }}>{name || "Persona"}.</Text></Text><Text style={text.body}>A quiet space for the moments, goals, and little things that make up your life.</Text></View>
     <ArchiveStatus loading={loading} error={error} retry={() => void refresh()} />
     {!loading && !error && <>
+      {wrapped && <View style={[styles.month, { marginTop: 0 }]}><Text style={[text.eyebrow, { color: palette.onDeepMuted }]}>Your year in review</Text><Text style={styles.monthTitle}>Your {lastYear} Wrapped is ready</Text><Button tone="plain" title="Open Wrapped" onPress={() => router.navigate("/(tabs)/wrapped")} /></View>}
       <ReminderCards entries={entries} now={now} />
       <Section title="At a glance"><View style={{ flexDirection: "row", gap: 8 }}>{stats.map(item => <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={`${item.count} ${item.label}. Show in timeline`} onPress={() => showTimeline(item.show)} style={[base.card, styles.stat]}><Text style={styles.number}>{item.count}</Text><Text style={text.small}>{item.label}</Text></Pressable>)}</View></Section>
       {summary.upcoming.length > 0 && <Section title="Coming up"><EntryList entries={summary.upcoming} dateFor={entry => entry.targetDate} empty="" /></Section>}

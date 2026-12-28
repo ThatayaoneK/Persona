@@ -9,7 +9,7 @@ import { base, palette, text } from "@/lib/theme";
 type Point = { icon: IconName; title: string; detail: string };
 const points: Point[] = [
   { icon: "leaf-outline", title: "Document your life", detail: "Use Capture to keep what you do, learn, reach and notice. It is not a task list, and nothing here is ever overdue." },
-  { icon: "sparkles-outline", title: "Look back", detail: "Plan and reflect each month, and see your months and years come together in Wrapped." },
+  { icon: "sparkles-outline", title: "Look back", detail: "Plan and reflect each month. When a year is over, Wrapped brings it back to you." },
 ];
 const kept: Record<"account" | "alone", Point> = {
   account: { icon: "cloud-done-outline", title: "Private, and saved to your account", detail: "Sign in on any device or browser to find your archive there. Nothing is shared unless you choose to share it." },

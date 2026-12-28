@@ -28,10 +28,10 @@ export function isInPeriod(entry: ArchiveEntry, period: string): boolean {
   if ([entry.date, entry.completedDate, ...entry.plannedMonths].some(inside)) return true;
   return !!entry.targetDate && monthOf(entry.startDate || entry.date) <= last && first <= monthOf(entry.targetDate);
 }
-export function yearsWithRecords(entries: ArchiveEntry[], notes: MonthlyNote[], currentYear: string): string[] {
-  const years = new Set([currentYear, ...entries.flatMap(entry => [entry.date, entry.completedDate].filter(Boolean).map(date => date.slice(0, 4))), ...notes.filter(item => item.note).map(item => item.month.slice(0, 4))]);
-  return [...years].filter(year => year <= currentYear).sort().reverse();
-}
+/** The years that have a Wrapped: those that are over, newest first. */
+export const finishedYears = (recorded: string[], currentYear: string) => [...new Set(recorded)].filter(year => year < currentYear).sort().reverse();
+export const isUnfinished = (period: string, thisMonth: string) => monthsIn(period).at(-1)! >= thisMonth;
+export const countLabel = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
 export function buildReport(all: ArchiveEntry[], notes: MonthlyNote[], period: string): Report {
   const covered = monthsIn(period);
   const entries = all.filter(entry => isInPeriod(entry, period));
@@ -47,6 +47,11 @@ export function buildReport(all: ArchiveEntry[], notes: MonthlyNote[], period: s
   ];
   const months = covered.map(month => ({ month, count: entries.filter(entry => entry.date.startsWith(month)).length }));
   return { period, entries, sections: sections.filter(section => section.entries.length), reflections: notes.filter(item => covered.includes(item.month) && item.note).sort((a, b) => a.month.localeCompare(b.month)), months };
+}
+/** A few plain facts about a period. The busiest month is the earliest one when several hold as much. */
+export function highlights(report: Report): { moments: number; months: number; busiest: { month: string; count: number } | null } {
+  const active = report.months.filter(item => item.count);
+  return { moments: report.entries.length, months: active.length, busiest: active.reduce<{ month: string; count: number } | null>((most, item) => most && most.count >= item.count ? most : item, null) };
 }
 /** The text that will be shared: only the chosen records, and no notes unless they were asked for. */
 export function shareText(report: Report, chosen: ReadonlySet<string>, withNotes: boolean): string {
