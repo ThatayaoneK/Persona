@@ -10,8 +10,9 @@ import { groupFor } from "@/features/archive/groups";
 import { useArchive } from "@/hooks/useArchive";
 import { monthLabel, monthNames } from "@/lib/dates";
 import { base, palette, serif, text, themed } from "@/lib/theme";
-import { entryKinds, entryStatuses, kindNames, statusNames, type Workspace } from "@/types/entry";
+import { entryKinds, entryStatuses, kindNames, statusNames, unsortedName, type Workspace } from "@/types/entry";
 
+const typeNames = { All: "All", ...kindNames, Unsorted: unsortedName };
 const allProjects = "All projects";
 const anyTime = "Any time";
 /** Long lists are drawn a part at a time, so a large archive stays quick to open and search. */
@@ -44,7 +45,7 @@ export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timel
   const projects = namesUsed(inScope, "project");
   const active = [
     filters.area !== "All" && { label: filters.area, off: { area: "All" } },
-    filters.kind !== "All" && { label: kindNames[filters.kind], off: { kind: "All" } }, filters.status !== "All" && { label: statusNames[filters.status], off: { status: "All" } },
+    filters.kind !== "All" && { label: typeNames[filters.kind], off: { kind: "All" } }, filters.status !== "All" && { label: statusNames[filters.status], off: { status: "All" } },
     filters.project && { label: filters.project, off: { project: "" } },
   ].filter(item => !!item) as { label: string; off: Partial<Filters> }[];
   const filtering = active.length > 0 || !!filters.time || !!filters.query.trim();
@@ -80,7 +81,7 @@ export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timel
     {panel === "time" && <TimeChoices months={[...inScope.map(entry => entry.date.slice(0, 7)), ...notes.map(item => item.month)]} time={filters.time} onChange={time => { change({ time }); if (time.length !== 4) setPanel(""); }} />}
     {panel === "filters" && <View style={[base.card, { padding: 14, gap: 10 }]}>
       {!area && <><Text style={text.label}>Area</Text><Choices label="Area" values={["All", "Personal", "Work"]} selected={filters.area} onSelect={value => change({ area: value })} /></>}
-      <Text style={text.label}>Type</Text><Choices label="Type" values={["All", ...entryKinds]} names={{ All: "All", ...kindNames }} selected={filters.kind} onSelect={value => change({ kind: value })} />
+      <Text style={text.label}>Type</Text><Choices label="Type" values={["All", ...entryKinds, ...(inScope.some(entry => entry.extra.unsorted) || filters.kind === "Unsorted" ? ["Unsorted" as const] : [])]} names={typeNames} selected={filters.kind} onSelect={value => change({ kind: value })} />
       <Text style={text.label}>Status</Text><Choices label="Status" values={["All", ...entryStatuses]} names={{ All: "All", ...statusNames }} selected={filters.status} onSelect={value => change({ status: value })} />
       {projects.length > 0 && <><Text style={text.label}>Project</Text><Choices label="Project" values={[allProjects, ...projects]} selected={filters.project || allProjects} onSelect={value => change({ project: value === allProjects ? "" : value })} /></>}
       <Button title={empty ? "Nothing matches" : `Show ${visible.length} ${visible.length === 1 ? "entry" : "entries"}`} disabled={empty} onPress={() => setPanel("")} />

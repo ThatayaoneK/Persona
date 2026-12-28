@@ -5,7 +5,7 @@ import { EntryEditor } from "@/components/EntryEditor";
 import { Button, Confirm, Page } from "@/components/ui";
 import type { EntryFields as SavedFields } from "@/features/archive/changes";
 import { useDatabase } from "@/features/archive/DatabaseProvider";
-import { toFields, type Draft } from "@/features/archive/draft";
+import { startingStatus, toFields, type Draft } from "@/features/archive/draft";
 import { linkLabel } from "@/features/archive/links";
 import { validateEntryDraft } from "@/features/archive/validation";
 import { maxTitle, nameFromKept, nameFromWords } from "@/features/capture/naming";
@@ -24,14 +24,13 @@ import { entryKinds, kindNames, noDetails, statusNames, type EntryKind, type Voi
 const questions: Partial<Record<EntryKind, string>> = {
   Achievement: "What did you reach?", Reflection: "What did you notice?", Intention: "What would you like to do?", Commitment: "What are you committing to?",
 };
-/** Something that already happened is done. Something ahead, or something to be done over time, is not. */
-function startingStatus(kind: EntryKind, date: string): Pick<Draft, "status" | "progress"> {
-  const done = kind === "Reflection" || ((kind === "Achievement" || kind === "Activity" || kind === "Learning") && date <= todayKey());
-  return done ? { status: "Completed", progress: "100" } : { status: "Planned", progress: "0" };
-}
+const usualStatus = ({ kind, date, extra }: Pick<Draft, "kind" | "date" | "extra">) => {
+  const { status, progress } = startingStatus(kind, date, extra.unsorted);
+  return { status, progress: String(progress) };
+};
 function blankDraft(area: string | undefined, kind: EntryKind, about?: string): Draft {
   const date = todayKey();
-  return { ...noDetails, related: about ? [about] : [], link: "", title: "", note: "", area: area === "Work" ? "Work" : "Personal", kind, ...startingStatus(kind, date), date, startDate: "", targetDate: "", completedDate: "" };
+  return { ...noDetails, related: about ? [about] : [], link: "", title: "", note: "", area: area === "Work" ? "Work" : "Personal", kind, ...usualStatus({ kind, date, extra: {} }), date, startDate: "", targetDate: "", completedDate: "" };
 }
 
 type Props = { area?: string; kind?: string; month?: string; about?: string; onAnother: () => void };
@@ -64,10 +63,10 @@ export function CaptureScreen({ area, kind: asked, month, about, onAnother }: Pr
   const remove = (id: string) => setAdded(now => now.filter(item => item.id !== id));
   const add = (items: VoiceRecording[]) => { setError(""); setAdded(now => [...now, ...items]); };
   /** Follows the type and the day, until a status is chosen. */
-  function place(next: Partial<Pick<Draft, "kind" | "date">>) {
-    const usual = startingStatus(draft.kind, draft.date);
+  function place(next: Partial<Pick<Draft, "kind" | "date" | "extra">>) {
+    const usual = usualStatus(draft);
     const chosen = draft.status !== usual.status || draft.progress !== usual.progress;
-    change(chosen ? next : { ...next, ...startingStatus(next.kind ?? draft.kind, next.date ?? draft.date) });
+    change(chosen ? next : { ...next, ...usualStatus({ ...draft, ...next }) });
   }
   function named(fields: SavedFields): SavedFields {
     if (fields.title) return fields;
@@ -82,7 +81,7 @@ export function CaptureScreen({ area, kind: asked, month, about, onAnother }: Pr
     setSaving(true); setError("");
     const id = newId();
     try {
-      await saveEntry(db, { ...fields, id, updatedAt: new Date().toISOString(), history: [], plannedMonths: month && /^\d{4}-\d{2}$/.test(month) ? [month] : [] }, [{ id: newId(), date: todayKey(), text: `Added as “${kindNames[fields.kind]}” · ${statusNames[fields.status]}` }], { added, removedIds: [] });
+      await saveEntry(db, { ...fields, id, updatedAt: new Date().toISOString(), history: [], plannedMonths: month && /^\d{4}-\d{2}$/.test(month) ? [month] : [] }, [{ id: newId(), date: todayKey(), text: fields.extra.unsorted ? "Added, not sorted yet" : `Added as “${kindNames[fields.kind]}” · ${statusNames[fields.status]}` }], { added, removedIds: [] });
       keptDraft.forget();
       keepStorage();
       setSaved({ id, title: fields.title, date: fields.date });

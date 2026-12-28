@@ -1,9 +1,9 @@
-import { kindNames, statusNames, type ArchiveEntry } from "../../types/entry.ts";
+import { kindOf, statusNames, type ArchiveEntry } from "../../types/entry.ts";
 
 export type EntryFields = Omit<ArchiveEntry, "id" | "history" | "updatedAt" | "plannedMonths">;
 
 /** Tells what Persona noted by itself in a history from what the person wrote there. */
-export const isAutomatic = (text: string) => /^(Added( as “.*)?|(Added|Removed) \d+ (voice note|file|link|linked entr).*|Updated notes( · .*)?|Carried forward from .*|(Title|Workspace|Type|Status|Progress|Date|Start date|Target date|Project|Client): .* → .*)$/s.test(text);
+export const isAutomatic = (text: string) => /^(Added( as “.*|, not sorted yet)?|(Added|Removed) \d+ (voice note|file|link|linked entr).*|Updated notes( · .*)?|Carried forward from .*|(Title|Workspace|Type|Status|Progress|Date|Start date|Target date|Project|Client): .* → .*)$/s.test(text);
 
 /** Describes an edit for the entry's history. Empty when nothing changed. */
 export function describeChanges(before: EntryFields, after: EntryFields): string {
@@ -11,7 +11,7 @@ export function describeChanges(before: EntryFields, after: EntryFields): string
   if (before.title !== after.title) changes.push(`Title: ${before.title} → ${after.title}`);
   if (before.note !== after.note) changes.push("Updated notes");
   if (before.area !== after.area) changes.push(`Workspace: ${before.area} → ${after.area}`);
-  if (before.kind !== after.kind) changes.push(`Type: ${kindNames[before.kind]} → ${kindNames[after.kind]}`);
+  if (kindOf(before) !== kindOf(after)) changes.push(`Type: ${kindOf(before)} → ${kindOf(after)}`);
   if (before.status !== after.status) changes.push(`Status: ${statusNames[before.status]} → ${statusNames[after.status]}`);
   if (before.progress !== after.progress) changes.push(`Progress: ${before.progress}% → ${after.progress}%`);
   if (before.date !== after.date) changes.push(`Date: ${before.date} → ${after.date}`);

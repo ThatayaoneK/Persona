@@ -8,7 +8,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { readBackup, writeBackup } from "./backup.ts";
 import { professionalDocument } from "./document.ts";
 import { makeWorkbook, professionalSheets } from "./workbook.ts";
-const make = (id, over) => ({ id, title: id, note: "", area: "Work", kind: "Activity", status: "Completed", progress: 100, date: "2026-03-04", updatedAt: "now", history: [{ id: `${id}-h`, date: "2026-03-04", text: "Added" }], startDate: "", targetDate: "", completedDate: "", plannedMonths: ["2026-03"], project: "", client: "", links: [], related: [], ...over });
+const make = (id, over) => ({ id, title: id, note: "", area: "Work", kind: "Activity", status: "Completed", progress: 100, date: "2026-03-04", updatedAt: "now", history: [{ id: `${id}-h`, date: "2026-03-04", text: "Added" }], startDate: "", targetDate: "", completedDate: "", plannedMonths: ["2026-03"], project: "", client: "", links: [], related: [], extra: {}, ...over });
 
 /** The backup as one piece, and any bytes as a file that is read in parts. */
 async function makeBackup(archive, exportedAt) { const pieces = []; await writeBackup(archive, exportedAt, piece => { pieces.push(piece.slice()); }); return new Uint8Array(Buffer.concat(pieces)); }

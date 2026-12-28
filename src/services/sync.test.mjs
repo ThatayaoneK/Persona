@@ -7,7 +7,7 @@ import { keepBackup, openTestDatabase } from "./testDatabase.mjs";
 
 const sam = "00000000-0000-4000-8000-000000000001";
 const alex = "00000000-0000-4000-8000-000000000002";
-const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], ...over });
+const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], extra: {}, ...over });
 const added = id => [{ id, date: "2026-03-04", text: `Update ${id}` }];
 const voice = (id = "v") => ({ id, name: "", recordedAt: "2026-03-04T10:00:00.000Z", durationMs: 1200, mimeType: "audio/webm", audio: new Uint8Array([1, 2, 3]) });
 const none = { added: [], removedIds: [] };
@@ -359,8 +359,8 @@ test("different links on two devices wait for a choice, and deleting leaves no d
   await resolveConflict(laptop.db, conflict, "theirs");
   assert.deepEqual((await getEntry(laptop.db, "a")).links, ["https://example.com/b"]);
   await laptop.sync(); await deleteEntry(laptop.db, "a"); await laptop.sync();
-  const { rows: [row] } = await accounts.pg.query("SELECT project, client, links, related FROM public.entries");
-  assert.deepEqual(row, { project: "", client: "", links: [], related: [] });
+  const { rows: [row] } = await accounts.pg.query("SELECT project, client, links, related, extra FROM public.entries");
+  assert.deepEqual(row, { project: "", client: "", links: [], related: [], extra: {} });
 });
 test("a file keeps its name on another device", async () => {
   const { phone, laptop } = await pair();

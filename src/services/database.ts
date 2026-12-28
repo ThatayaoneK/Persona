@@ -1,10 +1,10 @@
 import type { ArchiveDatabase } from "@/types/database";
 import type { Backup, Reflection } from "@/features/export/backup";
 import type { EntryChange, ReflectionChange } from "@/types/sync";
-import type { ArchiveEntry, HistoryItem, KeptFile, VoiceNote, VoiceRecording } from "@/types/entry";
+import { tidyExtra, type ArchiveEntry, type EntryExtra, type HistoryItem, type KeptFile, type VoiceNote, type VoiceRecording } from "../types/entry.ts";
 
 export type MonthlyReflection = { id: string; month: string; note: string; updatedAt: string };
-type EntryRow = Omit<ArchiveEntry, "history" | "updatedAt" | "startDate" | "targetDate" | "completedDate" | "plannedMonths" | "links" | "related"> & { links: string; related: string; updated_at: string; start_date: string; target_date: string; completed_date: string };
+type EntryRow = Omit<ArchiveEntry, "history" | "updatedAt" | "startDate" | "targetDate" | "completedDate" | "plannedMonths" | "links" | "related" | "extra"> & { links: string; related: string; extra: string; updated_at: string; start_date: string; target_date: string; completed_date: string };
 
 /** Each step runs once, in order. Never edit a released step: add a new one, so existing archives upgrade in place. */
 export const migrations = [
@@ -59,6 +59,8 @@ export const migrations = [
    ALTER TABLE entries ADD COLUMN links TEXT NOT NULL DEFAULT '[]';
    ALTER TABLE entries ADD COLUMN related TEXT NOT NULL DEFAULT '[]';
    ALTER TABLE voice_entries ADD COLUMN name TEXT NOT NULL DEFAULT '';`,
+  // extra is a JSON object with what is only true of some entries.
+  "ALTER TABLE entries ADD COLUMN extra TEXT NOT NULL DEFAULT '{}';",
 ];
 /** A fresh change_id, made by SQLite. */
 export const newChange = "lower(hex(randomblob(16)))";
@@ -108,9 +110,9 @@ export async function initializeDatabase(db: ArchiveDatabase, latest = migration
   }
 }
 
-const entryColumns = "id, title, note, area, kind, status, progress, date, updated_at, start_date, target_date, completed_date, project, client, links, related";
-function toEntry({ links, related, updated_at, start_date, target_date, completed_date, ...row }: EntryRow, history: HistoryItem[], plannedMonths: string[]): ArchiveEntry {
-  return { ...row, links: JSON.parse(links) as string[], related: JSON.parse(related) as string[], updatedAt: updated_at, startDate: start_date, targetDate: target_date, completedDate: completed_date, history, plannedMonths };
+const entryColumns = "id, title, note, area, kind, status, progress, date, updated_at, start_date, target_date, completed_date, project, client, links, related, extra";
+function toEntry({ links, related, extra, updated_at, start_date, target_date, completed_date, ...row }: EntryRow, history: HistoryItem[], plannedMonths: string[]): ArchiveEntry {
+  return { ...row, links: JSON.parse(links) as string[], related: JSON.parse(related) as string[], extra: tidyExtra(JSON.parse(extra) as EntryExtra), updatedAt: updated_at, startDate: start_date, targetDate: target_date, completedDate: completed_date, history, plannedMonths };
 }
 function groupBy<T, V>(items: T[], key: (item: T) => string, value: (item: T) => V): Map<string, V[]> {
   const groups = new Map<string, V[]>();
@@ -169,15 +171,15 @@ export async function readEntryChange(db: ArchiveDatabase, id: string): Promise<
 export async function writeEntry(db: ArchiveDatabase, entry: ArchiveEntry, updates: HistoryItem[], voice: VoiceChanges) {
   await db.runAsync(
     `INSERT INTO entries (${entryColumns}, sync_state, change_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local_only', ${newChange})
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local_only', ${newChange})
      ON CONFLICT(id) DO UPDATE SET title=excluded.title, note=excluded.note, area=excluded.area,
      kind=excluded.kind, status=excluded.status, progress=excluded.progress, date=excluded.date,
      updated_at=excluded.updated_at, start_date=excluded.start_date, target_date=excluded.target_date,
      completed_date=excluded.completed_date, project=excluded.project, client=excluded.client,
-     links=excluded.links, related=excluded.related, sync_state='local_only', change_id=excluded.change_id`,
+     links=excluded.links, related=excluded.related, extra=excluded.extra, sync_state='local_only', change_id=excluded.change_id`,
     entry.id, entry.title, entry.note, entry.area, entry.kind, entry.status,
     entry.progress, entry.date, entry.updatedAt, entry.startDate, entry.targetDate, entry.completedDate,
-    entry.project, entry.client, JSON.stringify(entry.links), JSON.stringify(entry.related),
+    entry.project, entry.client, JSON.stringify(entry.links), JSON.stringify(entry.related), JSON.stringify(tidyExtra(entry.extra)),
   );
   // An entry brought back after it was deleted continues from the deleted version.
   await db.runAsync("UPDATE entries SET (server_version, sent_id) = (SELECT server_version, sent_id FROM deleted_entries d WHERE d.id = entries.id) WHERE id = ? AND id IN (SELECT id FROM deleted_entries)", entry.id);

@@ -14,7 +14,7 @@ const extension = (mimeType: string) => mimeType.includes("mp4") ? "m4a" : mimeT
 function csv(entries: ArchiveEntry[]): string {
   // A leading quote stops spreadsheet apps from running text as a formula.
   const cell = (value: string | number) => `"${String(value).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
-  const rows = entries.map(entry => [entry.date, entry.title, entry.area, entry.kind, entry.status, entry.progress, entry.startDate, entry.targetDate, entry.completedDate, entry.project, entry.client, entry.links.join(" "), entry.note]);
+  const rows = entries.map(entry => [entry.date, entry.title, entry.area, entry.extra.unsorted ? "" : entry.kind, entry.status, entry.progress, entry.startDate, entry.targetDate, entry.completedDate, entry.project, entry.client, entry.links.join(" "), entry.note]);
   return `\uFEFF${[["Date", "Title", "Workspace", "Type", "Status", "Progress", "Start date", "Target date", "Completed", "Project", "Client", "Links", "Notes"], ...rows].map(row => row.map(cell).join(",")).join("\r\n")}`;
 }
 
@@ -71,7 +71,7 @@ const isMonth = (value: unknown): value is string => isText(value) && isDateKey(
 const optionalDate = (value: unknown) => value === "" || (isText(value) && isDateKey(value));
 const isTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText);
 function isEntry(value: unknown): value is ArchiveEntry {
-  return isObject(value) && isText(value.project) && isText(value.client) && isTexts(value.links) && isTexts(value.related) && isId(value.id) && isText(value.title) && !!value.title.trim() && isText(value.note) && isText(value.updatedAt)
+  return isObject(value) && isText(value.project) && isText(value.client) && isTexts(value.links) && isTexts(value.related) && isObject(value.extra) && isId(value.id) && isText(value.title) && !!value.title.trim() && isText(value.note) && isText(value.updatedAt)
     && (value.area === "Personal" || value.area === "Work") && entryKinds.some(kind => kind === value.kind) && entryStatuses.some(status => status === value.status)
     && typeof value.progress === "number" && value.progress >= 0 && value.progress <= 100 && isText(value.date) && isDateKey(value.date)
     && [value.startDate, value.targetDate, value.completedDate].every(optionalDate) && Array.isArray(value.plannedMonths) && value.plannedMonths.every(isMonth)
@@ -99,8 +99,8 @@ async function checkBackup(source: ByteSource): Promise<Backup> {
   if (!isObject(data) || data.format !== "persona-archive") throw new BackupError(foreign);
   if (data.version !== 1 && data.version !== 2) throw new BackupError("This backup was made by a newer version of Persona. Update Persona, then try again.");
   const { reflections, voice } = data;
-  // The first version had no projects, clients, links or linked entries.
-  const entries: unknown = Array.isArray(data.entries) && data.version === 1 ? data.entries.map((entry: unknown) => isObject(entry) ? { ...noDetails, ...entry } : entry) : data.entries;
+  // The first version had no projects, clients, links or linked entries. The second got `extra` later.
+  const entries: unknown = Array.isArray(data.entries) ? data.entries.map((entry: unknown) => isObject(entry) ? { ...(data.version === 1 ? noDetails : { extra: {} }), ...entry } : entry) : data.entries;
   if (!Array.isArray(entries) || !entries.every(isEntry) || !Array.isArray(reflections) || !Array.isArray(voice)) throw damaged();
   if (!reflections.every((item): item is Reflection => isObject(item) && isMonth(item.month) && isText(item.note) && isText(item.updatedAt))) throw damaged();
   const ids = new Set(entries.map(entry => entry.id));

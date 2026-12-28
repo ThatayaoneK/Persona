@@ -1,12 +1,13 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
 import { deleteEntry, exportArchive, getVoiceAudio, initializeDatabase, listEntries, listMonthlyReflections, listVoiceNotes, restoreArchive, saveEntry, saveMonthlyReflection, carryForward } from "./database.ts";
 import { countUnsynced, linkAccount, listConflicts, resolveConflict, syncArchive, unlinkAccount, DifferentAccountError } from "./sync.ts";
 import { openTestAccounts } from "./testAccount.mjs";
 import { keepBackup, openTestDatabase } from "./testDatabase.mjs";
 
 const person = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], ...over });
+const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], extra: {}, ...over });
 const file = id => ({ id, name: `${id}.jpg`, recordedAt: "2026-03-04T10:00:00.000Z", durationMs: 0, mimeType: "image/jpeg", audio: new TextEncoder().encode(`content of ${id}`) });
 const history = id => [{ id, date: "2026-03-04", text: `Update ${id}` }];
 
@@ -64,10 +65,11 @@ for (let seed = 1; seed <= 24; seed++) test(`three devices with a poor connectio
     const known = await listEntries(db);
     const some = known.length ? random.pick(known) : null;
     const id = `${seed}-${++count}`;
-    const act = random.pick(["add", "edit", "edit", "file", "unfile", "delete", "reflect", "carry", "backup", "restore", "choose", "sync", "sync", "sync", "sync"]);
+    const act = random.pick(["add", "edit", "edit", "unsort", "file", "unfile", "delete", "reflect", "carry", "backup", "restore", "choose", "sync", "sync", "sync", "sync"]);
     log.push(`${at}:${act}:${some?.id ?? "-"}`);
     if (act === "add") { wanted.add(id); await saveEntry(db, entry({ id, title: id }), history(`h${id}`)); }
     else if (act === "edit" && some) await saveEntry(db, { ...some, note: `edit ${id}`, history: [] }, history(`h${id}`));
+    else if (act === "unsort" && some) await saveEntry(db, { ...some, extra: some.extra.unsorted ? {} : { unsorted: true }, history: [] }, history(`h${id}`));
     else if (act === "file" && some) await saveEntry(db, some, history(`h${id}`), { added: [file(id)], removedIds: [] });
     else if (act === "unfile" && some) { const [note] = await listVoiceNotes(db, some.id); if (note) await saveEntry(db, some, history(`h${id}`), { added: [], removedIds: [note.id] }); }
     else if (act === "delete" && some) { wanted.delete(some.id); await deleteEntry(db, some.id); }
@@ -131,4 +133,33 @@ test("restoring an old backup never replaces what the account has since", async 
   await resolveConflict(fresh, conflict, "theirs");
   for (const db of [fresh, phone, laptop]) await sync(db);
   for (const db of [fresh, phone, laptop]) { const { entries, files } = await seen(db); assert.equal(entries[0].title, "Second"); assert.deepEqual(entries[0].history, ["h1", "h2"]); assert.deepEqual(files.a, [["f.jpg", "content of f"]]); }
+});
+
+test("an account that cannot keep the newest details yet loses nothing, and gets them once it can", async () => {
+  const files = readdirSync(new URL("../../supabase/migrations/", import.meta.url)).sort();
+  const older = await openTestAccounts(files.slice(0, 3));
+  try {
+    const userId = person(1);
+    await older.addUser(userId);
+    const [phone, laptop] = [await device(userId), await device(userId)];
+    const sync = db => syncArchive(db, userId, older.transport(userId));
+    await saveEntry(phone, entry({ title: "Something", extra: { unsorted: true } }), history("h1"));
+    await sync(phone); await sync(laptop);
+    assert.deepEqual((await seen(laptop)).entries[0].extra, {});
+    await saveEntry(laptop, entry({ title: "Something more" }), history("h2"));
+    await sync(laptop); await sync(phone);
+    const [mine] = (await seen(phone)).entries;
+    assert.deepEqual([mine.title, mine.extra], ["Something more", { unsorted: true }]);
+    assert.deepEqual(await countUnsynced(phone), { waiting: 0, conflicts: 0 });
+    for (const file of files.slice(3)) await older.migrate(file);
+    await sync(phone); await sync(laptop);
+    assert.deepEqual((await seen(laptop)).entries, (await seen(phone)).entries);
+    assert.deepEqual((await seen(laptop)).entries[0].extra, { unsorted: true });
+    // A device that still runs an older Persona does not send the new part, and does not remove it.
+    const { extra: _extra, ...old } = entry({ title: "From an old app" });
+    const [{ version }] = (await older.transport(userId).pull(0)).changes;
+    await older.transport(userId).push([{ ...old, type: "entry", changeId: "old", deleted: false, baseVersion: version }]);
+    await sync(phone);
+    assert.deepEqual((await seen(phone)).entries[0].extra, { unsorted: true });
+  } finally { await older.pg.close(); }
 });

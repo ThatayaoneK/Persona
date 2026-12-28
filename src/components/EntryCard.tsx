@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { kindNames, statusNames, type ArchiveEntry, type KeptFile } from "@/types/entry";
+import { kindOf, statusNames, type ArchiveEntry, type KeptFile } from "@/types/entry";
 import { palette, themed } from "@/lib/theme";
 import { shortDate } from "@/lib/dates";
 
@@ -13,13 +13,13 @@ const marks = [
 ] as const;
 
 export function EntryCard({ entry, files = [], onPress, last, date = entry.date, hideArea, hideProject }: RowSettings & { entry: ArchiveEntry; files?: KeptFile[]; date?: string; onPress: () => void; last?: boolean }) {
-  const icon = entry.kind === "Achievement" ? "ribbon-outline" : entry.area === "Work" ? "briefcase-outline" : "leaf-outline";
+  const icon = entry.extra.unsorted ? "ellipse-outline" : entry.kind === "Achievement" ? "ribbon-outline" : entry.area === "Work" ? "briefcase-outline" : "leaf-outline";
   // Nothing about an interest is planned. It is only something to be curious about.
   const status = entry.kind === "Interest" && entry.status === "Planned" ? "" : statusNames[entry.status];
   const kept = marks.filter(mark => files.some(mark.has));
-  const meta = [!hideArea && entry.area, kindNames[entry.kind], !hideProject && entry.project, entry.status !== "Completed" && status].filter(Boolean).join(" · ");
+  const meta = [!hideArea && entry.area, kindOf(entry), !hideProject && entry.project, entry.status !== "Completed" && status].filter(Boolean).join(" · ");
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${entry.title}. ${entry.area}, ${kindNames[entry.kind]}, ${entry.project ? `${entry.project}, ` : ""}${status ? `${status}, ` : ""}${kept.map(mark => `has a ${mark.one}, `).join("")}${shortDate(date)}`} onPress={onPress} style={({ pressed }) => [styles.row, last && { borderBottomWidth: 0 }, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${entry.title}. ${entry.area}, ${kindOf(entry)}, ${entry.project ? `${entry.project}, ` : ""}${status ? `${status}, ` : ""}${kept.map(mark => `has a ${mark.one}, `).join("")}${shortDate(date)}`} onPress={onPress} style={({ pressed }) => [styles.row, last && { borderBottomWidth: 0 }, pressed && styles.pressed]}>
       <View style={styles.icon}><Ionicons name={icon} size={20} color={palette.green} /></View>
       <View style={styles.copy}>
         <Text style={styles.title} numberOfLines={2}>{entry.title}</Text>

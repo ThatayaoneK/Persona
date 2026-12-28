@@ -24,7 +24,7 @@ export type VoiceTransport = {
 };
 /** The account's side of sync. */
 export type Transport = {
-  /** `format` is 2 when the account can keep every field of an entry, and names of files. */
+  /** `format` is 2 when the account can keep names of files and every field of an entry but `extra`, and 3 when it keeps that too. */
   pull: (since: number) => Promise<{ format?: number; more: boolean; changes: RemoteChange[] }>;
   push: (changes: OutgoingChange[]) => Promise<PushResult[]>;
   voice: VoiceTransport;

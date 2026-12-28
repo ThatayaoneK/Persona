@@ -16,10 +16,13 @@ import { entryKinds, kindNames, type ArchiveEntry, type VoiceNote, type VoiceRec
 const days = ["Today", "Yesterday", "Another day"] as const;
 const yesterdayKey = () => { const day = fromDateKey(todayKey()); day.setDate(day.getDate() - 1); return toDateKey(day); };
 
+const types = [...entryKinds, "Unsorted"] as const;
+const typeNames = { ...kindNames, Unsorted: "Not sure yet" };
+
 type Props = {
   id: string; draft: Draft; entries: ArchiveEntry[]; onChange: (next: Partial<Draft>) => void;
   /** For the type and the day, which a new entry's status follows. */
-  onPlace: (next: Partial<Pick<Draft, "kind" | "date">>) => void;
+  onPlace: (next: Partial<Pick<Draft, "kind" | "date" | "extra">>) => void;
   kept: (VoiceNote | VoiceRecording)[]; onAdd: (items: VoiceRecording[]) => void; onRemove: (id: string) => void; recording: boolean; onRecording: (active: boolean) => void;
   /** Names the writing box. */
   question: string; autoFocus?: boolean;
@@ -38,6 +41,10 @@ export function EntryEditor({ id, draft, entries, onChange, onPlace, kept, onAdd
     setOtherDay(next === "Another day");
     if (next !== "Another day") onPlace({ date: next === "Today" ? todayKey() : yesterdayKey() });
   }
+  function pickType(type: typeof types[number]) {
+    const { unsorted: _unsorted, ...extra } = draft.extra;
+    onPlace(type === "Unsorted" ? { kind: "Activity", extra: { ...extra, unsorted: true } } : { kind: type, extra });
+  }
   const isNew = suggestedTitle !== undefined;
   const showLinks = linking || !!draft.links.length || !!draft.link;
   const title = <>
@@ -54,7 +61,8 @@ export function EntryEditor({ id, draft, entries, onChange, onPlace, kept, onAdd
     {voice.problem}{files.problem}
     {showLinks && <Links links={draft.links} typed={draft.link} onChange={onChange} />}
     <Text style={[text.label, { marginTop: 8 }]}>This is…</Text>
-    <Choices label="Record type" values={entryKinds} names={kindNames} selected={draft.kind} onSelect={kind => onPlace({ kind })} />
+    <Choices label="Record type" values={types} names={typeNames} selected={draft.extra.unsorted ? "Unsorted" : draft.kind} onSelect={pickType} />
+    {draft.extra.unsorted && <Text accessibilityLiveRegion="polite" style={text.small}>It is kept as it is. You can choose a type whenever you like, or never.</Text>}
     <Text style={[text.label, { marginTop: 8 }]}>When and where</Text>
     <Choices label="Day" values={days} selected={day} onSelect={pickDay} />
     {day === "Another day" && <DateField startOpen={otherDay} label="Date" value={draft.date} onChange={date => onPlace({ date })} />}
@@ -68,9 +76,8 @@ export function EntryEditor({ id, draft, entries, onChange, onPlace, kept, onAdd
     </Pressable>
     {details && <>
       {isNew && title}
-      <Text style={text.small}>{kindHints[draft.kind]}</Text>
-      <StatusFields draft={draft} onChange={onChange} />
-      {(hasSchedule(draft.kind) || !!draft.startDate || !!draft.targetDate) && <ScheduleFields draft={draft} onChange={onChange} />}
+      {!draft.extra.unsorted && <><Text style={text.small}>{kindHints[draft.kind]}</Text><StatusFields draft={draft} onChange={onChange} /></>}
+      {((hasSchedule(draft.kind) && !draft.extra.unsorted) || !!draft.startDate || !!draft.targetDate) && <ScheduleFields draft={draft} onChange={onChange} />}
       {(draft.area === "Work" || !!draft.project || !!draft.client) && <WorkFields draft={draft} onChange={onChange} entries={entries} />}
       <LinkedEntries id={id} entries={entries} related={draft.related} onChange={related => onChange({ related })} />
     </>}

@@ -1,14 +1,14 @@
 import { isAutomatic } from "./changes.ts";
 import { monthLabel, monthOf } from "../../lib/dates.ts";
-import { kindNames, statusNames, type ArchiveEntry, type EntryKind, type EntryStatus, type KeptFile, type Workspace } from "../../types/entry.ts";
+import { kindOf, statusNames, type ArchiveEntry, type EntryKind, type EntryStatus, type KeptFile, type Workspace } from "../../types/entry.ts";
 
-export type Filters = { query: string; area: Workspace | "All"; kind: EntryKind | "All"; status: EntryStatus | "All"; /** Empty for every project. */ project: string; /** A year ("2026") or a month ("2026-03"). Empty for any time. */ time: string };
+export type Filters = { query: string; area: Workspace | "All"; kind: EntryKind | "Unsorted" | "All"; status: EntryStatus | "All"; /** Empty for every project. */ project: string; /** A year ("2026") or a month ("2026-03"). Empty for any time. */ time: string };
 export const noFilters: Filters = { query: "", area: "All", kind: "All", status: "All", project: "", time: "" };
 
 const wordsIn = (query: string) => query.trim().toLowerCase().split(/\s+/).filter(Boolean);
 /** Everything about an entry that can be searched for: its words, the names of its files, and its month and year. */
 const searchable = (entry: ArchiveEntry, files: KeptFile[]) => [
-  entry.title, entry.note, entry.kind, kindNames[entry.kind], entry.area, entry.status, statusNames[entry.status], entry.project, entry.client, ...entry.links, monthLabel(monthOf(entry.date)),
+  entry.title, entry.note, ...(entry.extra.unsorted ? [] : [entry.kind]), kindOf(entry), entry.area, entry.status, statusNames[entry.status], entry.project, entry.client, ...entry.links, monthLabel(monthOf(entry.date)),
   ...files.map(file => file.name), ...entry.history.map(item => item.text).filter(text => !isAutomatic(text)),
 ].join(" ").toLowerCase();
 
@@ -16,7 +16,7 @@ export function filterEntries(entries: ArchiveEntry[], filters: Filters, files?:
   const words = wordsIn(filters.query);
   return entries.filter(entry => {
     if (filters.area !== "All" && entry.area !== filters.area) return false;
-    if (filters.kind !== "All" && entry.kind !== filters.kind) return false;
+    if (filters.kind !== "All" && (entry.extra.unsorted ? "Unsorted" : entry.kind) !== filters.kind) return false;
     if (filters.status !== "All" && entry.status !== filters.status) return false;
     if (filters.project && entry.project !== filters.project) return false;
     if (!entry.date.startsWith(filters.time)) return false;

@@ -1,11 +1,11 @@
 import type { ArchiveDatabase } from "@/types/database";
-import { noDetails, type ArchiveEntry, type VoiceRecording } from "../types/entry.ts";
+import { noDetails, tidyExtra, type ArchiveEntry, type VoiceRecording } from "../types/entry.ts";
 import type { EntryChange, OutgoingChange, PushResult, ReflectionChange, RemoteChange, Transport, VoiceTransport } from "@/types/sync";
 import { addPlannedMonth, addUpdates, getEntry, getSetting, newChange, onArchiveChange, readEntryChange, readReflectionChange, removeEntry, transaction, writeEntry, writeSetting } from "./database.ts";
 
 export { onArchiveChange };
 /** The account this archive belongs to, and how far it has read. Kept after signing out, so archives of two people never mix. */
-export type AccountLink = { userId: string; email: string; cursor: number; lastSyncedAt: string };
+export type AccountLink = { userId: string; email: string; cursor: number; lastSyncedAt: string; /** What the account could keep when it was last read. */ format?: number };
 const noLink: AccountLink = { userId: "", email: "", cursor: 0, lastSyncedAt: "" };
 export const getAccountLink = (db: ArchiveDatabase) => getSetting(db, "account", noLink);
 
@@ -40,7 +40,7 @@ export async function unlinkAccount(db: ArchiveDatabase): Promise<void> {
   });
 }
 
-const entryFields = ["title", "note", "area", "kind", "status", "progress", "date", "startDate", "targetDate", "completedDate", "project", "client", "links", "related"] as const satisfies readonly (keyof ArchiveEntry)[];
+const entryFields = ["title", "note", "area", "kind", "status", "progress", "date", "startDate", "targetDate", "completedDate", "project", "client", "links", "related", "extra"] as const satisfies readonly (keyof ArchiveEntry)[];
 const sameEntry = (a: ArchiveEntry, b: ArchiveEntry) => entryFields.every(field => JSON.stringify(a[field]) === JSON.stringify(b[field]));
 
 async function markSynced(db: ArchiveDatabase, change: RemoteChange) {
@@ -54,7 +54,9 @@ async function writeRemote(db: ArchiveDatabase, change: RemoteChange) {
 }
 
 /** Brings in one version from the account. Unsent local work is never overwritten. Returns whether anything visible changed. */
-async function applyRemote(db: ArchiveDatabase, change: RemoteChange): Promise<boolean> {
+async function applyRemote(db: ArchiveDatabase, received: RemoteChange): Promise<boolean> {
+  // An account from before `extra` does not send it, so what is known here stays.
+  const change: RemoteChange = received.type === "entry" && !received.deleted ? { ...received, extra: tidyExtra(received.extra ?? (await getEntry(db, received.id))?.extra ?? {}) } : received;
   const { table, key } = stores[change.type];
   if (change.type === "entry") {
     const deleted = await db.getFirstAsync<{ server_version: number; sent_id: string }>("SELECT server_version, sent_id FROM deleted_entries WHERE id = ?", change.id);
@@ -207,8 +209,14 @@ export async function syncArchive(db: ArchiveDatabase, userId: string, account: 
   });
   for (let more = true; more;) {
     const page = await account.pull((await getAccountLink(db)).cursor);
-    if (page.format !== 2) throw new AccountOutdatedError();
+    if (!(page.format && page.format >= 2)) throw new AccountOutdatedError();
+    const { format } = page;
     more = page.more && page.changes.length > 0;
+    if ((await getAccountLink(db)).format !== format) await linked(async link => {
+      // The account learned to keep `extra` after these entries were sent without it.
+      if (format >= 3) await db.runAsync(`UPDATE entries SET sync_state = 'local_only', change_id = ${newChange} WHERE extra <> '{}' AND sync_state = 'synced'`);
+      await writeSetting(db, "account", { ...link, format });
+    });
     if (page.changes.length) await linked(async link => {
       for (const change of page.changes) changed = await applyRemote(db, change) || changed;
       await writeSetting(db, "account", { ...link, cursor: page.changes[page.changes.length - 1].version });

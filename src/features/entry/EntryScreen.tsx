@@ -11,6 +11,7 @@ import { isAutomatic } from "@/features/archive/changes";
 import { useDatabase } from "@/features/archive/DatabaseProvider";
 import { AddUpdate, updateKey } from "@/features/entry/AddUpdate";
 import { EditEntry, draftKey } from "@/features/entry/EditEntry";
+import { SortInto } from "@/features/unsorted/SortInto";
 import { isUnfinished } from "@/features/monthly/plan";
 import { useSync } from "@/features/sync/SyncProvider";
 import { useArchive } from "@/hooks/useArchive";
@@ -19,7 +20,7 @@ import { fullDate, shortDate } from "@/lib/dates";
 import { base, palette, serif, text } from "@/lib/theme";
 import { deleteEntry, getEntry, listVoiceNotes, setSetting } from "@/services/database";
 import { getEntrySync, type EntrySync } from "@/services/sync";
-import { kindNames, statusNames, type ArchiveEntry, type VoiceNote } from "@/types/entry";
+import { kindOf, statusNames, type ArchiveEntry, type VoiceNote } from "@/types/entry";
 
 type Loaded = { entry: ArchiveEntry; notes: VoiceNote[]; synced: EntrySync | null };
 /** An entry opens as something to read. Changing it is a step of its own. */
@@ -74,12 +75,12 @@ function ReadEntry({ entry, notes, conflict, entries, saved, onEdit, onUpdated, 
   }
   const progress = entry.progress > 0 && entry.progress < 100 ? ` · ${entry.progress}%` : "";
   const facts = [
-    ["Status", entry.kind === "Interest" && entry.status === "Planned" ? "" : `${statusNames[entry.status]}${progress}`],
+    ["Status", entry.extra.unsorted || (entry.kind === "Interest" && entry.status === "Planned") ? "" : `${statusNames[entry.status]}${progress}`],
     ["Started", entry.startDate && fullDate(entry.startDate)], ["Target date", entry.targetDate && fullDate(entry.targetDate)],
     ["Completed", entry.completedDate && entry.completedDate !== entry.date ? fullDate(entry.completedDate) : ""],
     ["Project", entry.project], ["Client", entry.client],
   ].filter(([, value]) => value);
-  return <Page key="read" backLabel="Back" onBack={onBack} eyebrow={`${kindNames[entry.kind]} · ${entry.area}`} title={entry.title} tabTitle="Entry" bar={<View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+  return <Page key="read" backLabel="Back" onBack={onBack} eyebrow={`${kindOf(entry)} · ${entry.area}`} title={entry.title} tabTitle="Entry" bar={<View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
     <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingRight: 16 }}><Ionicons name="chevron-back" size={19} color={palette.green} /><Text style={text.link}>Back</Text></Pressable>
     <Button tone="plain" icon="create-outline" title="Edit" onPress={onEdit} />
   </View>}>
@@ -91,6 +92,7 @@ function ReadEntry({ entry, notes, conflict, entries, saved, onEdit, onUpdated, 
     <VoiceList notes={notes.filter(note => !note.name)} />
     {entry.links.length > 0 && <Links links={entry.links} />}
     {facts.length > 0 && <View style={[base.card, { paddingHorizontal: 16, paddingVertical: 6 }]}>{facts.map(([label, value]) => <View key={label} style={{ flexDirection: "row", gap: 12, paddingVertical: 8 }}><Text style={[text.body, { width: 96 }]}>{label}</Text><Text style={[text.label, { flex: 1, lineHeight: 21 }]}>{value}</Text></View>)}</View>}
+    {entry.extra.unsorted && <Section title="What is this?"><SortInto entry={entry} onSorted={onUpdated} /></Section>}
     {isUnfinished(entry) && entry.kind !== "Reflection" && <AddUpdate entry={entry} onSaved={onUpdated} />}
     <LinkedEntries id={entry.id} entries={entries} related={entry.related} />
     {entry.kind !== "Reflection" && <Button tone="plain" icon="create-outline" title="Write a reflection about this" onPress={() => router.push({ pathname: "/entry/[id]", params: { id: "new", kind: "Reflection", area: entry.area, about: entry.id } })} />}

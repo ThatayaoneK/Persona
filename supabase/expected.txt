@@ -1,4 +1,4 @@
-0b1b3996824f6631ee08d44663b38ae6
+ae5c742ec241edf93efd9f0073f95944
 bucket voice-notes public=f limit=52428800
 column activity_updates.date date NO -
 column activity_updates.entry_id text NO -
@@ -12,6 +12,7 @@ column entries.client text NO ''::text
 column entries.completed_date date YES -
 column entries.date date NO -
 column entries.deleted bool NO false
+column entries.extra jsonb NO '{}'::jsonb
 column entries.id text NO -
 column entries.kind text NO -
 column entries.links jsonb NO '[]'::jsonb
@@ -41,6 +42,7 @@ column right authenticated entries.client update
 column right authenticated entries.completed_date update
 column right authenticated entries.date update
 column right authenticated entries.deleted update
+column right authenticated entries.extra update
 column right authenticated entries.id update
 column right authenticated entries.kind update
 column right authenticated entries.links update
@@ -74,12 +76,12 @@ column voice_notes.mime_type text NO -
 column voice_notes.name text NO ''::text
 column voice_notes.owner_id uuid NO auth.uid()
 column voice_notes.recorded_at timestamptz NO -
-function private.apply_change(change jsonb, me uuid, next_version bigint) definer=f settings={"search_path=\"\""} anon=f signed-in=t body=1d5d100e3c5e96eee11ad90eb7d8772b
-function private.entry_change(e entries) definer=f settings={"search_path=\"\""} anon=f signed-in=t body=a20195eddcfc6c1cbe0f08c15906efc6
+function private.apply_change(change jsonb, me uuid, next_version bigint) definer=f settings={"search_path=\"\""} anon=f signed-in=t body=732b5d1c2d801c3d641f67d07a8ad032
+function private.entry_change(e entries) definer=f settings={"search_path=\"\""} anon=f signed-in=t body=253c334fb82476bd6ed00ad34f15efb6
 function private.iso(value timestamp with time zone) definer=f settings={"search_path=\"\""} anon=f signed-in=t body=dbe6689ee71fb2167e321cab435ec2c7
 function private.reflection_change(r monthly_reflections) definer=f settings={"search_path=\"\""} anon=f signed-in=t body=986ab0d8eb6c710a35eaa62fd565b066
 function public.delete_account() definer=t settings={"search_path=\"\""} anon=f signed-in=t body=cb310214cdc4b5a59f4e4d0aef2e26b4
-function public.pull_changes(since bigint) definer=f settings={"search_path=\"\""} anon=f signed-in=t body=4195d3dc5aa0a2645df53866db09bbdf
+function public.pull_changes(since bigint) definer=f settings={"search_path=\"\""} anon=f signed-in=t body=cedfbd1c8025a3f5bcb124395d05ea6e
 function public.push_changes(changes jsonb) definer=f settings={"search_path=\"\""} anon=f signed-in=t body=15d081b9dd2f0bb0df0e9792d81034f1
 index CREATE INDEX activity_updates_entry ON public.activity_updates USING btree (owner_id, entry_id, "position")
 index CREATE INDEX entries_version ON public.entries USING btree (owner_id, version)
@@ -109,6 +111,7 @@ rule activity_updates CHECK (((length(id) >= 1) AND (length(id) <= 200)))
 rule activity_updates CHECK ((length(text) <= 20000))
 rule activity_updates FOREIGN KEY (owner_id, entry_id) REFERENCES entries(owner_id, id) ON DELETE CASCADE
 rule activity_updates PRIMARY KEY (owner_id, id)
+rule entries CHECK (((jsonb_typeof(extra) = 'object'::text) AND (length((extra)::text) <= 20000)))
 rule entries CHECK (((jsonb_typeof(links) = 'array'::text) AND (length((links)::text) <= 50000)))
 rule entries CHECK (((jsonb_typeof(related) = 'array'::text) AND (length((related)::text) <= 50000)))
 rule entries CHECK (((length(change_id) >= 1) AND (length(change_id) <= 100)))

@@ -3,8 +3,8 @@ import { PGlite } from "@electric-sql/pglite";
 
 const folder = new URL("../../supabase/migrations/", import.meta.url);
 
-/** Runs the project's own Supabase migrations on real Postgres, with the parts of Supabase Auth they rely on. */
-export async function openTestAccounts() {
+/** Runs the project's own Supabase migrations, or only the given `files`, on real Postgres, with the parts of Supabase Auth they rely on. */
+export async function openTestAccounts(files = readdirSync(folder).sort()) {
   const pg = await PGlite.create();
   await pg.exec(`
     CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;
@@ -18,7 +18,7 @@ export async function openTestAccounts() {
     CREATE FUNCTION storage.foldername(name text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $$ SELECT (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
     ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated;
     ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated;`);
-  for (const file of readdirSync(folder).sort()) await pg.exec(readFileSync(new URL(file, folder), "utf8"));
+  for (const file of files) await pg.exec(readFileSync(new URL(file, folder), "utf8"));
   /** Runs one statement the way the Data API does: as the caller's role, with the caller's verified id. */
   const as = (userId, sql, params = []) => pg.transaction(async tx => {
     await tx.query("SELECT set_config('request.jwt.claim.sub', $1, true)", [userId ?? ""]);
@@ -27,6 +27,8 @@ export async function openTestAccounts() {
   });
   return {
     pg, as,
+    /** Runs a migration that was left out at first. */
+    migrate: async file => { await pg.exec(readFileSync(new URL(file, folder), "utf8")); },
     addUser: id => pg.query("INSERT INTO auth.users (id) VALUES ($1)", [id]),
     transport: userId => ({
       pull: async since => (await as(userId, "SELECT public.pull_changes($1) AS answer", [since]))[0].answer,

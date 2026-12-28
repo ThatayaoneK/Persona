@@ -7,6 +7,7 @@ import { PassedPlan } from "@/features/overview/PassedPlan";
 import { lastAdded, summarise } from "@/features/overview/summary";
 import { usePreferences } from "@/features/preferences/Preferences";
 import { ReminderCards } from "@/features/reminders/ReminderCards";
+import { UnsortedNote } from "@/features/unsorted/UnsortedNote";
 import { useWrappedYears } from "@/features/wrapped/WrappedYears";
 import { useArchive } from "@/hooks/useArchive";
 import { useNow } from "@/hooks/useNow";
@@ -40,6 +41,7 @@ export function OverviewScreen() {
       <View style={[styles.month, { marginTop: 0 }]}><Text style={[text.eyebrow, { color: palette.onDeepMuted }]}>{monthLabel(month)}</Text><Text style={styles.monthTitle}>{thisMonth ? `${thisMonth} ${thisMonth === 1 ? "entry" : "entries"} this month` : "A month to make space in"}</Text><Button tone="plain" title="Open monthly plan" onPress={() => router.push("/monthly-plan")} /></View>
       <ReminderCards entries={entries} now={now} />
       <PassedPlan entries={entries} today={today} onChanged={() => void refresh()} />
+      <UnsortedNote count={entries.filter(entry => entry.extra.unsorted).length} />
       <Section title="At a glance"><View style={{ flexDirection: "row", gap: 8 }}>{stats.map(item => <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={`${item.count} ${item.label}. Show in timeline`} onPress={() => showTimeline(item.show)} style={[base.card, styles.stat]}><Text style={styles.number}>{item.count}</Text><Text style={text.small}>{item.label}</Text></Pressable>)}</View></Section>
       {summary.upcoming.length > 0 && <Section title="Coming up"><EntryList files={files} entries={summary.upcoming} dateFor={entry => entry.targetDate} empty="" /></Section>}
       {summary.current.length > 0 && <Section title="In progress"><EntryList files={files} entries={summary.current} empty="" /></Section>}

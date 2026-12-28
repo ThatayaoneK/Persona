@@ -1,5 +1,6 @@
 import type { EntryFields } from "@/features/archive/changes";
 import { maxLinks, toLink } from "@/features/archive/links";
+import { todayKey } from "@/lib/dates";
 import type { ArchiveEntry, EntryKind, EntryStatus } from "@/types/entry";
 
 /** An entry while it is being written. */
@@ -14,6 +15,17 @@ export const kindHints: Record<EntryKind, string> = {
   Achievement: "Something you reached, planned or not.",
   Reflection: "Something you noticed about yourself or your life.",
   Learning: "A skill, idea or lesson you are exploring.",
+};
+/** Something that already happened is done. Something ahead, or something to be done over time, is not. */
+export function startingStatus(kind: EntryKind, date: string, unsorted?: boolean): Pick<EntryFields, "status" | "progress"> {
+  const done = unsorted || kind === "Reflection" || ((kind === "Achievement" || kind === "Activity" || kind === "Learning") && date <= todayKey());
+  return done ? { status: "Completed", progress: 100 } : { status: "Planned", progress: 0 };
+}
+/** Gives an unsorted entry its type. It gets the status that a new entry of that type would have. */
+export const sortInto = (entry: ArchiveEntry, kind: EntryKind): Partial<EntryFields> => {
+  const { unsorted: _unsorted, ...extra } = entry.extra;
+  const status = startingStatus(kind, entry.date);
+  return { kind, extra, ...status, completedDate: status.status === "Completed" ? entry.completedDate || entry.date : "" };
 };
 /** Things that happen over time can have a start and a target. Moments cannot. */
 export const hasSchedule = (kind: EntryKind) => kind === "Intention" || kind === "Commitment" || kind === "Activity" || kind === "Learning";

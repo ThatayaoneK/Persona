@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { ChangedElsewhereError, NewerArchiveError, migrations, carryForward, deleteEntry, eraseEverything, exportArchive, getEntry, getMonthlyReflection, getSetting, getVoiceAudio, initializeDatabase, listEntries, listPhotos, listRecordYears, listVoiceNotes, restoreArchive, saveEntry, saveMonthlyReflection, setSetting } from "./database.ts";
 import { openTestDatabase } from "./testDatabase.mjs";
 
-const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], ...over });
+const entry = (over = {}) => ({ id: "a", title: "A walk", note: "", area: "Personal", kind: "Activity", status: "Planned", progress: 0, date: "2026-03-04", updatedAt: "2026-03-04T10:00:00.000Z", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], extra: {}, ...over });
 const open = async () => { const db = openTestDatabase(); await initializeDatabase(db); return db; };
 
 test("starts empty and can be initialised again without losing data", async () => {
@@ -109,7 +109,7 @@ test("an archive used by a newer Persona is left alone", async () => {
 
 test("released upgrade steps have not been edited", () => {
   // Archives out there already ran these. Add a line here with each new step, and never change one.
-  assert.deepEqual(migrations.map(step => createHash("sha256").update(step).digest("hex").slice(0, 12)), ["619a9253eb4c", "4615098c668c", "b687394312ef", "3415933efdf2", "6c32207ae3dd", "3c8287d7d732", "396846e9beda"]);
+  assert.deepEqual(migrations.map(step => createHash("sha256").update(step).digest("hex").slice(0, 12)), ["619a9253eb4c", "4615098c668c", "b687394312ef", "3415933efdf2", "6c32207ae3dd", "3c8287d7d732", "396846e9beda", "88229cb655c0"]);
 });
 
 test("carrying forward keeps one record with its history, in both months", async () => {

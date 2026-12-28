@@ -12,7 +12,7 @@ Supabase Postgres, defined in `supabase/migrations`:
 - `voice_notes`: what is known about each recording, photo and file. Photos and files have a `name`; recordings do not. The content is in the private `voice-notes` storage bucket, in a folder named with the owner's id.
 - `sync_heads`: a counter per account that numbers every accepted change.
 
-Every row has an `owner_id`, and primary keys start with it, so two people's records never collide. On the device, SQLite holds the same records plus `voice_entries`, `settings` and `deleted_entries`.
+Every row has an `owner_id`, and primary keys start with it, so two people's records never collide. `entries.extra` is a JSON object for what is only true of some entries. The app and the account pass along parts they do not know. On the device, SQLite holds the same records plus `voice_entries`, `settings` and `deleted_entries`.
 
 ## Planned, not built
 Voice note transcription, `shares`, and export history.

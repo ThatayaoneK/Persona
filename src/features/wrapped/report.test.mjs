@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildReport, finishedYears, highlights, isInPeriod, monthsIn, periodName, quarterOf, shareText } from "./report.ts";
-const make = (id, over) => ({ id, title: id, note: "", area: "Personal", kind: "Activity", status: "Completed", progress: 0, date: "2026-03-04", updatedAt: "", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], ...over });
+const make = (id, over) => ({ id, title: id, note: "", area: "Personal", kind: "Activity", status: "Completed", progress: 0, date: "2026-03-04", updatedAt: "", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], extra: {}, ...over });
 
 test("an entry counts in every year it touches", () => {
   const long = make("x", { date: "2024-12-01", targetDate: "2026-02-01" });

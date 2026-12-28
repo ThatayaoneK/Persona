@@ -4,7 +4,7 @@ import { isAutomatic } from "./changes.ts";
 import { filterEntries, filterReflections, groupByMonth, noFilters } from "./filters.ts";
 import { groupFor } from "./groups.ts";
 
-const make = over => ({ id: "x", title: "Walk", note: "", area: "Personal", kind: "Activity", status: "Completed", progress: 100, date: "2026-03-04", updatedAt: "", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], ...over });
+const make = over => ({ id: "x", title: "Walk", note: "", area: "Personal", kind: "Activity", status: "Completed", progress: 100, date: "2026-03-04", updatedAt: "", history: [], startDate: "", targetDate: "", completedDate: "", plannedMonths: [], project: "", client: "", links: [], related: [], extra: {}, ...over });
 const shape = groups => groups.map(group => [group.title, group.entries.map(entry => entry.id)]);
 
 test("search finds months, years, file names and words added later, but not what Persona noted", () => {

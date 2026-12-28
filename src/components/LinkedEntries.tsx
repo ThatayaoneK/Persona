@@ -5,9 +5,9 @@ import { Button, IconButton } from "@/components/ui";
 import { filterEntries, noFilters } from "@/features/archive/filters";
 import { shortDate } from "@/lib/dates";
 import { base, palette, text } from "@/lib/theme";
-import { kindNames, type ArchiveEntry } from "@/types/entry";
+import { kindOf, type ArchiveEntry } from "@/types/entry";
 
-const detail = (entry: ArchiveEntry) => `${entry.area} · ${kindNames[entry.kind]} · ${shortDate(entry.date)}`;
+const detail = (entry: ArchiveEntry) => `${entry.area} · ${kindOf(entry)} · ${shortDate(entry.date)}`;
 /** What this entry is about, and what was written about it, such as a reflection on an activity. */
 export function LinkedEntries({ id, entries, related, onChange }: { id: string; entries: ArchiveEntry[]; related: string[]; onChange?: (related: string[]) => void }) {
   const router = useRouter();
