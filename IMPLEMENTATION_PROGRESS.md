@@ -36,6 +36,9 @@ Transcription and AI suggestions, and phone notifications.
 ## Supabase
 The app points at the Persona project through `extra.supabase` in `app.json`. `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` override it. The publishable key is meant to be public; a secret key must never be added. The schema is `supabase/migrations`. The first two files were run on the live project by hand in the SQL editor on 27 December 2026, so Supabase's own migration list does not show them. Do not run them again. `20261228120000_details_and_files.sql` was run the same way on 28 December 2026. The app needs all three: on an account without the last one it keeps everything on the device and says the account is waiting for an update.
 
+## Hosting
+Cloudflare Pages, chosen by the product owner on 28 December 2026. Production branch `Dev`, build command `pnpm run build:web`, output folder `dist`, no variables needed. `public/_redirects` sends every `/entry/...` address to one page, `public/_headers` sets security headers, and `scripts/offline.mjs` prepares the export. To check a site that is online: `node e2e/website.mjs chromium https://address`.
+
 ## Data rules
 - Change the schema only by adding a step to `migrations` in `src/services/database.ts`. Never edit a released step.
 - Change the account side only by adding a file to `supabase/migrations`. `src/services/sync.test.mjs` runs those files on Postgres.

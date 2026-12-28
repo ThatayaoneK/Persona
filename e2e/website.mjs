@@ -1,4 +1,5 @@
 // Drives the exported website in a real browser: node e2e/website.mjs chromium|firefox|webkit
+// Add an address, such as https://example.com, to check a website that is already online.
 import { mkdtempSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -16,8 +17,9 @@ const server = createServer((request, response) => {
   const file = [path, `${path}.html`, join(path, "index.html"), path.startsWith("/entry/") ? "/entry/[id].html" : "/+not-found.html"].map(item => join(dist, item)).find(isFile);
   response.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
 });
-await new Promise(resolve => server.listen(8099, resolve));
-const site = "http://localhost:8099";
+const online = process.argv[3]?.replace(/\/$/, "");
+if (!online) await new Promise(resolve => server.listen(8099, resolve));
+const site = online ?? "http://localhost:8099";
 
 // A lasting profile, because private windows do not keep an archive in every browser.
 const context = await playwright[name].launchPersistentContext(mkdtempSync(join(tmpdir(), "persona-")), { viewport: { width: 390, height: 844 }, acceptDownloads: true });
@@ -54,6 +56,13 @@ try {
   const [download] = await Promise.all([page.waitForEvent("download"), shown(page, "button", { name: "Export everything" }).click()]);
   if (statSync(await download.path()).size < 5000) throw new Error("The backup is too small.");
 
+  step = "opening an entry and an unknown page from their addresses";
+  await page.goto(`${site}/entry/does-not-exist`);
+  await words(page, "Entry not found").waitFor();
+  await page.goto(`${site}/nothing/here`);
+  await words(page, "Page not found").waitFor();
+  await page.goto(`${site}/backup`);
+
   step = "moving to a second tab and back";
   const second = await open();
   await second.goto(site);
@@ -65,8 +74,8 @@ try {
 
   step = "opening without a connection";
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-  server.closeAllConnections();
-  await new Promise(resolve => server.close(resolve));
+  if (online) await context.setOffline(true);
+  else { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
   await page.goto(`${site}/wrapped`);
   await words(page, "First moment").waitFor();
   await page.goto(`${site}/entry/new`);
@@ -81,5 +90,5 @@ try {
   process.exitCode = 1;
 } finally {
   await context.close();
-  server.close();
+  if (!online) server.close();
 }
