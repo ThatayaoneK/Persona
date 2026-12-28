@@ -22,7 +22,7 @@ Stay within the free plan unless the owner approves a cost.
 - Generate stable UUIDs on device and preserve original capture times.
 - Use a durable local outbox, idempotency keys, retries/backoff, server versions, and conflict states.
 - Do not overwrite newer server data or remove local data on failure. Make resolution explicit.
-- Keep SQLite migrations and export/import paths. Local encryption needs a threat-model and platform design decision before claiming sensitive-data protection.
+- Keep SQLite migrations and export/import paths. Phones encrypt the local archive with a key in the system's secure storage. The threat it covers and its limits are in `IMPLEMENTATION_PROGRESS.md`. Browsers do not, and the app must say which applies.
 
 ## Services
 - Backend AI provider abstraction handles transcription, categorisation, extraction, progress/achievement extraction, and summaries. User reviews suggestions before saving.

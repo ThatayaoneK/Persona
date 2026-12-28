@@ -89,7 +89,7 @@ await step("an unencrypted original that was not removed in time goes at the nex
 await step("Settings says that this copy is encrypted", async () => {
   shell(`am start -a android.intent.action.VIEW -d persona:///settings ${app} >/dev/null`);
   await waitFor("Your archive");
-  for (let i = 0; i < 6 && !screen().includes("is encrypted, and its key"); i++) { shell("input swipe 500 1500 500 500 300"); await pause(700); }
+  for (let i = 0; i < 6 && !screen().includes("is encrypted, and its key"); i++) { shell("input swipe 160 500 160 200 300"); await pause(700); }
   await waitFor("is encrypted, and its key", 5);
 });
 await step("without its key the archive is kept aside, and a new one can start", async () => {

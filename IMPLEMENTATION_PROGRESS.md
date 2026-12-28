@@ -1,6 +1,6 @@
 # Persona implementation progress
 
-Updated 28 December 2026. "Verified" means exercised in Chromium against the exported website, plus unit tests that run the app's own SQL on real SQLite. **Nothing here has been run on an iPhone or Android device yet.** The iOS and Android bundles compile.
+Updated 28 December 2026. "Verified" means exercised in Chromium against the exported website, plus unit tests that run the app's own SQL on real SQLite. **Nothing here has been run on a real iPhone or Android phone yet.** Every push that changes the app also runs the archive checks in `e2e/phone.mjs` on an Android emulator. The iOS bundle compiles.
 
 ## Working on the device
 | Feature | Where | Verified |
@@ -14,7 +14,7 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 | Overview: counts, coming up, in progress, worth remembering | `src/features/overview` | Yes |
 | Wrapped for finished years, hidden until one is over, with months, photos, reflections and seven sections; month and quarter reviews from the monthly plan; consent-based sharing | `src/features/wrapped` | Yes |
 | Professional export: five-sheet workbook and PDF from chosen Work records | `src/features/export`, `app/export-work.tsx` | Workbook yes. On the web, PDF uses the browser's print window |
-| Full backup and restore as one ZIP | `app/backup.tsx` | Yes |
+| Full backup and restore as one ZIP, written and read one file at a time, with every part checked before anything is restored | `app/backup.tsx`, `src/features/export` | Yes. Phones use a different way to write the file, which has not been tried |
 | Account: create, confirm by email, sign in, reset password, sign out, delete | `app/account.tsx`, `app/reset-password.tsx`, `src/services/supabase.ts` | Sign-in, sign-out and deletion on the live project. Creating an account by email and resetting a password only against a local stand-in |
 | Sync between devices: offline edits, retries, deletions, and a choice when a record changed in two places | `src/services/sync.ts`, `src/features/sync`, `app/sync-review.tsx` | Yes, two browsers on the live project, plus the migration on a local Postgres |
 | Voice notes, photos and files between devices, in a private Supabase bucket | `src/services/sync.ts`, `src/services/supabase.ts` | Yes, two browsers on the live project, with a simulated microphone |
@@ -33,21 +33,31 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 - Links in account emails only work once the website address and `persona://` are on the Supabase project's list of allowed redirects.
 - The website opens offline after one complete visit. A new version is downloaded in the background and used the next time Persona opens.
 - "System" appearance is read when Persona opens, so a change while it is open applies the next time.
-- The local database is not separately encrypted, and the app says so.
+- Browsers keep the archive without separate encryption, and the app says so. Phones encrypt it, as described below.
+- A backup file is limited to 4 GB, the most that every ZIP app can open.
 - The five workbook sheets (Summary, Achievements, Activities, Goals, Learning and reflections) are a best guess. The approved Canva reference was not available.
+
+## Protection on a phone
+- What it is for: someone who gets the app's files, for example from a lost phone, a computer it was connected to, or a copied backup. It does not help against someone who can unlock the phone and open Persona.
+- The archive is encrypted with SQLCipher (`src/services/privateArchive.ts`). Its random key is in the Android Keystore or iOS Keychain through `expo-secure-store`. An archive from before is copied, the copy is opened and compared, and only then does the original go.
+- If a phone cannot encrypt or keep the key, the archive stays unencrypted, Settings says so, and it is tried again at the next start. Expo Go is such a case.
+- If the key is gone, for example after files were copied to another phone, the locked archive is kept aside and a new one can start. Android's own cloud backup of the app is off, so a copy without its key does not appear that way.
+- The sign-in is in secure storage too (`src/services/secureSessions.ts`). Browsers keep it in their own storage.
+- Copies made for sharing, playing or picking a file are removed at the next start.
 
 ## Not built
 Transcription and AI suggestions, and phone notifications.
 
 ## Supabase
-The app points at the Persona project through `extra.supabase` in `app.json`. `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` override it. The publishable key is meant to be public; a secret key must never be added. The schema is `supabase/migrations`. The first two files were run on the live project by hand in the SQL editor on 27 December 2026, so Supabase's own migration list does not show them. Do not run them again. `20261228120000_details_and_files.sql` was run the same way on 28 December 2026. The app needs all three: on an account without the last one it keeps everything on the device and says the account is waiting for an update.
+The app points at the Persona project through `extra.supabase` in `app.json`. `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` override it. The publishable key is meant to be public; a secret key must never be added. The schema is `supabase/migrations`. The first two files were run on the live project by hand in the SQL editor on 27 December 2026, so Supabase's own migration list does not show them. Do not run them again. `supabase/verify.sql` only reads: run it on the live project, and its `mark` must equal the first line of `supabase/expected.txt`. It did on 28 December 2026. `20261228120000_details_and_files.sql` was run the same way on 28 December 2026. The app needs all three: on an account without the last one it keeps everything on the device and says the account is waiting for an update.
 
 ## Hosting
 The website is at https://persona.kekabilet.workers.dev. Cloudflare, chosen by the product owner on 28 December 2026. It runs as a Worker that only serves static files, described in `wrangler.jsonc`, because Cloudflare now offers that form for new sites instead of Pages. Branch `Dev`, build command `pnpm run build:web`, deploy command `npx wrangler deploy`, preview builds off, no variables needed. Every push to `Dev` publishes the site. `public/_redirects` sends every `/entry/...` address to one page, `public/_headers` sets security headers, and `scripts/offline.mjs` prepares the export. To check a site that is online: `node e2e/website.mjs chromium https://address`.
 
 ## Data rules
 - Change the schema only by adding a step to `migrations` in `src/services/database.ts`. Never edit a released step.
-- Change the account side only by adding a file to `supabase/migrations`. `src/services/sync.test.mjs` runs those files on Postgres.
+- Change the account side only by adding a file to `supabase/migrations`. The sync tests run those files on Postgres, `syncStress.test.mjs` lets three devices with a poor connection change things at random, and `accountSetup.test.mjs` compares the result with `supabase/expected.txt`.
+- `database.test.mjs` upgrades an archive from every earlier version, and fails if a released step was edited.
 - Writes go through `transaction` in `src/services/database.ts`, because everything shares one connection.
 - `src/App.tsx` is the old web prototype, kept as a design reference. Nothing imports it.
 
