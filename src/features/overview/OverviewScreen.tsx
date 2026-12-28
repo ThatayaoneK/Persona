@@ -25,12 +25,13 @@ export function OverviewScreen() {
   const stats = [
     { label: "Entries", count: entries.length, show: "all" },
     { label: "In progress", count: entries.filter(entry => entry.status === "In progress").length, show: "inProgress" },
-    { label: "Milestones", count: entries.filter(entry => entry.kind === "Achievement" && entry.status === "Completed").length, show: "achievements" },
+    { label: "Achievements", count: entries.filter(entry => entry.kind === "Achievement" && entry.status === "Completed").length, show: "achievements" },
   ] as const;
   // Mentioned through January, while the year is fresh. After that it is found in the menu.
   const lastYear = String(Number(today.slice(0, 4)) - 1);
   const wrapped = useWrappedYears().includes(lastYear) && month.endsWith("-01");
-  const summary = summarise(entries, today);
+  const recent = entries.slice(0, 4);
+  const summary = summarise(entries, today, recent);
   return <AppShell screen="Overview">
     <View style={styles.hero}><Text style={text.eyebrow}>{longDate(today)}</Text><Text accessibilityRole="header" style={text.title}>{name ? "Welcome back, " : "Welcome to "}<Text style={{ color: palette.green, fontStyle: "italic" }}>{name || "Persona"}.</Text></Text><Text style={text.body}>A quiet space for the moments, goals, and little things that make up your life.</Text></View>
     <ArchiveStatus loading={loading} error={error} retry={() => void refresh()} />
@@ -40,7 +41,7 @@ export function OverviewScreen() {
       <Section title="At a glance"><View style={{ flexDirection: "row", gap: 8 }}>{stats.map(item => <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={`${item.count} ${item.label}. Show in timeline`} onPress={() => showTimeline(item.show)} style={[base.card, styles.stat]}><Text style={styles.number}>{item.count}</Text><Text style={text.small}>{item.label}</Text></Pressable>)}</View></Section>
       {summary.upcoming.length > 0 && <Section title="Coming up"><EntryList entries={summary.upcoming} dateFor={entry => entry.targetDate} empty="" /></Section>}
       {summary.current.length > 0 && <Section title="In progress"><EntryList entries={summary.current} empty="" /></Section>}
-      <Section title="Recent entries"><EntryList entries={entries.slice(0, 4)} empty="Your archive is ready for its first moment." /><Button tone="plain" title="View timeline" onPress={() => showTimeline("all")} /></Section>
+      <Section title="Recent entries"><EntryList entries={recent} empty="Your archive is ready for its first moment." /><Button tone="plain" title="View timeline" onPress={() => showTimeline("all")} /></Section>
       {summary.remembered.length > 0 && <Section title="Worth remembering"><EntryList entries={summary.remembered} empty="" /></Section>}
       <View style={styles.month}><Text style={[text.eyebrow, { color: palette.onDeepMuted }]}>{monthLabel(month)}</Text><Text style={styles.monthTitle}>{thisMonth} {thisMonth === 1 ? "entry" : "entries"} this month</Text><Button tone="plain" title="Open monthly plan" onPress={() => router.push("/monthly-plan")} /></View>
       <MonthlyReflection month={month} />

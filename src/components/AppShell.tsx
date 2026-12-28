@@ -66,6 +66,6 @@ const styles = themed(() => ({
   bodyWide: { width: "100%", maxWidth: 1040, alignSelf: "center", paddingHorizontal: 44, paddingTop: 34, paddingBottom: 64 },
   footer: { color: palette.muted, marginTop: 16, fontSize: 12 },
   notice: { flexDirection: "row", alignItems: "center", gap: 10, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.wash },
-  capture: { position: "absolute", right: 20, bottom: 14, minHeight: 48, paddingHorizontal: 18, borderRadius: 26, backgroundColor: palette.fill, flexDirection: "row", alignItems: "center", gap: 8, elevation: 3 },
+  capture: { borderWidth: 2, borderColor: palette.paper, position: "absolute", right: 20, bottom: 14, minHeight: 48, paddingHorizontal: 18, borderRadius: 26, backgroundColor: palette.fill, flexDirection: "row", alignItems: "center", gap: 8, elevation: 3 },
   captureText: { color: "white", fontWeight: "700" },
 }));

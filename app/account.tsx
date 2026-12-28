@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Button, Choices, Confirm, Page, Section } from "@/components/ui";
@@ -45,9 +45,8 @@ export default function AccountRoute() {
   if (!sync.available) return <Page backLabel="Back" onBack={back} eyebrow="Persona" title="Account"><Text style={text.body}>Accounts are not set up in this copy of Persona. Your archive works fully on this device.</Text></Page>;
   if (!sync.ready) return <Page backLabel="Back" onBack={back} eyebrow="Persona" title="Account"><ActivityIndicator color={palette.green} /></Page>;
   if (!sync.email) return <Page backLabel="Back" onBack={back} eyebrow="Persona" title="Account" intro="An account keeps a private copy of your archive online and brings it to your other devices. Persona works without one.">
-    {note}
     {!message.text && !!sync.notice && <Text accessibilityRole="alert" style={text.link}>{sync.notice}</Text>}
-    <SignInForm key={sync.owner} creating={params.mode === "create"} owner={sync.owner} busy={busy} onSubmit={(mode, email, password) => act(() => mode === "Sign in" ? sync.signIn(email, password) : sync.signUp(email, password))} onReset={email => act(() => sync.sendReset(email))} onProblem={problem => setMessage({ ok: false, text: problem })} />
+    <SignInForm key={sync.owner} note={note} onSwitch={() => setMessage(now => now.ok ? now : { ok: true, text: "" })} creating={params.mode === "create"} owner={sync.owner} busy={busy} onSubmit={(mode, email, password) => act(() => mode === "Sign in" ? sync.signIn(email, password) : sync.signUp(email, password))} onReset={email => act(() => sync.sendReset(email))} onProblem={problem => setMessage({ ok: false, text: problem })} />
     {!!sync.owner && (leaving ? <Confirm question="Use a different account?" detail={`This archive will stop belonging to ${sync.owner}. Everything on this device will be added to the next account you sign in to here.`} action="Use a different account" cancel="Keep it as it is" onConfirm={() => { setLeaving(false); void act(sync.forgetOwner); }} onCancel={() => setLeaving(false)} />
       : <Button tone="plain" title="Use a different account" disabled={busy} onPress={() => setLeaving(true)} />)}
   </Page>;
@@ -71,7 +70,7 @@ export default function AccountRoute() {
   </Page>;
 }
 
-function SignInForm({ creating, owner, busy, onSubmit, onReset, onProblem }: { creating: boolean; owner: string; busy: boolean; onSubmit: (mode: (typeof modes)[number], email: string, password: string) => Promise<boolean>; onReset: (email: string) => Promise<boolean>; onProblem: (problem: string) => void }) {
+function SignInForm({ note, onSwitch, creating, owner, busy, onSubmit, onReset, onProblem }: { note: ReactNode; onSwitch: () => void; creating: boolean; owner: string; busy: boolean; onSubmit: (mode: (typeof modes)[number], email: string, password: string) => Promise<boolean>; onReset: (email: string) => Promise<boolean>; onProblem: (problem: string) => void }) {
   const [mode, setMode] = useState<(typeof modes)[number]>(creating && !owner ? "Create account" : "Sign in");
   const [email, setEmail] = useState(owner);
   const [password, setPassword] = useState("");
@@ -85,12 +84,13 @@ function SignInForm({ creating, owner, busy, onSubmit, onReset, onProblem }: { c
   };
   return <View style={{ gap: 12 }}>
     {!!owner && <Text style={text.body}>This archive belongs to {owner}. Sign in to keep it in sync.</Text>}
-    {!owner && <Choices label="Account" values={modes} selected={mode} onSelect={setMode} />}
+    {!owner && <Choices label="Account" values={modes} selected={mode} onSelect={next => { setMode(next); onSwitch(); }} />}
     <Text style={text.label}>Email</Text>
     <TextInput accessibilityLabel="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" inputMode="email" style={base.field} />
     <Text style={text.label}>Password</Text>
     <TextInput accessibilityLabel="Password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete={mode === "Sign in" ? "current-password" : "new-password"} onSubmitEditing={submit} style={base.field} />
     <Text style={text.small}>Everything already on this device will be added to your account. Only you can read your records through Persona. They are encrypted while travelling and in storage, but not end to end, so the people who run this service could technically reach them.</Text>
+    {note}
     <Button title={busy ? "One moment…" : mode} disabled={busy} onPress={submit} />
     {mode === "Sign in" && <Button tone="plain" title="I forgot my password" disabled={busy} onPress={() => { if (complete) void onReset(address); else onProblem("Enter your email address first, then ask for a new password."); }} />}
   </View>;

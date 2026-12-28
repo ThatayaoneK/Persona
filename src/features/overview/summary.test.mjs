@@ -10,4 +10,6 @@ test("overview picks current, upcoming and remembered entries", () => {
   ], "2026-03-04");
   const ids = list => list.map(item => item.id);
   assert.deepEqual([ids(result.current), ids(result.upcoming), ids(result.remembered)], [["new", "old"], ["today", "soon", "new"], ["win", "thought"]]);
+  const win = make("win", { kind: "Achievement", status: "Completed" });
+  assert.deepEqual(ids(summarise([win, make("thought", { kind: "Reflection" })], "2026-03-04", [win]).remembered), ["thought"]);
 });

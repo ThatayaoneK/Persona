@@ -39,7 +39,7 @@ export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timel
   return <AppShell screen={screen}>
     <View style={{ gap: 6 }}><Text style={text.eyebrow}>{copy[screen].eyebrow}</Text><Text accessibilityRole="header" style={text.title}>{screen}</Text><Text style={text.body}>{copy[screen].intro}</Text></View>
     <View style={styles.searchRow}>
-      <TextInput accessibilityLabel="Search your archive" value={filters.query} onChangeText={query => change({ query })} placeholder="Search your archive" placeholderTextColor={palette.muted} style={[base.field, { flex: 1, minWidth: 0 }]} />
+      <TextInput accessibilityLabel={area ? `Search ${area}` : "Search your archive"} value={filters.query} onChangeText={query => change({ query })} placeholder={area ? `Search ${area}` : "Search your archive"} placeholderTextColor={palette.muted} style={[base.field, { flex: 1, minWidth: 0 }]} />
       <Button tone="plain" title={activeCount ? `Filters · ${activeCount}` : "Filters"} icon={showFilters ? "chevron-up" : "options-outline"} onPress={() => setShowFilters(!showFilters)} />
     </View>
     {showFilters && <View style={[base.card, { padding: 14, gap: 10 }]}>
@@ -52,7 +52,7 @@ export function ArchiveScreen({ screen }: { screen: "Personal" | "Work" | "Timel
     {screen === "Work" && entries.some(entry => entry.area === "Work") && <Button tone="plain" icon="download-outline" title="Professional export" onPress={() => router.push("/export-work")} />}
     <ArchiveStatus loading={loading} error={error} retry={() => void refresh()} />
     {!loading && !error && <>
-      <Text accessibilityLiveRegion="polite" style={text.body}>{visible.length} {visible.length === 1 ? "entry" : "entries"}</Text>
+      {(inScope.length > 0 || filtering) && <Text accessibilityLiveRegion="polite" style={text.body}>{visible.length} {visible.length === 1 ? "entry" : "entries"}</Text>}
       {!visible.length ? <View style={[base.card, { padding: 20, gap: 12 }]}>
         <Text style={text.heading}>{filtering && inScope.length ? "No entries found" : "Nothing here yet"}</Text>
         <Text style={text.body}>{filtering && inScope.length ? "Try a different search or clear your filters." : "Capture something you did, noticed or want to remember."}</Text>

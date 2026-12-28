@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDatabase } from "@/features/archive/DatabaseProvider";
-import { Platform, ScrollView, Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { ArchiveStatus } from "@/components/EntryList";
 import { RecordPicker } from "@/components/RecordPicker";
 import { Button, Page, Section } from "@/components/ui";
@@ -38,10 +38,10 @@ export default function ExportWorkRoute() {
     {!loading && !error && <>
       {groups.length ? <RecordPicker groups={groups} chosen={chosen} onChange={next => { setResult(""); setChosen(next); }} /> : <Text style={text.body}>You have no Work records to export yet.</Text>}
       {selected.length > 0 && <>
-        <Section title="Preview"><ScrollView horizontal style={base.card}><View style={{ padding: 14, gap: 8 }}>
+        <Section title="Preview"><View style={[base.card, { padding: 14, gap: 10 }]}>
           <Text style={text.label}>{selected.length} {selected.length === 1 ? "record" : "records"}</Text>
-          {selected.map(entry => <View key={entry.id} style={{ flexDirection: "row", gap: 14 }}><Text style={{ width: 200, color: palette.ink }}>{entry.title}</Text><Text style={[text.body, { width: 100 }]}>{entry.kind}</Text><Text style={[text.body, { width: 90 }]}>{entry.status}</Text><Text style={[text.body, { width: 90 }]}>{entry.date}</Text></View>)}
-        </View></ScrollView></Section>
+          {selected.map(entry => <View key={entry.id} style={{ gap: 2 }}><Text style={{ color: palette.ink }}>{entry.title}</Text><Text style={text.small}>{entry.kind} · {entry.status} · {entry.date}</Text></View>)}
+        </View></Section>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}><Button icon="grid-outline" title="Excel workbook" disabled={busy} onPress={() => void workbook()} /><Button tone="plain" icon="document-text-outline" title={Platform.OS === "web" ? "Print or save as PDF" : "PDF"} disabled={busy} onPress={() => void pdf()} /></View>
       </>}
       {!!result && <Text accessibilityRole="alert" style={text.link}>{result}</Text>}
