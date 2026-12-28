@@ -7,7 +7,7 @@ import { shortDate } from "@/lib/dates";
 export function EntryCard({ entry, onPress, last, date = entry.date }: { entry: ArchiveEntry; date?: string; onPress: () => void; last?: boolean }) {
   const icon = entry.kind === "Achievement" ? "ribbon-outline" : entry.area === "Work" ? "briefcase-outline" : "leaf-outline";
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${entry.title}. ${entry.area}, ${entry.kind}, ${entry.project ? `${entry.project}, ` : ""} ${entry.status}, ${shortDate(date)}`} onPress={onPress} style={({ pressed }) => [styles.row, last && { borderBottomWidth: 0 }, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${entry.title}. ${entry.area}, ${entry.kind}, ${entry.project ? `${entry.project}, ` : ""}${entry.status}, ${shortDate(date)}`} onPress={onPress} style={({ pressed }) => [styles.row, last && { borderBottomWidth: 0 }, pressed && styles.pressed]}>
       <View style={styles.icon}><Ionicons name={icon} size={20} color={palette.green} /></View>
       <View style={styles.copy}>
         <Text style={styles.title} numberOfLines={2}>{entry.title}</Text>

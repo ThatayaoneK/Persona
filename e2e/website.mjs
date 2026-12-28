@@ -1,0 +1,85 @@
+// Drives the exported website in a real browser: node e2e/website.mjs chromium|firefox|webkit
+import { mkdtempSync, readFileSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import * as playwright from "playwright";
+
+const name = process.argv[2] ?? "chromium";
+const dist = fileURLToPath(new URL("../dist/", import.meta.url));
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".png": "image/png", ".woff2": "font/woff2", ".ttf": "font/ttf", ".webmanifest": "application/manifest+json" };
+const isFile = path => statSync(path, { throwIfNoEntry: false })?.isFile();
+// A plain static host, without the isolation headers some hosts cannot send.
+const server = createServer((request, response) => {
+  const path = normalize(decodeURIComponent(new URL(request.url, "http://x").pathname));
+  const file = [path, `${path}.html`, join(path, "index.html"), path.startsWith("/entry/") ? "/entry/[id].html" : "/+not-found.html"].map(item => join(dist, item)).find(isFile);
+  response.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
+});
+await new Promise(resolve => server.listen(8099, resolve));
+const site = "http://localhost:8099";
+
+// A lasting profile, because private windows do not keep an archive in every browser.
+const context = await playwright[name].launchPersistentContext(mkdtempSync(join(tmpdir(), "persona-")), { viewport: { width: 390, height: 844 }, acceptDownloads: true });
+context.setDefaultTimeout(20_000);
+const shown = (page, role, options) => page.getByRole(role, options).filter({ visible: true }).first();
+const words = (page, text) => page.getByText(text).filter({ visible: true }).first();
+const problems = [];
+let step = "opening";
+let page;
+const open = async () => { const made = await context.newPage(); made.on("pageerror", error => problems.push(error.message)); return made; };
+try {
+  page = await open();
+  await page.goto(site);
+  await shown(page, "button", { name: "Open my archive" }).click();
+
+  step = "saving an entry with a photo and a link";
+  await shown(page, "button", { name: "Capture" }).click();
+  await page.getByLabel("Title").fill("First moment");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), shown(page, "button", { name: "Add photos or files" }).click()]);
+  await chooser.setFiles(join(dist, "icon-192.png"));
+  await shown(page, "img", { name: "Photo: icon-192.png" }).waitFor();
+  await page.getByLabel("Add a link", { exact: true }).fill("example.com/page");
+  await shown(page, "button", { name: "Save private entry" }).click();
+  await words(page, "First moment").waitFor();
+
+  step = "keeping it after a reload";
+  await page.reload();
+  await shown(page, "button", { name: /^First moment\./ }).click();
+  await shown(page, "img", { name: "Photo: icon-192.png" }).waitFor();
+  await words(page, "example.com/page").waitFor();
+
+  step = "making a backup";
+  await page.goto(`${site}/backup`);
+  const [download] = await Promise.all([page.waitForEvent("download"), shown(page, "button", { name: "Export everything" }).click()]);
+  if (statSync(await download.path()).size < 5000) throw new Error("The backup is too small.");
+
+  step = "moving to a second tab and back";
+  const second = await open();
+  await second.goto(site);
+  await shown(second, "button", { name: "Use it here" }).click();
+  await words(second, "First moment").waitFor();
+  await shown(page, "button", { name: "Use it here" }).click();
+  await words(page, "Backup and restore").waitFor();
+  await second.close();
+
+  step = "opening without a connection";
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  server.closeAllConnections();
+  await new Promise(resolve => server.close(resolve));
+  await page.goto(`${site}/wrapped`);
+  await words(page, "First moment").waitFor();
+  await page.goto(`${site}/entry/new`);
+  await page.getByLabel("Title").fill("Written offline");
+  await shown(page, "button", { name: "Save private entry" }).click();
+  await words(page, "Written offline").waitFor();
+  if (problems.length) throw new Error(problems.join(" | "));
+  console.log(`::notice title=${name}::The website works in ${name} ${context.browser()?.version() ?? ""}`);
+} catch (error) {
+  const seen = await page?.locator("body").innerText().catch(() => "") ?? "";
+  console.log(`::error title=${name}, ${step}::${[error.message.split("\n")[0], ...problems, `On screen: ${seen.slice(0, 300)}`].join(" | ").replace(/\n/g, " ")}`);
+  process.exitCode = 1;
+} finally {
+  await context.close();
+  server.close();
+}

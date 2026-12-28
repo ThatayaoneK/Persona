@@ -15,7 +15,7 @@ export function Welcome() {
   const [name, setName] = useState("");
   const [failed, setFailed] = useState(false);
   const start = async () => setFailed(!await save({ name: name.trim(), welcomed: true }));
-  return <ScrollView contentContainerStyle={{ padding: 24, gap: 20, width: "100%", maxWidth: 560, alignSelf: "center", paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+  return <ScrollView role="main" contentContainerStyle={{ padding: 24, gap: 20, width: "100%", maxWidth: 560, alignSelf: "center", paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
     <Text accessibilityRole="header" style={[text.title, { marginTop: 20 }]}>Welcome to <Text style={{ color: palette.green, fontStyle: "italic" }}>Persona.</Text></Text>
     {points.map(point => <View key={point.title} style={{ flexDirection: "row", gap: 14 }}>
       <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: palette.wash, alignItems: "center", justifyContent: "center" }}><Ionicons name={point.icon} size={20} color={palette.green} /></View>

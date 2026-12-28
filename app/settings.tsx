@@ -54,7 +54,7 @@ export default function SettingsRoute() {
 
 function LinkRow({ icon, title, detail, href, last }: { icon: IconName; title: string; detail: string; href: Href; last?: boolean }) {
   const router = useRouter();
-  return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={() => router.push(href)} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, borderBottomWidth: last ? 0 : 1, borderBottomColor: palette.line }}>
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${detail}`} onPress={() => router.push(href)} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, borderBottomWidth: last ? 0 : 1, borderBottomColor: palette.line }}>
     <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: palette.wash, alignItems: "center", justifyContent: "center" }}><Ionicons name={icon} size={19} color={palette.green} /></View>
     <View style={{ flex: 1, gap: 3 }}><Text style={text.label}>{title}</Text><Text style={text.small}>{detail}</Text></View>
     <Ionicons name="chevron-forward" size={18} color={palette.muted} />

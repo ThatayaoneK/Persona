@@ -1,7 +1,8 @@
-import { useCallback, useState, type PropsWithChildren, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, Switch, Text, View, useWindowDimensions } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { choiceKeys } from "@/lib/web";
 import { WIDE, base, palette, text, themed } from "@/lib/theme";
 import { addMonths, isDateKey, longDate, monthGrid, monthLabel, monthOf, timeLabel, todayKey } from "@/lib/dates";
 
@@ -15,13 +16,13 @@ export function Button({ title, onPress, disabled, icon, tone = "primary" }: { t
   </Pressable>;
 }
 
-export function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: selected }} onPress={onPress} style={[styles.choice, selected && styles.choiceSelected]}>
+function Choice({ label, selected, onPress, keys }: { label: string; selected: boolean; onPress: () => void; keys: object }) {
+  return <Pressable {...keys} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: selected }} onPress={onPress} style={[styles.choice, selected && styles.choiceSelected]}>
     <Text style={[styles.choiceText, selected && { color: palette.green }]}>{label}</Text>
   </Pressable>;
 }
 export function Choices<T extends string>({ label, values, selected, onSelect }: { label: string; values: readonly T[]; selected: T; onSelect: (value: T) => void }) {
-  return <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.wrap}>{values.map(value => <Choice key={value} label={value} selected={selected === value} onPress={() => onSelect(value)} />)}</View>;
+  return <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.wrap}>{values.map((value, i) => <Choice key={value} label={value} selected={selected === value} onPress={() => onSelect(value)} keys={choiceKeys(i, values.indexOf(selected), values.length, next => onSelect(values[next]))} />)}</View>;
 }
 
 /** Asks before something that cannot be undone. Alert.alert does nothing on the web, so this is drawn in the page. */
@@ -40,7 +41,10 @@ export function usePageTitle(title: string) {
 export function Page({ backLabel, onBack, eyebrow, title, intro, tabTitle = title, children }: PropsWithChildren<{ backLabel: string; onBack: () => void; eyebrow?: string; title: string; intro?: string; /** For the browser tab, when the title itself is private. */ tabTitle?: string }>) {
   usePageTitle(tabTitle);
   const wide = useWindowDimensions().width >= WIDE;
-  return <ScrollView style={{ flex: 1, backgroundColor: palette.paper }} contentContainerStyle={[styles.page, wide && styles.pageWide]} keyboardShouldPersistTaps="handled">
+  const frame = useRef<ComponentRef<typeof ScrollView>>(null);
+  // A browser keeps the focus on the button that was pressed, which is now gone. Moving it here makes a screen reader say where it is.
+  useEffect(() => { if (Platform.OS === "web") (frame.current?.getScrollableNode() as HTMLElement | undefined)?.focus({ preventScroll: true }); }, []);
+  return <ScrollView ref={frame} role="main" aria-label={title} tabIndex={-1} style={{ flex: 1, backgroundColor: palette.paper }} contentContainerStyle={[styles.page, wide && styles.pageWide]} keyboardShouldPersistTaps="handled">
     <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack} style={styles.back}><Ionicons name="chevron-back" size={19} color={palette.green} /><Text style={text.link}>{backLabel}</Text></Pressable>
     {!!eyebrow && <Text style={text.eyebrow}>{eyebrow}</Text>}
     <Text accessibilityRole="header" style={text.title}>{title}</Text>
@@ -70,7 +74,7 @@ export function DateField({ label, value, onChange, optional }: { label: string;
   const pick = (next: string) => { onChange(next); setOpen(false); };
   return <View style={{ gap: 8 }}>
     <Text style={text.label}>{label}</Text>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value ? longDate(value) : "not set"}. Change`} accessibilityState={{ expanded: open }} onPress={() => { setMonth(monthOf(value || todayKey())); setOpen(!open); }} style={styles.dateButton}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value ? `${longDate(value)}, ${value.slice(0, 4)}` : "not set"}. Change`} accessibilityState={{ expanded: open }} onPress={() => { setMonth(monthOf(value || todayKey())); setOpen(!open); }} style={styles.dateButton}>
       <Ionicons name="calendar-outline" size={18} color={palette.green} />
       <Text style={{ color: value ? palette.ink : palette.muted, flex: 1 }}>{value && isDateKey(value) ? `${longDate(value)}, ${value.slice(0, 4)}` : "Not set"}</Text>
       <Ionicons name={open ? "chevron-up" : "chevron-down"} size={16} color={palette.muted} />
@@ -78,7 +82,7 @@ export function DateField({ label, value, onChange, optional }: { label: string;
     {open && <View style={[base.card, { padding: 12, gap: 8 }]}>
       <MonthSwitcher month={month} onChange={setMonth} />
       {monthGrid(month).map((week, i) => <View key={i} style={{ flexDirection: "row" }}>{week.map((day, j) => day
-        ? <Pressable key={day} accessibilityRole="button" accessibilityLabel={longDate(day)} accessibilityState={{ selected: day === value }} onPress={() => pick(day)} style={[styles.day, day === value && { backgroundColor: palette.fill }]}><Text style={{ color: day === value ? "white" : day === todayKey() ? palette.green : palette.ink, fontWeight: day === todayKey() ? "700" : "400" }}>{Number(day.slice(8))}</Text></Pressable>
+        ? <Pressable key={day} accessibilityRole="button" accessibilityLabel={day === value ? `${longDate(day)}, chosen` : longDate(day)} onPress={() => pick(day)} style={[styles.day, day === value && { backgroundColor: palette.fill }]}><Text style={{ color: day === value ? "white" : day === todayKey() ? palette.green : palette.ink, fontWeight: day === todayKey() ? "700" : "400" }}>{Number(day.slice(8))}</Text></Pressable>
         : <View key={j} style={styles.day} />)}</View>)}
       <View style={styles.wrap}><Button title="Today" tone="plain" onPress={() => pick(todayKey())} />{optional && !!value && <Button title="Clear date" tone="plain" onPress={() => pick("")} />}</View>
     </View>}

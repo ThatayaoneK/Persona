@@ -43,4 +43,4 @@ The app points at the Persona project through `extra.supabase` in `app.json`. `E
 - `src/App.tsx` is the old web prototype, kept as a design reference. Nothing imports it.
 
 ## Checks
-`pnpm run typecheck`, `pnpm test`, `pnpm run build:web`
+`pnpm run typecheck`, `pnpm test`, `pnpm run build:web`, then `node e2e/website.mjs chromium` (or `firefox`, `webkit`). GitHub runs all of these on every push to Dev.

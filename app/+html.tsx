@@ -24,6 +24,7 @@ export default function Root({ children }: PropsWithChildren) {
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
         <style>{`${displayFace}
+          [role="main"]:focus, main:focus { outline: none; }
           html, body { min-height: 100%; background: #f8f7f2; } body { margin: 0; font-family: system-ui, Arial, sans-serif; -webkit-font-smoothing: antialiased; } * { box-sizing: border-box; } button, input, textarea { font: inherit; }`}</style>
         <ScrollViewStyleReset />
         {headNodes}

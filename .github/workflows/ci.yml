@@ -54,3 +54,34 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 7
+
+  browsers:
+    name: Website in ${{ matrix.browser }}
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, os: ubuntu-latest }
+          - { browser: firefox, os: ubuntu-latest }
+          # Safari's engine, on the system it is made for.
+          - { browser: webkit, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: persona-web-dist
+          path: dist
+      - run: node e2e/website.mjs ${{ matrix.browser }}

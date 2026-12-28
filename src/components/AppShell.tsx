@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { IconButton, usePageTitle } from "@/components/ui";
 import { useSync } from "@/features/sync/SyncProvider";
 import { WIDE, palette, serif, themed } from "@/lib/theme";
+import { onWeb } from "@/lib/web";
 import type { Workspace } from "@/types/entry";
 
 export type ScreenName = "Overview" | "Personal" | "Work" | "Timeline" | "Wrapped";
@@ -22,23 +23,23 @@ export function AppShell({ screen, children }: PropsWithChildren<{ screen: Scree
   const wide = useWindowDimensions().width >= WIDE;
   const area: Workspace = screen === "Work" ? "Work" : "Personal";
   const capture = () => router.push({ pathname: "/entry/[id]", params: { id: "new", area } });
-  const brand = <Pressable accessibilityRole="button" accessibilityLabel="Go to Overview" onPress={() => router.navigate("/(tabs)")} style={styles.brand}>
+  const brand = <Pressable accessibilityRole="button" accessibilityLabel="Persona. Go to Overview" onPress={() => router.navigate("/(tabs)")} style={styles.brand}>
     <View style={styles.logo}><Ionicons name="leaf-outline" size={19} color="white" /></View><Text style={styles.brandText}>Persona.</Text>
   </Pressable>;
   return <View style={styles.root}>
-    {wide && <View style={styles.sidebar}>
+    {wide && <View role="navigation" aria-label="Main" style={styles.sidebar}>
       {brand}
       <Text style={styles.sideLabel}>YOUR ARCHIVE</Text>
-      {destinations.map(item => <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={item.label} accessibilityState={{ selected: screen === item.label }} onPress={() => router.navigate(item.route)} style={[styles.sideItem, screen === item.label && { backgroundColor: palette.wash }]}>
+      {destinations.map(item => <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={item.label} {...onWeb({ "aria-current": screen === item.label ? "page" : undefined })} onPress={() => router.navigate(item.route)} style={[styles.sideItem, screen === item.label && { backgroundColor: palette.wash }]}>
         <Ionicons name={item.icon} size={18} color={screen === item.label ? palette.green : palette.muted} /><Text style={[styles.sideText, screen === item.label && { color: palette.green }]}>{item.label}</Text>
       </Pressable>)}
       <View style={{ flex: 1 }} />
       <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => router.push("/settings")} style={styles.sideItem}><Ionicons name="settings-outline" size={18} color={palette.muted} /><Text style={styles.sideText}>Settings</Text></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Capture" onPress={capture} style={styles.sideCapture}><Ionicons name="add" size={19} color="white" /><Text style={styles.captureText}>Capture a moment</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Capture a moment" onPress={capture} style={styles.sideCapture}><Ionicons name="add" size={19} color="white" /><Text style={styles.captureText}>Capture a moment</Text></Pressable>
     </View>}
     <View style={{ flex: 1, minWidth: 0 }}>
-      {!wide && <View style={styles.top}>{brand}<IconButton icon="settings-outline" label="Open settings" onPress={() => router.push("/settings")} /></View>}
-      <ScrollView contentContainerStyle={[styles.body, wide && styles.bodyWide]} keyboardShouldPersistTaps="handled">
+      {!wide && <View role="banner" style={styles.top}>{brand}<IconButton icon="settings-outline" label="Open settings" onPress={() => router.push("/settings")} /></View>}
+      <ScrollView role="main" aria-label={screen} contentContainerStyle={[styles.body, wide && styles.bodyWide]} keyboardShouldPersistTaps="handled">
         {!!email && !!counts.conflicts && <Pressable accessibilityRole="button" onPress={() => router.push("/sync-review")} style={styles.notice}><Ionicons name="git-compare-outline" size={18} color={palette.green} /><Text style={[styles.sideText, { flex: 1, color: palette.ink }]}>{counts.conflicts === 1 ? "A record was" : `${counts.conflicts} records were`} changed on two devices. Choose which version to keep.</Text></Pressable>}
         {children}
         <Text style={styles.footer}>Private by default · {email ? state : "Stored on this device"}</Text>

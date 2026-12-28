@@ -54,9 +54,9 @@ export function TabGate({ children }: PropsWithChildren) {
 
   if (state === "here") return children;
   if (state === "checking") return <View style={{ flex: 1, backgroundColor: palette.paper }} />;
-  return <View accessibilityRole="alert" style={{ flex: 1, justifyContent: "center", alignSelf: "center", maxWidth: 420, padding: 24, gap: 14 }}>
+  return <View role="main" style={{ flex: 1, justifyContent: "center", alignSelf: "center", maxWidth: 420, padding: 24, gap: 14 }}>
     <Text accessibilityRole="header" style={text.heading}>Persona is open in another tab</Text>
-    <Text style={text.body}>{words[state]}</Text>
+    <Text accessibilityLiveRegion="polite" style={text.body}>{words[state]}</Text>
     <Button title={state === "moving" ? "One moment…" : "Use it here"} disabled={state === "moving"} onPress={() => { setState("moving"); claim(5000, "stuck"); channel.current?.postMessage("take"); }} />
   </View>;
 }
