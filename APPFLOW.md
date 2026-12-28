@@ -22,7 +22,7 @@ Choose month → create intentions/commitments → update progress → mid-month
 Chronological archive → search and combined filters → detail → historical updates and evidence.
 
 ## Wrapped
-Choose year → review report sections → select records and sections → preview → keep private, share, or export with explicit consent.
+Choose year, quarter or month → review report sections → select records and sections → preview → keep private, share, or export with explicit consent.
 
 ## Settings
 Account, privacy, reminders, appearance, data exports, and about. Do not expose unimplemented controls as active.

@@ -10,7 +10,7 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 | Voice notes: record, play, remove. Audio is stored in SQLite with its entry | `src/components/VoiceNotes.tsx` | Yes, with a simulated microphone |
 | In-app reminders: five kinds, preferred time, quiet hours | `src/features/reminders` | Yes |
 | Overview: counts, coming up, in progress, worth remembering | `src/features/overview` | Yes |
-| Wrapped: any year, seven sections, month counts, consent-based sharing | `src/features/wrapped` | Yes |
+| Wrapped: any year, quarter or month, seven sections, month counts, consent-based sharing | `src/features/wrapped` | Yes |
 | Professional export: five-sheet workbook and PDF from chosen Work records | `src/features/export`, `app/export-work.tsx` | Workbook yes. On the web, PDF uses the browser's print window |
 | Full backup and restore as one ZIP | `app/backup.tsx` | Yes |
 | Account: create, confirm by email, sign in, reset password, sign out, delete | `app/account.tsx`, `app/reset-password.tsx`, `src/services/supabase.ts` | Sign-in, sign-out and deletion on the live project. Creating an account by email and resetting a password only against a local stand-in |
