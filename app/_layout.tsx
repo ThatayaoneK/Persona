@@ -5,6 +5,7 @@ import { Button } from "@/components/ui";
 import { DatabaseProvider } from "@/features/archive/DatabaseProvider";
 import { PreferencesProvider } from "@/features/preferences/Preferences";
 import { SyncProvider } from "@/features/sync/SyncProvider";
+import { WrappedYearsProvider } from "@/features/wrapped/WrappedYears";
 import { keepOfflineCopy } from "@/lib/offline";
 import { palette, text } from "@/lib/theme";
 
@@ -23,9 +24,9 @@ export default function RootLayout() {
       <Button title="Try again" onPress={retry} />
     </View>;
   return <DatabaseProvider onError={onError}>
-    <SyncProvider><PreferencesProvider><Stack screenOptions={{ headerShown: false, animation: "fade", contentStyle: { backgroundColor: palette.paper } }}>
+    <SyncProvider><PreferencesProvider><WrappedYearsProvider><Stack screenOptions={{ headerShown: false, animation: "fade", contentStyle: { backgroundColor: palette.paper } }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="entry/[id]" />
-    </Stack></PreferencesProvider></SyncProvider>
+    </Stack></WrappedYearsProvider></PreferencesProvider></SyncProvider>
   </DatabaseProvider>;
 }

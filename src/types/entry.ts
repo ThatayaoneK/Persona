@@ -1,5 +1,10 @@
-export const entryKinds = ["Interest", "Intention", "Commitment", "Activity", "Achievement", "Reflection", "Learning"] as const;
+export const entryKinds = ["Activity", "Achievement", "Learning", "Reflection", "Intention", "Commitment", "Interest"] as const;
 export type EntryKind = (typeof entryKinds)[number];
+/** What each kind is called wherever it is shown. Files that leave Persona keep the short names above. */
+export const kindNames: Record<EntryKind, string> = {
+  Activity: "Something I did", Achievement: "Something I reached", Learning: "Something I learned", Reflection: "Something I noticed",
+  Intention: "Something I want to do", Commitment: "A commitment", Interest: "A curiosity",
+};
 export const entryStatuses = ["Planned", "In progress", "Completed", "Paused", "Abandoned"] as const;
 export type EntryStatus = (typeof entryStatuses)[number];
 export type Workspace = "Personal" | "Work";

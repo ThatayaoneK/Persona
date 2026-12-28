@@ -2,7 +2,6 @@ import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { AppShell } from "@/components/AppShell";
 import { ArchiveStatus, EntryList } from "@/components/EntryList";
-import { MonthlyReflection } from "@/components/MonthlyReflection";
 import { Button, Section } from "@/components/ui";
 import { summarise } from "@/features/overview/summary";
 import { usePreferences } from "@/features/preferences/Preferences";
@@ -44,7 +43,6 @@ export function OverviewScreen() {
       <Section title="Recent entries"><EntryList entries={recent} empty="Your archive is ready for its first moment." /><Button tone="plain" title="View timeline" onPress={() => showTimeline("all")} /></Section>
       {summary.remembered.length > 0 && <Section title="Worth remembering"><EntryList entries={summary.remembered} empty="" /></Section>}
       <View style={styles.month}><Text style={[text.eyebrow, { color: palette.onDeepMuted }]}>{monthLabel(month)}</Text><Text style={styles.monthTitle}>{thisMonth} {thisMonth === 1 ? "entry" : "entries"} this month</Text><Button tone="plain" title="Open monthly plan" onPress={() => router.push("/monthly-plan")} /></View>
-      <MonthlyReflection month={month} />
     </>}
   </AppShell>;
 }

@@ -68,6 +68,13 @@ try {
   await shown(page, "img", { name: "Photo: icon-192.png" }).waitFor();
   await words(page, "example.com/page").waitFor();
 
+  step = "changing an entry";
+  await shown(page, "button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Notes", { exact: true }).fill("Written later");
+  await shown(page, "button", { name: "Save changes" }).click();
+  await words(page, "Changes saved.").waitFor();
+  await words(page, "Written later").waitFor();
+
   step = "keeping Wrapped out of sight until a year is over";
   if (await page.getByRole("tab", { name: "Wrapped" }).filter({ visible: true }).count()) throw new Error("Wrapped is showing already.");
 

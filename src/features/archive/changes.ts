@@ -1,4 +1,4 @@
-import type { ArchiveEntry } from "@/types/entry";
+import { kindNames, type ArchiveEntry } from "../../types/entry.ts";
 
 export type EntryFields = Omit<ArchiveEntry, "id" | "history" | "updatedAt" | "plannedMonths">;
 
@@ -8,7 +8,7 @@ export function describeChanges(before: EntryFields, after: EntryFields): string
   if (before.title !== after.title) changes.push(`Title: ${before.title} → ${after.title}`);
   if (before.note !== after.note) changes.push("Updated notes");
   if (before.area !== after.area) changes.push(`Workspace: ${before.area} → ${after.area}`);
-  if (before.kind !== after.kind) changes.push(`Type: ${before.kind} → ${after.kind}`);
+  if (before.kind !== after.kind) changes.push(`Type: ${kindNames[before.kind]} → ${kindNames[after.kind]}`);
   if (before.status !== after.status) changes.push(`Status: ${before.status} → ${after.status}`);
   if (before.progress !== after.progress) changes.push(`Progress: ${before.progress}% → ${after.progress}%`);
   if (before.date !== after.date) changes.push(`Date: ${before.date} → ${after.date}`);

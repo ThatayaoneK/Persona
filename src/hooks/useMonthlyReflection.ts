@@ -4,6 +4,10 @@ import { useDatabase } from "@/features/archive/DatabaseProvider";
 import { useSync } from "@/features/sync/SyncProvider";
 import { ChangedElsewhereError, getMonthlyReflection, saveMonthlyReflection } from "@/services/database";
 
+/** Words typed but not saved, by month, so leaving the screen or changing month does not lose them. */
+const unsaved = new Map<string, string>();
+export const forgetUnsavedReflections = () => unsaved.clear();
+
 export function useMonthlyReflection(month: string) {
   const db = useDatabase();
   const { revision } = useSync();
@@ -19,16 +23,17 @@ export function useMonthlyReflection(month: string) {
       const stored = found?.note ?? "";
       setError("");
       // Keep words that were typed but not saved when the screen comes back into view.
-      setState(now => now.month === month && now.note !== now.stored ? now : { month, note: stored, stored });
+      setState(now => now.month === month && now.note !== now.stored ? now : { month, note: unsaved.get(month) ?? stored, stored });
     }).catch(() => { if (active) setError("This reflection could not be loaded."); });
     return () => { active = false; };
   }, [db, month, revision]));
-  const setNote = useCallback((note: string) => setState(now => ({ ...now, note })), []);
+  const setNote = useCallback((note: string) => { unsaved.set(month, note); setState(now => ({ ...now, note })); }, [month]);
   const save = useCallback(async () => {
     if (loading) return false;
     setSaving(true); setError("");
     try {
       const saved = await saveMonthlyReflection(db, month, state.note, state.stored);
+      if (unsaved.get(month) === state.note) unsaved.delete(month);
       setState(now => now.month === month ? { month, note: now.note === state.note ? saved.note : now.note, stored: saved.note } : now);
       return true;
     } catch (problem) {

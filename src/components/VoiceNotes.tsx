@@ -13,16 +13,15 @@ const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms 
 
 type Props = { notes: (VoiceNote | VoiceRecording)[]; onAdd: (note: VoiceRecording) => void; onRemove: (id: string) => void; onRecording: (active: boolean) => void };
 /** The recordings, the button and any problem, for a screen to place where it needs them. */
-export function useVoiceNotes({ notes, onAdd, onRemove, onRecording }: Props, title: string) {
+export function useVoiceNotes({ notes, onAdd, onRemove, onRecording }: Props) {
   const recorder = useAudioRecorder(voiceRecording);
   const { durationMillis } = useAudioRecorderState(recorder, 250);
   const [state, setState] = useState<"idle" | "starting" | "recording" | "stopping">("idle");
   const [error, setError] = useState("");
-  const [playing, setPlaying] = useState<string | null>(null);
   const startedAt = useRef("");
 
   async function start() {
-    setError(""); setPlaying(null); setState("starting");
+    setError(""); setState("starting");
     try {
       if (!await startMicrophone()) { setError("Persona can’t use the microphone. Allow it in your device or browser settings, then try again."); setState("idle"); return; }
       await recorder.prepareToRecordAsync();
@@ -53,23 +52,21 @@ export function useVoiceNotes({ notes, onAdd, onRemove, onRecording }: Props, ti
   useEffect(() => { if (overLimit) void stop(); });
 
   return {
-    list: notes.map(note => <NoteRow key={note.id} note={note} active={playing === note.id} onPlay={active => setPlaying(active ? note.id : null)} onRemove={() => { setPlaying(null); onRemove(note.id); }} disabled={state !== "idle"} />),
+    list: <VoiceList notes={notes} onRemove={onRemove} disabled={state !== "idle"} />,
     button: state === "recording" || state === "stopping"
       ? <Button tone="danger" icon="stop" title={state === "stopping" ? "Keeping your recording…" : `Stop recording · ${clock(durationMillis)}`} disabled={state === "stopping"} onPress={() => void stop()} />
-      : <Button tone="plain" icon="mic-outline" title={state === "starting" ? "Starting…" : title} disabled={state === "starting"} onPress={() => void start()} />,
+      : <Button tone="plain" icon="mic-outline" title={state === "starting" ? "Starting…" : "Record"} disabled={state === "starting"} onPress={() => void start()} />,
     problem: !!error && <Text accessibilityRole="alert" style={text.error}>{error}</Text>,
   };
 }
-export function VoiceNotes(props: Props) {
-  const { list, button, problem } = useVoiceNotes(props, props.notes.length ? "Record another" : "Record a voice note");
-  return <View style={{ gap: 10 }}>
-    <Text style={text.label}>Voice notes</Text>
-    {list}{button}{problem}
-    <Text style={text.small}>Recordings are kept with this entry. They are not turned into text.</Text>
-  </View>;
+/** Plays one recording at a time. Without `onRemove` the recordings can only be listened to. */
+export function VoiceList({ notes, onRemove, disabled = false }: { notes: Props["notes"]; onRemove?: (id: string) => void; disabled?: boolean }) {
+  const [playing, setPlaying] = useState<string | null>(null);
+  useEffect(() => { if (disabled) setPlaying(null); }, [disabled]);
+  return notes.map(note => <NoteRow key={note.id} note={note} active={playing === note.id} onPlay={active => setPlaying(active ? note.id : null)} onRemove={onRemove && (() => { setPlaying(null); onRemove(note.id); })} disabled={disabled} />);
 }
 
-function NoteRow({ note, active, onPlay, onRemove, disabled }: { note: VoiceNote | VoiceRecording; active: boolean; onPlay: (active: boolean) => void; onRemove: () => void; disabled: boolean }) {
+function NoteRow({ note, active, onPlay, onRemove, disabled }: { note: VoiceNote | VoiceRecording; active: boolean; onPlay: (active: boolean) => void; onRemove?: () => void; disabled: boolean }) {
   const db = useDatabase();
   const [position, setPosition] = useState(0);
   const [error, setError] = useState("");
@@ -103,6 +100,6 @@ function NoteRow({ note, active, onPlay, onRemove, disabled }: { note: VoiceNote
   return <View style={[base.card, { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 14 }]}>
     <IconButton icon={active ? "stop" : "play"} label={active ? "Stop playing" : "Play voice note"} onPress={() => { if (!disabled) { setError(""); onPlay(!active); } }} />
     <View style={{ flex: 1 }}><Text style={text.label}>{active ? `${clock(position)} of ${clock(note.durationMs)}` : clock(note.durationMs)}</Text><Text style={text.small}>{error || new Date(note.recordedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</Text></View>
-    <IconButton icon="trash-outline" label="Remove voice note" onPress={onRemove} />
+    {onRemove && <IconButton icon="trash-outline" label="Remove voice note" onPress={onRemove} />}
   </View>;
 }

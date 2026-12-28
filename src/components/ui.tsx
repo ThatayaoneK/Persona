@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef, type Props
 import { Platform, Pressable, ScrollView, Switch, Text, View, useWindowDimensions } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { Sidebar } from "@/components/Sidebar";
 import { choiceKeys } from "@/lib/web";
 import { WIDE, base, palette, text, themed } from "@/lib/theme";
 import { addMonths, isDateKey, longDate, monthGrid, monthLabel, monthOf, timeLabel, todayKey } from "@/lib/dates";
@@ -38,7 +39,7 @@ export function usePageTitle(title: string) {
   useFocusEffect(useCallback(() => { if (Platform.OS === "web") document.title = title === "Persona" ? title : `${title} · Persona`; }, [title]));
 }
 /** Page frame for screens opened on top of the tabs. */
-export function Page({ backLabel, onBack, eyebrow, title, intro, tabTitle = title, bar, ownFocus, card, children }: PropsWithChildren<{ backLabel: string; onBack: () => void; eyebrow?: string; title: string; intro?: string; /** For the browser tab, when the title itself is private. */ tabTitle?: string; /** Takes the place of the back link and stays in view while the rest scrolls. */ bar?: ReactNode; /** Set when a field on the page takes the focus itself. */ ownFocus?: boolean; /** Draws a short message as a card. */ card?: boolean }>) {
+export function Page({ backLabel, onBack, eyebrow, title, intro, tabTitle = title, bar, ownFocus, card, writing, children }: PropsWithChildren<{ backLabel: string; onBack: () => void; eyebrow?: string; title: string; intro?: string; /** For the browser tab, when the title itself is private. */ tabTitle?: string; /** Takes the place of the back link and stays in view while the rest scrolls. */ bar?: ReactNode; /** Set when a field on the page takes the focus itself. */ ownFocus?: boolean; /** Draws a short message as a card. */ card?: boolean; /** The menu leaves out Capture while an entry is being written. */ writing?: boolean }>) {
   usePageTitle(tabTitle);
   const wide = useWindowDimensions().width >= WIDE;
   const frame = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -51,7 +52,8 @@ export function Page({ backLabel, onBack, eyebrow, title, intro, tabTitle = titl
     {!!intro && <Text style={text.body}>{intro}</Text>}
     {children}
   </ScrollView>;
-  return bar ? <View style={{ flex: 1, backgroundColor: palette.paper }}><View style={[styles.bar, wide && styles.barWide]}>{bar}</View>{page}</View> : page;
+  const body = bar ? <View style={{ flex: 1, minWidth: 0, backgroundColor: palette.paper }}><View style={[styles.bar, wide && styles.barWide]}>{bar}</View>{page}</View> : page;
+  return wide ? <View style={{ flex: 1, flexDirection: "row", backgroundColor: palette.paper }}><Sidebar current={tabTitle} writing={writing} />{body}</View> : body;
 }
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return <View style={{ gap: 10, marginTop: 10 }}><Text accessibilityRole="header" style={text.heading}>{title}</Text>{children}</View>;

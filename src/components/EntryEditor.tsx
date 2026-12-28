@@ -1,0 +1,75 @@
+import { useState } from "react";
+import { Pressable, Text, TextInput, View, type TextStyle } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useAttachments } from "@/components/Attachments";
+import { ScheduleFields, StatusFields, WorkFields } from "@/components/EntryFields";
+import { LinkedEntries } from "@/components/LinkedEntries";
+import { Links } from "@/components/Links";
+import { Button, Choices, DateField } from "@/components/ui";
+import { useVoiceNotes } from "@/components/VoiceNotes";
+import { hasSchedule, kindHints, type Draft } from "@/features/archive/draft";
+import { fromDateKey, toDateKey, todayKey } from "@/lib/dates";
+import { base, palette, serif, text } from "@/lib/theme";
+import { onWeb } from "@/lib/web";
+import { entryKinds, kindNames, type ArchiveEntry, type VoiceNote, type VoiceRecording } from "@/types/entry";
+
+const days = ["Today", "Yesterday", "Another day"] as const;
+const yesterdayKey = () => { const day = fromDateKey(todayKey()); day.setDate(day.getDate() - 1); return toDateKey(day); };
+
+type Props = {
+  id: string; draft: Draft; entries: ArchiveEntry[]; onChange: (next: Partial<Draft>) => void;
+  /** For the type and the day, which a new entry's status follows. */
+  onPlace: (next: Partial<Pick<Draft, "kind" | "date">>) => void;
+  kept: (VoiceNote | VoiceRecording)[]; onAdd: (items: VoiceRecording[]) => void; onRemove: (id: string) => void; recording: boolean; onRecording: (active: boolean) => void;
+  /** Names the writing box. */
+  question: string; autoFocus?: boolean;
+  /** The title is suggested from the words when this is set, and waits under More details. */
+  suggestedTitle?: string; maxTitle: number;
+  details: boolean; onDetails: (open: boolean) => void;
+};
+/** Writing an entry, new or old. Writing comes first, and what is rarely needed waits under More details. */
+export function EntryEditor({ id, draft, entries, onChange, onPlace, kept, onAdd, onRemove, recording, onRecording, question, autoFocus, suggestedTitle, maxTitle, details, onDetails }: Props) {
+  const [linking, setLinking] = useState(false);
+  const [otherDay, setOtherDay] = useState(false);
+  const voice = useVoiceNotes({ notes: kept.filter(item => !item.name), onAdd: note => onAdd([note]), onRemove, onRecording });
+  const files = useAttachments({ files: kept.filter(item => item.name), onAdd, onRemove });
+  const day = otherDay ? "Another day" : draft.date === todayKey() ? "Today" : draft.date === yesterdayKey() ? "Yesterday" : "Another day";
+  function pickDay(next: typeof days[number]) {
+    setOtherDay(next === "Another day");
+    if (next !== "Another day") onPlace({ date: next === "Today" ? todayKey() : yesterdayKey() });
+  }
+  const isNew = suggestedTitle !== undefined;
+  const showLinks = linking || !!draft.links.length || !!draft.link;
+  const title = <>
+    <Text style={text.label}>Title</Text>
+    <TextInput accessibilityLabel="Title" value={draft.title} onChangeText={value => onChange({ title: value })} maxLength={maxTitle} placeholder={isNew ? suggestedTitle || "Taken from your first words" : "Give this moment a name"} placeholderTextColor={palette.muted} style={base.field} />
+  </>;
+  return <>
+    {!isNew && title}
+    <TextInput accessibilityLabel={question} autoFocus={autoFocus} value={draft.note} onChangeText={note => onChange({ note })} multiline textAlignVertical="top" placeholder="Write as much or as little as you like…" placeholderTextColor={palette.muted} style={[writing(), onWeb({ fieldSizing: "content", outlineStyle: "none" }) as TextStyle]} />
+    {voice.list}{files.list}
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      {voice.button}{!recording && <>{files.buttons}{!showLinks && <Button tone="plain" icon="link-outline" title="Link" onPress={() => setLinking(true)} />}</>}
+    </View>
+    {voice.problem}{files.problem}
+    {showLinks && <Links links={draft.links} typed={draft.link} onChange={onChange} />}
+    <Text style={[text.label, { marginTop: 8 }]}>This is…</Text>
+    <Choices label="Record type" values={entryKinds} names={kindNames} selected={draft.kind} onSelect={kind => onPlace({ kind })} />
+    <Text style={[text.label, { marginTop: 8 }]}>When and where</Text>
+    <Choices label="Day" values={days} selected={day} onSelect={pickDay} />
+    {day === "Another day" && <DateField startOpen={otherDay} label="Date" value={draft.date} onChange={date => onPlace({ date })} />}
+    <Choices label="Workspace" values={["Personal", "Work"]} selected={draft.area} onSelect={value => onChange({ area: value })} />
+    <Pressable accessibilityRole="button" accessibilityLabel="More details" accessibilityState={{ expanded: details }} onPress={() => onDetails(!details)} style={{ minHeight: 52, marginTop: 8, borderTopWidth: 1, borderTopColor: palette.line, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <Text style={text.link}>More details</Text><Ionicons name={details ? "chevron-up" : "chevron-down"} size={18} color={palette.green} />
+    </Pressable>
+    {details && <>
+      {isNew && title}
+      <Text style={text.small}>{kindHints[draft.kind]}</Text>
+      <StatusFields draft={draft} onChange={onChange} />
+      {(hasSchedule(draft.kind) || !!draft.startDate || !!draft.targetDate) && <ScheduleFields draft={draft} onChange={onChange} />}
+      {(draft.area === "Work" || !!draft.project || !!draft.client) && <WorkFields draft={draft} onChange={onChange} entries={entries} />}
+      <LinkedEntries id={id} entries={entries} related={draft.related} onChange={related => onChange({ related })} />
+    </>}
+  </>;
+}
+const writing = (): TextStyle => ({ minHeight: 104, fontFamily: serif, fontSize: 20, lineHeight: 30, color: palette.ink, padding: 0 });

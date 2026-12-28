@@ -12,7 +12,7 @@ import type { VoiceNote, VoiceRecording } from "@/types/entry";
 
 type Props = { files: (VoiceNote | VoiceRecording)[]; onAdd: (files: VoiceRecording[]) => void; onRemove: (id: string) => void };
 /** The files, the buttons and any problem, for a screen to place where it needs them. */
-export function useAttachments({ files, onAdd, onRemove }: Props, titles: { photos: string; files: string; both: string; bothLabel?: string }) {
+export function useAttachments({ files, onAdd, onRemove }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function add(from: "photos" | "files") {
@@ -25,28 +25,20 @@ export function useAttachments({ files, onAdd, onRemove }: Props, titles: { phot
     finally { setBusy(false); }
   }
   return {
-    list: files.map(file => <FileRow key={file.id} file={file} onRemove={() => onRemove(file.id)} />),
+    list: <FileList files={files} onRemove={onRemove} />,
     buttons: <>
-      {Platform.OS !== "web" && <Button tone="plain" icon="image-outline" title={titles.photos} disabled={busy} onPress={() => void add("photos")} />}
-      <Button tone="plain" icon="attach" title={busy ? "Adding…" : Platform.OS === "web" ? titles.both : titles.files} label={busy || Platform.OS !== "web" ? undefined : titles.bothLabel} disabled={busy} onPress={() => void add("files")} />
+      {Platform.OS !== "web" && <Button tone="plain" icon="image-outline" title="Photo" disabled={busy} onPress={() => void add("photos")} />}
+      <Button tone="plain" icon="attach" title={busy ? "Adding…" : Platform.OS === "web" ? "Photo" : "File"} label={busy || Platform.OS !== "web" ? undefined : "Photo or file"} disabled={busy} onPress={() => void add("files")} />
     </>,
     problem: !!error && <Text accessibilityRole="alert" style={text.error}>{error}</Text>,
   };
 }
-/** Photos and files that belong to an entry. */
-export function Attachments(props: Props) {
-  const { list, buttons, problem } = useAttachments(props, { photos: "Add photos", files: "Add files", both: "Add photos or files" });
-  const { files } = props;
-  return <View style={{ gap: 10 }}>
-    <Text style={text.label}>Photos and files</Text>
-    {list}
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{buttons}</View>
-    {problem}
-    {files.length > 0 && <Text style={text.small}>These support your own record. They do not mean someone else confirmed it.</Text>}
-  </View>;
+/** Without `onRemove` the files can only be looked at and saved. */
+export function FileList({ files, onRemove }: { files: Props["files"]; onRemove?: (id: string) => void }) {
+  return files.map(file => <FileRow key={file.id} file={file} onRemove={onRemove && (() => onRemove(file.id))} />);
 }
 
-function FileRow({ file, onRemove }: { file: VoiceNote | VoiceRecording; onRemove: () => void }) {
+function FileRow({ file, onRemove }: { file: VoiceNote | VoiceRecording; onRemove?: () => void }) {
   const db = useDatabase();
   const { uri: photo, failed } = usePhoto(file);
   const [message, setMessage] = useState("");
@@ -66,7 +58,7 @@ function FileRow({ file, onRemove }: { file: VoiceNote | VoiceRecording; onRemov
       {!photo && <Ionicons name={isPhoto ? "image-outline" : "document-outline"} size={20} color={palette.green} />}
       <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={2} style={text.label}>{file.name}</Text>{!!message && <Text accessibilityRole="alert" style={text.small}>{message}</Text>}</View>
       <IconButton icon="download-outline" label={`Save a copy of ${file.name}`} onPress={() => void save()} />
-      <IconButton icon="trash-outline" label={`Remove ${file.name}`} onPress={onRemove} />
+      {onRemove && <IconButton icon="trash-outline" label={`Remove ${file.name}`} onPress={onRemove} />}
     </View>
   </View>;
 }

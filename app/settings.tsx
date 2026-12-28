@@ -7,6 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Button, Choices, Confirm, Page, Section, type IconName } from "@/components/ui";
 import { usePreferences } from "@/features/preferences/Preferences";
 import { useSync } from "@/features/sync/SyncProvider";
+import { forgetUnsavedReflections } from "@/hooks/useMonthlyReflection";
 import { useBack } from "@/hooks/useBack";
 import { base, palette, text } from "@/lib/theme";
 import { eraseEverything } from "@/services/database";
@@ -22,7 +23,7 @@ export default function SettingsRoute() {
   const [erasing, setErasing] = useState(false);
   const saveName = async () => setMessage(await preferences.save({ name: name.trim() }) ? "Name saved." : "Your name could not be saved.");
   async function erase() {
-    try { await sync.signOut(); await eraseEverything(db); sync.syncNow(); router.dismissTo("/"); preferences.reset(); }
+    try { await sync.signOut(); await eraseEverything(db); forgetUnsavedReflections(); sync.syncNow(); router.dismissTo("/"); preferences.reset(); }
     catch { setErasing(false); setMessage("Your archive could not be fully erased. Please try again."); }
   }
   return <Page backLabel="Back to archive" onBack={back} eyebrow="Persona" title="Settings">

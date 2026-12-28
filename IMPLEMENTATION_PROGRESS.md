@@ -5,11 +5,11 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 ## Working on the device
 | Feature | Where | Verified |
 | --- | --- | --- |
-| Archive: create, edit, delete, dates, append-only history, search and combined filters | `src/features/archive`, `app/entry/[id].tsx` | Yes |
+| Archive: create, edit, delete, dates, append-only history, search and combined filters | `src/features/archive`, `src/features/entry` | Yes |
 | Monthly plan: any month, start and target dates, carry forward as the same record, a reflection per month | `src/features/monthly`, `app/monthly-plan.tsx` | Yes |
 | Voice notes: record, play, remove. Audio is stored in SQLite with its entry | `src/components/VoiceNotes.tsx` | Yes, with a simulated microphone |
 | Photos, files (up to 20 MB each) and links on any entry | `src/components/Attachments.tsx`, `src/components/Links.tsx` | Yes, on the website. The phone photo picker is written but not tried |
-| Projects and clients, linked entries, and reflections about an entry | `app/entry/[id].tsx`, `src/components/LinkedEntries.tsx` | Yes |
+| Projects and clients, linked entries, and reflections about an entry | `src/features/entry`, `src/components/LinkedEntries.tsx` | Yes |
 | In-app reminders: five kinds, preferred time, quiet hours | `src/features/reminders` | Yes |
 | Overview: counts, coming up, in progress, worth remembering | `src/features/overview` | Yes |
 | Wrapped for finished years, hidden until one is over, with months, photos, reflections and seven sections; month and quarter reviews from the monthly plan; consent-based sharing | `src/features/wrapped` | Yes |
@@ -24,6 +24,9 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 ## Known limits
 - On the web, any number of tabs share one archive. The browser lets one tab at a time open the SQLite files, so tabs pass them on automatically: each opens them when it has something to do and lets go when another tab asks or when it goes to the background. Changes appear in the other tabs by themselves. If the same record is edited in two tabs, the second save says so before it replaces anything. `src/services/browserDatabase.ts` talks to the worker inside `expo-sqlite` 58 directly, so check it with `node e2e/website.mjs chromium` after every `expo-sqlite` upgrade.
 - Capture opens ready to write, with Save always in view. Words, a recording, a photo or a link is enough to save. An entry without a title is named after its first words, or after what was added. Something that already happened starts as completed. Status, progress, project, client, start and target dates and linked entries are under More details. A Kept message follows each save.
+- An entry opens as a page to read. Edit opens the same writing screen as Capture, and saving returns to the page. Words typed over an entry are kept with the version they were typed over.
+- Types have plain names on every screen, such as "Something I did" (`kindNames`). The Excel, PDF and CSV files keep the short names.
+- On a computer the menu stays beside every screen, and asks before leaving a page with unsaved words. Capture is the only button for adding an entry on the main screens. The monthly reflection is written in the monthly plan.
 - Words typed for a new entry are kept on the device until they are saved or let go, so the Back button or a reload does not lose them. Photos, files and recordings that were not saved are not kept.
 - While Persona is in view and signed in, it looks for changes from other devices every 15 seconds.
 - Settings do not sync. The app says so.

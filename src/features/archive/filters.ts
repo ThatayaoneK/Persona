@@ -1,4 +1,4 @@
-import type { ArchiveEntry, EntryKind, EntryStatus, Workspace } from "@/types/entry";
+import { kindNames, type ArchiveEntry, type EntryKind, type EntryStatus, type Workspace } from "../../types/entry.ts";
 
 export type Filters = { query: string; area: Workspace | "All"; kind: EntryKind | "All"; status: EntryStatus | "All"; /** Empty for every project. */ project: string };
 export const noFilters: Filters = { query: "", area: "All", kind: "All", status: "All", project: "" };
@@ -10,7 +10,7 @@ export function filterEntries(entries: ArchiveEntry[], filters: Filters): Archiv
     if (filters.kind !== "All" && entry.kind !== filters.kind) return false;
     if (filters.status !== "All" && entry.status !== filters.status) return false;
     if (filters.project && entry.project !== filters.project) return false;
-    const haystack = `${entry.title} ${entry.note} ${entry.kind} ${entry.area} ${entry.status} ${entry.project} ${entry.client} ${entry.links.join(" ")}`.toLowerCase();
+    const haystack = `${entry.title} ${entry.note} ${entry.kind} ${kindNames[entry.kind]} ${entry.area} ${entry.status} ${entry.project} ${entry.client} ${entry.links.join(" ")}`.toLowerCase();
     return words.every(word => haystack.includes(word));
   });
 }
