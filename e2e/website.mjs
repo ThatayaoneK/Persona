@@ -25,6 +25,8 @@ const site = online ?? "http://localhost:8099";
 const context = await playwright[name].launchPersistentContext(mkdtempSync(join(tmpdir(), "persona-")), { viewport: { width: 390, height: 844 }, acceptDownloads: true });
 context.setDefaultTimeout(20_000);
 const shown = (page, role, options) => page.getByRole(role, options).filter({ visible: true }).first();
+/** Saves what was written, and closes the message that it was kept. */
+const save = async page => { await shown(page, "button", { name: "Save", exact: true }).click(); await shown(page, "button", { name: "Done" }).click(); };
 const words = (page, text) => page.getByText(text).filter({ visible: true }).first();
 /** Icons are drawn with a font, which is among the last things to arrive. */
 const drawn = page => page.waitForFunction(() => [...document.fonts].some(font => font.family.includes("ionicons") && font.status === "loaded"));
@@ -51,12 +53,13 @@ try {
 
   step = "saving an entry with a photo and a link";
   await shown(page, "button", { name: "Capture" }).click();
-  await page.getByLabel("Title").fill("First moment");
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), shown(page, "button", { name: "Add photos or files" }).click()]);
+  await page.getByLabel("What would you like to remember?").fill("First moment");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), shown(page, "button", { name: "Photo or file" }).click()]);
   await chooser.setFiles(fileURLToPath(new URL("../public/icon-192.png", import.meta.url)));
   await shown(page, "img", { name: "Photo: icon-192.png" }).waitFor();
+  await shown(page, "button", { name: "Link", exact: true }).click();
   await page.getByLabel("Add a link", { exact: true }).fill("example.com/page");
-  await shown(page, "button", { name: "Save private entry" }).click();
+  await save(page);
   await words(page, "First moment").waitFor();
 
   step = "keeping it after a reload";
@@ -87,14 +90,14 @@ try {
   const others = [await open(), await open()];
   for (const other of others) { await other.goto(site); await words(other, "First moment").waitFor(); }
   await shown(others[0], "button", { name: "Capture" }).click();
-  await others[0].getByLabel("Title").fill("From another tab");
-  await shown(others[0], "button", { name: "Save private entry" }).click();
+  await others[0].getByLabel("What would you like to remember?").fill("From another tab");
+  await save(others[0]);
   // Nobody touches the other two. The entry appears in them by itself.
   for (const tab of [page, others[1], others[0]]) await words(tab, "From another tab").waitFor();
   // Every tab saves at the same moment, and nothing is lost.
   const tabs = [page, ...others];
-  for (const [i, tab] of tabs.entries()) { await shown(tab, "button", { name: "Capture" }).click(); await tab.getByLabel("Title").fill(`Together ${i}`); }
-  await Promise.all(tabs.map(tab => shown(tab, "button", { name: "Save private entry" }).click()));
+  for (const [i, tab] of tabs.entries()) { await shown(tab, "button", { name: "Capture" }).click(); await tab.getByLabel("What would you like to remember?").fill(`Together ${i}`); }
+  await Promise.all(tabs.map(save));
   for (const tab of tabs) for (const i of tabs.keys()) await words(tab, `Together ${i}`).waitFor();
   for (const other of others) await other.close();
 
@@ -109,8 +112,8 @@ try {
     await words(page, "First moment").waitFor();
     await drawn(page);
     await page.goto(`${site}/entry/new`);
-    await page.getByLabel("Title").fill("Written offline");
-    await shown(page, "button", { name: "Save private entry" }).click();
+    await page.getByLabel("What would you like to remember?").fill("Written offline");
+    await save(page);
     await words(page, "Written offline").waitFor();
     await drawn(page);
   }

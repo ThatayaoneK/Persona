@@ -7,7 +7,7 @@ Welcome → introduction → privacy explanation → account creation/sign-in �
 Show greeting/current date, monthly summary, current activities, recent achievements and reflections, upcoming milestones, and Capture. Avoid productivity scores.
 
 ## Capture
-Choose text/audio → enter or record → transcribe/process when configured → review and edit suggestions → explicitly approve → save → open record detail. If processing is unavailable, preserve and save the original capture.
+Write, record or add a photo on one screen → optionally choose what it is, the day and the workspace → save → see that it was kept → done, add another, or open record detail. The title comes from the first words, and every other field waits under More details. When processing is configured: transcribe/process → review and edit suggestions → explicitly approve → save. If processing is unavailable, preserve and save the original capture.
 
 ## Personal
 Personal overview → interests, activities, achievements, experiences, or reflections → detail → edit/add progress. Keep record types distinct.

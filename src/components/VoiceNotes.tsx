@@ -12,7 +12,8 @@ import type { VoiceNote, VoiceRecording } from "@/types/entry";
 const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
 type Props = { notes: (VoiceNote | VoiceRecording)[]; onAdd: (note: VoiceRecording) => void; onRemove: (id: string) => void; onRecording: (active: boolean) => void };
-export function VoiceNotes({ notes, onAdd, onRemove, onRecording }: Props) {
+/** The recordings, the button and any problem, for a screen to place where it needs them. */
+export function useVoiceNotes({ notes, onAdd, onRemove, onRecording }: Props, title: string) {
   const recorder = useAudioRecorder(voiceRecording);
   const { durationMillis } = useAudioRecorderState(recorder, 250);
   const [state, setState] = useState<"idle" | "starting" | "recording" | "stopping">("idle");
@@ -51,13 +52,19 @@ export function VoiceNotes({ notes, onAdd, onRemove, onRecording }: Props) {
   const overLimit = state === "recording" && durationMillis >= maxRecordingMs;
   useEffect(() => { if (overLimit) void stop(); });
 
+  return {
+    list: notes.map(note => <NoteRow key={note.id} note={note} active={playing === note.id} onPlay={active => setPlaying(active ? note.id : null)} onRemove={() => { setPlaying(null); onRemove(note.id); }} disabled={state !== "idle"} />),
+    button: state === "recording" || state === "stopping"
+      ? <Button tone="danger" icon="stop" title={state === "stopping" ? "Keeping your recording…" : `Stop recording · ${clock(durationMillis)}`} disabled={state === "stopping"} onPress={() => void stop()} />
+      : <Button tone="plain" icon="mic-outline" title={state === "starting" ? "Starting…" : title} disabled={state === "starting"} onPress={() => void start()} />,
+    problem: !!error && <Text accessibilityRole="alert" style={text.error}>{error}</Text>,
+  };
+}
+export function VoiceNotes(props: Props) {
+  const { list, button, problem } = useVoiceNotes(props, props.notes.length ? "Record another" : "Record a voice note");
   return <View style={{ gap: 10 }}>
     <Text style={text.label}>Voice notes</Text>
-    {notes.map(note => <NoteRow key={note.id} note={note} active={playing === note.id} onPlay={active => setPlaying(active ? note.id : null)} onRemove={() => { setPlaying(null); onRemove(note.id); }} disabled={state !== "idle"} />)}
-    {state === "recording" || state === "stopping"
-      ? <Button tone="danger" icon="stop" title={state === "stopping" ? "Keeping your recording…" : `Stop recording · ${clock(durationMillis)}`} disabled={state === "stopping"} onPress={() => void stop()} />
-      : <Button tone="plain" icon="mic-outline" title={state === "starting" ? "Starting…" : notes.length ? "Record another" : "Record a voice note"} disabled={state === "starting"} onPress={() => void start()} />}
-    {!!error && <Text accessibilityRole="alert" style={text.error}>{error}</Text>}
+    {list}{button}{problem}
     <Text style={text.small}>Recordings are kept with this entry. They are not turned into text.</Text>
   </View>;
 }

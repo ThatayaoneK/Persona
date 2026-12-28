@@ -11,8 +11,8 @@ import { fileSize, giveFile, maxFileSize, pickFiles } from "@/services/files";
 import type { VoiceNote, VoiceRecording } from "@/types/entry";
 
 type Props = { files: (VoiceNote | VoiceRecording)[]; onAdd: (files: VoiceRecording[]) => void; onRemove: (id: string) => void };
-/** Photos and files that belong to an entry. */
-export function Attachments({ files, onAdd, onRemove }: Props) {
+/** The files, the buttons and any problem, for a screen to place where it needs them. */
+export function useAttachments({ files, onAdd, onRemove }: Props, titles: { photos: string; files: string; both: string; bothLabel?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function add(from: "photos" | "files") {
@@ -24,14 +24,24 @@ export function Attachments({ files, onAdd, onRemove }: Props) {
     } catch { setError("That could not be added. Please try again."); }
     finally { setBusy(false); }
   }
+  return {
+    list: files.map(file => <FileRow key={file.id} file={file} onRemove={() => onRemove(file.id)} />),
+    buttons: <>
+      {Platform.OS !== "web" && <Button tone="plain" icon="image-outline" title={titles.photos} disabled={busy} onPress={() => void add("photos")} />}
+      <Button tone="plain" icon="attach" title={busy ? "Adding…" : Platform.OS === "web" ? titles.both : titles.files} label={busy || Platform.OS !== "web" ? undefined : titles.bothLabel} disabled={busy} onPress={() => void add("files")} />
+    </>,
+    problem: !!error && <Text accessibilityRole="alert" style={text.error}>{error}</Text>,
+  };
+}
+/** Photos and files that belong to an entry. */
+export function Attachments(props: Props) {
+  const { list, buttons, problem } = useAttachments(props, { photos: "Add photos", files: "Add files", both: "Add photos or files" });
+  const { files } = props;
   return <View style={{ gap: 10 }}>
     <Text style={text.label}>Photos and files</Text>
-    {files.map(file => <FileRow key={file.id} file={file} onRemove={() => onRemove(file.id)} />)}
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-      {Platform.OS !== "web" && <Button tone="plain" icon="image-outline" title="Add photos" disabled={busy} onPress={() => void add("photos")} />}
-      <Button tone="plain" icon="attach" title={busy ? "Adding…" : Platform.OS === "web" ? "Add photos or files" : "Add files"} disabled={busy} onPress={() => void add("files")} />
-    </View>
-    {!!error && <Text accessibilityRole="alert" style={text.error}>{error}</Text>}
+    {list}
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{buttons}</View>
+    {problem}
     {files.length > 0 && <Text style={text.small}>These support your own record. They do not mean someone else confirmed it.</Text>}
   </View>;
 }

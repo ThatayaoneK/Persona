@@ -23,6 +23,7 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 
 ## Known limits
 - On the web, any number of tabs share one archive. The browser lets one tab at a time open the SQLite files, so tabs pass them on automatically: each opens them when it has something to do and lets go when another tab asks or when it goes to the background. Changes appear in the other tabs by themselves. If the same record is edited in two tabs, the second save says so before it replaces anything. `src/services/browserDatabase.ts` talks to the worker inside `expo-sqlite` 58 directly, so check it with `node e2e/website.mjs chromium` after every `expo-sqlite` upgrade.
+- Capture opens ready to write, with Save always in view. Words, a recording, a photo or a link is enough to save. An entry without a title is named after its first words, or after what was added. Something that already happened starts as completed. Status, progress, project, client, start and target dates and linked entries are under More details. A Kept message follows each save.
 - Words typed for a new entry are kept on the device until they are saved or let go, so the Back button or a reload does not lose them. Photos, files and recordings that were not saved are not kept.
 - While Persona is in view and signed in, it looks for changes from other devices every 15 seconds.
 - Settings do not sync. The app says so.
