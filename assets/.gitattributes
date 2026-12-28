@@ -1,0 +1,3 @@
+# The app icons are built into the phone apps from source, without LFS.
+icon.png -filter -diff -merge -text
+adaptive-icon.png -filter -diff -merge -text

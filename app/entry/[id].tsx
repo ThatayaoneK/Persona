@@ -9,6 +9,7 @@ import { validateEntryDraft } from "@/features/archive/validation";
 import { useSync } from "@/features/sync/SyncProvider";
 import { useBack } from "@/hooks/useBack";
 import { shortDate, todayKey } from "@/lib/dates";
+import { useUnsaved } from "@/lib/unsaved";
 import { newId } from "@/lib/ids";
 import { base, palette, text } from "@/lib/theme";
 import { deleteEntry, getEntry, listVoiceNotes, saveEntry } from "@/services/database";
@@ -61,6 +62,7 @@ function EntryForm({ id, area, kind, month }: { id: string; area?: string; kind?
   const [asking, setAsking] = useState<"delete" | "discard" | null>(null);
   const change = (next: Partial<Draft>) => { setError(""); setDraft(now => ({ ...now, ...next })); };
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || newNotes.length > 0 || removedIds.length > 0 || recording;
+  useUnsaved(dirty);
 
   useEffect(() => {
     if (isNew || load !== "loading") return;
@@ -122,7 +124,7 @@ function EntryForm({ id, area, kind, month }: { id: string; area?: string; kind?
     {load === "failed" && <Button title="Try again" onPress={() => setLoad("loading")} />}
   </Page>;
 
-  return <Page backLabel="Back" onBack={leave} title={isNew ? "Capture a moment" : entry?.title ?? ""}>
+  return <Page backLabel="Back" onBack={leave} title={isNew ? "Capture a moment" : entry?.title ?? ""} tabTitle={isNew ? "Capture a moment" : "Entry"}>
     {asking === "discard" && <Confirm question="Leave without saving?" detail="Anything you typed or recorded here since you last saved will be lost." action="Discard changes" cancel="Keep editing" onConfirm={goBack} onCancel={() => setAsking(null)} />}
     {synced?.state === "conflict" && <View accessibilityRole="alert" style={[base.card, { padding: 16, gap: 10 }]}><Text style={text.body}>This entry was also changed on another device. You can choose which version to keep.</Text><Button tone="plain" title="Choose versions" onPress={() => router.push("/sync-review")} /></View>}
     <Text style={text.label}>Title</Text>

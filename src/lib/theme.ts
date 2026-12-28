@@ -33,7 +33,7 @@ export function themed<const T extends Parameters<typeof StyleSheet.create>[0]>(
 }
 
 /** The display face is only loaded on the web. Native falls back to the system font. */
-export const serif = Platform.OS === "web" ? "Source Serif 4" : undefined;
+export const serif = Platform.OS === "web" ? "'Source Serif 4', Georgia, serif" : undefined;
 export const WIDE = 900;
 
 export const base = themed(() => ({

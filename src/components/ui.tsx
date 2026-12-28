@@ -1,5 +1,6 @@
-import { useState, type PropsWithChildren, type ReactNode } from "react";
-import { Pressable, ScrollView, Switch, Text, View, useWindowDimensions } from "react-native";
+import { useCallback, useState, type PropsWithChildren, type ReactNode } from "react";
+import { Platform, Pressable, ScrollView, Switch, Text, View, useWindowDimensions } from "react-native";
+import { useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { WIDE, base, palette, text, themed } from "@/lib/theme";
 import { addMonths, isDateKey, longDate, monthGrid, monthLabel, monthOf, timeLabel, todayKey } from "@/lib/dates";
@@ -31,8 +32,13 @@ export function Confirm({ question, detail, action, cancel = "Cancel", onConfirm
   </View>;
 }
 
+/** Names the browser tab after the screen in view. Entry titles stay out of it, because browsers keep a history. */
+export function usePageTitle(title: string) {
+  useFocusEffect(useCallback(() => { if (Platform.OS === "web") document.title = title === "Persona" ? title : `${title} · Persona`; }, [title]));
+}
 /** Page frame for screens opened on top of the tabs. */
-export function Page({ backLabel, onBack, eyebrow, title, intro, children }: PropsWithChildren<{ backLabel: string; onBack: () => void; eyebrow?: string; title: string; intro?: string }>) {
+export function Page({ backLabel, onBack, eyebrow, title, intro, tabTitle = title, children }: PropsWithChildren<{ backLabel: string; onBack: () => void; eyebrow?: string; title: string; intro?: string; /** For the browser tab, when the title itself is private. */ tabTitle?: string }>) {
+  usePageTitle(tabTitle);
   const wide = useWindowDimensions().width >= WIDE;
   return <ScrollView style={{ flex: 1, backgroundColor: palette.paper }} contentContainerStyle={[styles.page, wide && styles.pageWide]} keyboardShouldPersistTaps="handled">
     <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack} style={styles.back}><Ionicons name="chevron-back" size={19} color={palette.green} /><Text style={text.link}>{backLabel}</Text></Pressable>

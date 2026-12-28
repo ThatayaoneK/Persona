@@ -5,6 +5,7 @@
     "scheme": "persona",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
@@ -13,7 +14,8 @@
     "android": {
       "package": "com.persona.archive",
       "adaptiveIcon": {
-        "backgroundColor": "#e8eee1"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#244633"
       },
       "permissions": ["RECORD_AUDIO", "POST_NOTIFICATIONS"]
     },
@@ -21,6 +23,7 @@
       [
         "expo-router",
         {
+          "sitemap": false,
           "headers": {
             "Cross-Origin-Embedder-Policy": "credentialless",
             "Cross-Origin-Opener-Policy": "same-origin"

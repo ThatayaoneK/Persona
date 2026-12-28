@@ -1,6 +1,6 @@
 # Persona implementation progress
 
-Updated 27 December 2026. "Verified" means exercised in Chromium against the exported website, plus unit tests that run the app's own SQL on real SQLite. **Nothing here has been run on an iPhone or Android device yet.** The iOS and Android bundles compile.
+Updated 28 December 2026. "Verified" means exercised in Chromium against the exported website, plus unit tests that run the app's own SQL on real SQLite. **Nothing here has been run on an iPhone or Android device yet.** The iOS and Android bundles compile.
 
 ## Working on the device
 | Feature | Where | Verified |
@@ -16,13 +16,14 @@ Updated 27 December 2026. "Verified" means exercised in Chromium against the exp
 | Account: create, confirm by email, sign in, reset password, sign out, delete | `app/account.tsx`, `app/reset-password.tsx`, `src/services/supabase.ts` | Sign-in, sign-out and deletion on the live project. Creating an account by email and resetting a password only against a local stand-in |
 | Sync between devices: offline edits, retries, deletions, and a choice when a record changed in two places | `src/services/sync.ts`, `src/features/sync`, `app/sync-review.tsx` | Yes, two browsers on the live project, plus the migration on a local Postgres |
 | Voice notes between devices, in a private Supabase bucket | `src/services/sync.ts`, `src/services/supabase.ts` | Yes, two browsers on the live project, with a simulated microphone |
+| Website: opens and works without a connection, installs like an app, moves between tabs, names each tab, warns before closing with unsaved words | `scripts`, `src/lib/offline.web.ts`, `src/components/TabGate.web.tsx`, `app/+html.tsx` | Yes, in Chromium. The browser's own install prompt was not exercised |
 | Settings: name, light and dark appearance, erase everything, first-run welcome | `src/features/preferences` | Yes |
 
 ## Known limits
-- On the web, Persona can be open in one tab at a time. The SQLite browser storage allows a single connection. A second tab explains this.
+- On the web, Persona is used in one tab at a time, because the SQLite browser storage allows a single connection. A second tab offers "Use it here", which moves the archive over unless the first tab has something unsaved.
 - Settings do not sync. The app says so.
 - Links in account emails only work once the website address and `persona://` are on the Supabase project's list of allowed redirects.
-- On the website, a screen that was not opened before needs a connection the first time. The phone apps carry every screen.
+- The website opens offline after one complete visit. A new version is downloaded in the background and used the next time Persona opens.
 - "System" appearance is read when Persona opens, so a change while it is open applies the next time.
 - The local database is not separately encrypted, and the app says so.
 - The five workbook sheets (Summary, Achievements, Activities, Goals, Learning and reflections) are a best guess. The approved Canva reference was not available.

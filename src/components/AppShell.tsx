@@ -2,7 +2,7 @@ import type { PropsWithChildren } from "react";
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { IconButton } from "@/components/ui";
+import { IconButton, usePageTitle } from "@/components/ui";
 import { useSync } from "@/features/sync/SyncProvider";
 import { WIDE, palette, serif, themed } from "@/lib/theme";
 import type { Workspace } from "@/types/entry";
@@ -16,6 +16,7 @@ const destinations = [
 
 /** Header, desktop sidebar and Capture button shared by the five main screens. */
 export function AppShell({ screen, children }: PropsWithChildren<{ screen: ScreenName }>) {
+  usePageTitle(screen === "Overview" ? "Persona" : screen);
   const router = useRouter();
   const { email, state, counts } = useSync();
   const wide = useWindowDimensions().width >= WIDE;
