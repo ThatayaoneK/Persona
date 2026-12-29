@@ -5,5 +5,5 @@
     "allowImportingTsExtensions": true,
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["app/**/*.ts", "app/**/*.tsx", "src/**/*.ts", "src/**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]
+  "include": ["app/**/*.ts", "app/**/*.tsx", "src/**/*.ts", "src/**/*.tsx", "supabase/functions/voice/service.ts", "supabase/functions/voice/providers.ts", ".expo/types/**/*.ts", "expo-env.d.ts"]
 }

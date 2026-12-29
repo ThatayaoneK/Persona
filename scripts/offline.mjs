@@ -29,7 +29,7 @@ if (packaged.length) {
 copyFileSync(join(dist, "+not-found.html"), join(dist, "404.html"));
 copyFileSync(join(dist, "entry/[id].html"), join(dist, "entry-page.html"));
 const all = list();
-const needed = all.filter(file => file !== "/sw.js" && !file.startsWith("/(") && !["/_sitemap.html", "/404.html", "/entry-page.html"].includes(file) && (
+const needed = all.filter(file => file !== "/sw.js" && !file.startsWith("/(") && !file.startsWith("/speech/") && !["/_sitemap.html", "/404.html", "/entry-page.html"].includes(file) && (
   /\.(html|js|css|wasm|woff2|webmanifest)$/.test(file) || /^\/[^/]+\.png$/.test(file) || /\/Ionicons\.[^/]+\.ttf$/.test(file))).sort();
 if (!needed.includes("/index.html") || !needed.some(file => file.endsWith(".wasm")) || !needed.some(file => file.endsWith(".ttf"))) throw new Error("The export is missing files the website needs.");
 if (needed.some(file => file.includes("/.") || file.includes("node_modules"))) throw new Error("The website needs a file from a folder that hosts skip.");

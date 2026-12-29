@@ -9,7 +9,7 @@ export type BackupFile = VoiceNote & { entryId: string; read: () => Promise<Uint
 export type Backup = { entries: ArchiveEntry[]; reflections: Reflection[]; voice: BackupFile[] };
 /** Where a recording or file goes in the ZIP. The id keeps two files with one name apart. */
 const pathFor = (note: { id: string; name: string; mimeType: string }) => note.name ? `files/${note.id}-${note.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-")}` : `voice-notes/${note.id}.${extension(note.mimeType)}`;
-const extension = (mimeType: string) => mimeType.includes("mp4") ? "m4a" : mimeType.includes("ogg") ? "ogg" : "webm";
+const extension = (mimeType: string) => mimeType.includes("wav") ? "wav" : mimeType.includes("mp4") ? "m4a" : mimeType.includes("ogg") ? "ogg" : "webm";
 
 function csv(entries: ArchiveEntry[]): string {
   // A leading quote stops spreadsheet apps from running text as a formula.

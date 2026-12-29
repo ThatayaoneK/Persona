@@ -25,7 +25,7 @@ Stay within the free plan unless the owner approves a cost.
 - Keep SQLite migrations and export/import paths. Phones encrypt the local archive with a key in the system's secure storage. The threat it covers and its limits are in `IMPLEMENTATION_PROGRESS.md`. Browsers do not, and the app must say which applies.
 
 ## Services
-- Backend AI provider abstraction handles transcription, categorisation, extraction, progress/achievement extraction, and summaries. User reviews suggestions before saving.
+- Transcription and extraction run on the device first (`src/services/speech`, `src/features/voice`). The optional backend AI provider abstraction (`supabase/functions/voice`, not deployed) handles transcription, categorisation, extraction, progress/achievement extraction, and summaries. User reviews suggestions before saving.
 - Supabase Storage stores file bytes; PostgreSQL stores attachment metadata and relationships.
 - Notifications start in-app. Push requires a separate design/validation decision.
 

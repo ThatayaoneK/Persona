@@ -140,7 +140,7 @@ try {
   await page.getByText(/restored|added/i).filter({ visible: true }).first().waitFor();
 
   const year = new Date().getFullYear() - 1;
-  const screens = { overview: "/", personal: "/personal", work: "/work", timeline: "/timeline", wrapped: "/wrapped", "monthly plan": "/monthly-plan", review: "/review", settings: "/settings", threads: "/threads", thread: "/thread?id=t1", "growth map": "/growth", unsorted: "/unsorted", reminders: "/reminders", backup: "/backup", profile: "/profile", "work export": "/export-work", "share wrapped": `/share-wrapped?period=${year}`, account: "/account", "reset password": "/reset-password", "sync review": "/sync-review", "short entry": "/entry/e1", "long entry": "/entry/e2", "open entry": "/entry/e3", "not found": "/nothing/here" };
+  const screens = { overview: "/", personal: "/personal", work: "/work", timeline: "/timeline", wrapped: "/wrapped", "monthly plan": "/monthly-plan", review: "/review", settings: "/settings", threads: "/threads", thread: "/thread?id=t1", "growth map": "/growth", unsorted: "/unsorted", reminders: "/reminders", voice: "/voice", backup: "/backup", profile: "/profile", "work export": "/export-work", "share wrapped": `/share-wrapped?period=${year}`, account: "/account", "reset password": "/reset-password", "sync review": "/sync-review", "short entry": "/entry/e1", "long entry": "/entry/e2", "open entry": "/entry/e3", "not found": "/nothing/here" };
   for (const [name, path] of Object.entries(screens)) {
     where = name;
     await page.goto(site + path);

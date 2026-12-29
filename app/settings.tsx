@@ -62,6 +62,7 @@ export default function SettingsRoute() {
     </View></Section>
     <Section title="Your archive"><View style={[base.card, { paddingHorizontal: 16 }]}>
       <LinkRow icon="notifications-outline" title="Reminders and memories" detail="Prompts shown on Overview when you open Persona, and how often a memory comes back." href="/reminders" />
+      <LinkRow icon="mic-outline" title="Voice" detail="How recordings are turned into words." href="/voice" />
       <LinkRow icon="download-outline" title="Backup and restore" detail="Keep a copy of everything, or bring one back." href="/backup" last />
     </View></Section>
     <Section title="Privacy"><View style={[base.card, { padding: 16, gap: 8 }]}>

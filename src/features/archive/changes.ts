@@ -35,6 +35,7 @@ export function describeChanges(before: EntryFields, after: EntryFields): string
   const [was, is] = [before.extra.threads ?? [], after.extra.threads ?? []];
   if (is.some(id => !was.includes(id))) changes.push("Added to a life thread");
   if (was.some(id => !is.includes(id))) changes.push("Taken out of a life thread");
+  if ((before.extra.transcript ?? "") !== (after.extra.transcript ?? "")) changes.push("Kept what was said in a recording");
   if (!before.extra.quiet !== !after.extra.quiet) changes.push(after.extra.quiet ? "Not brought back as a memory" : "Can come back as a memory");
   const [knew, knows] = [before.extra.skills ?? [], after.extra.skills ?? []];
   if (knew.join() !== knows.join()) changes.push(`Skills: ${knew.join(", ") || "none"} → ${knows.join(", ") || "none"}`);

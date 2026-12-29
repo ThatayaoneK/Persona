@@ -1,0 +1,2 @@
+# Small, and the tests need it. Large-file storage cannot be reached from everywhere this is worked on.
+speech.wav !filter !diff !merge binary

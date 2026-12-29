@@ -18,7 +18,7 @@ Acceptance means verified behavior, not a rendered screen. Cloud work waits for 
 - Acceptance: month history remains available; activity spans months; carry-forward preserves ID/history; reflection reopens for the chosen month.
 
 ## Phase 3 — Capture and AI
-**Depends on:** Phase 1; AI/transcription backend for processing. **Status:** text and audio capture done. Transcription and AI wait for a backend.
+**Depends on:** Phase 1; AI/transcription backend for processing. **Status:** text and audio capture, transcription and suggestions on the device done. Online AI is prepared and switched off; it waits for a provider choice and a budget.
 - Durable text/audio capture, transcription, extraction, editable suggestions, explicit approval, original fallback.
 - Acceptance: processing failure preserves original; unknown facts remain blank; user can dismiss/edit/approve; no AI call originates in mobile code.
 

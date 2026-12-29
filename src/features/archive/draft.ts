@@ -1,6 +1,6 @@
 import type { EntryFields } from "@/features/archive/changes";
-import { maxLinks, toLink } from "@/features/archive/links";
-import { todayKey } from "@/lib/dates";
+import { maxLinks, toLink } from "./links.ts";
+import { todayKey } from "../../lib/dates.ts";
 import type { ArchiveEntry, EntryKind, EntryStatus } from "@/types/entry";
 
 /** An entry while it is being written. */

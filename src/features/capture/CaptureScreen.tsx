@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { EntryEditor } from "@/components/EntryEditor";
@@ -10,15 +10,19 @@ import { startingStatus, toFields, withDay, type Draft } from "@/features/archiv
 import { linkLabel } from "@/features/archive/links";
 import { validateEntryDraft } from "@/features/archive/validation";
 import { maxTitle, nameFromKept, nameFromWords } from "@/features/capture/naming";
+import { SpokenWords } from "@/features/voice/SpokenWords";
+import { withTranscript } from "@/features/voice/transcripts";
 import { useSync } from "@/features/sync/SyncProvider";
 import { useArchive } from "@/hooks/useArchive";
 import { useBack } from "@/hooks/useBack";
+import { useKeptFiles } from "@/hooks/useKeptFiles";
 import { useKeptDraft } from "@/hooks/useKeptDraft";
 import { shortDate, todayKey } from "@/lib/dates";
 import { newId } from "@/lib/ids";
 import { keepStorage } from "@/lib/storage";
 import { base, text } from "@/lib/theme";
 import { useUnsaved } from "@/lib/unsaved";
+import { savedElsewhere } from "@/services/captures";
 import { saveEntry } from "@/services/database";
 import { entryKinds, kindNames, noDetails, statusNames, type EntryKind, type VoiceRecording } from "@/types/entry";
 
@@ -45,7 +49,13 @@ export function CaptureScreen({ area, kind: asked, month, about, thread, skill, 
   const kind = entryKinds.find(value => value === asked) ?? "Activity";
   const [initial] = useState(() => blankDraft(area, kind, about, thread, handedSkill(skill)));
   const [draft, setDraft] = useState(initial);
-  const [added, setAdded] = useState<VoiceRecording[]>([]);
+  const key = `draft:${asked ?? ""}:${about ?? ""}:${month ?? ""}${thread ? `:${thread}` : ""}${skill ? `:skill ${handedSkill(skill) ?? ""}` : ""}`;
+  const { files: added, ...keptFiles } = useKeptFiles(key);
+  /** Recorded just now, so it is written down without asking. */
+  const [fresh, setFresh] = useState<string[]>([]);
+  const letGo = useRef(false);
+  /** One entry for this form, also when saving has to be tried more than once. */
+  const [ids] = useState(() => ({ entry: newId(), history: newId() }));
   const [recording, setRecording] = useState(false);
   const [details, setDetails] = useState(false);
   const [error, setError] = useState("");
@@ -56,13 +66,13 @@ export function CaptureScreen({ area, kind: asked, month, about, thread, skill, 
   const dirty = !saved && (JSON.stringify(draft) !== JSON.stringify(initial) || added.length > 0 || recording);
   useUnsaved(dirty);
   // The device's own Back button, a reload or a closed app never asks first, so words are kept until they are saved or let go.
-  const keptDraft = useKeptDraft(`draft:${asked ?? ""}:${about ?? ""}:${month ?? ""}${thread ? `:${thread}` : ""}${skill ? `:skill ${handedSkill(skill) ?? ""}` : ""}`, initial, draft, found => {
+  const keptDraft = useKeptDraft(key, initial, draft, found => {
     setDraft(now => now === initial ? { ...now, ...found } : now);
     if (found.title) setDetails(true);
   });
 
-  const remove = (id: string) => setAdded(now => now.filter(item => item.id !== id));
-  const add = (items: VoiceRecording[]) => { setError(""); setAdded(now => [...now, ...items]); };
+  const add = (items: VoiceRecording[]) => { setError(""); setFresh(now => [...now, ...items.map(item => item.id)]); keptFiles.add(items); };
+  const letAllGo = () => { letGo.current = true; keptDraft.forget(); void keptFiles.forget(); };
   /** Follows the type and the day, until a status is chosen. */
   function place(next: Partial<Pick<Draft, "kind" | "date" | "extra">>) {
     const usual = usualStatus(draft);
@@ -72,19 +82,24 @@ export function CaptureScreen({ area, kind: asked, month, about, thread, skill, 
   }
   function named(fields: SavedFields): SavedFields {
     if (fields.title) return fields;
+    const said = added.find(item => item.transcript.trim())?.transcript;
+    if (!fields.note && said) return { ...fields, title: nameFromWords(said).title };
     return fields.note ? { ...fields, ...nameFromWords(fields.note) } : { ...fields, title: nameFromKept(added, fields.links[0] ? linkLabel(fields.links[0]) : "") };
   }
   async function save() {
     const typed = toFields(draft, draft.date);
     if (typeof typed === "string") { setError(typed); return; }
-    const fields = named(typed);
+    const plain = named(typed);
+    const fields = { ...plain, extra: withTranscript(plain, added.map(item => item.transcript)) };
     const problem = validateEntryDraft(fields);
     if (problem) { setDetails(true); setError(problem); return; }
     setSaving(true); setError("");
-    const id = newId();
+    const id = ids.entry;
     try {
-      await saveEntry(db, { ...fields, id, updatedAt: new Date().toISOString(), history: [], plannedMonths: month && /^\d{4}-\d{2}$/.test(month) ? [month] : [] }, [{ id: newId(), date: todayKey(), text: fields.extra.unsorted ? "Added, not sorted yet" : `Added as “${kindNames[fields.kind]}” · ${statusNames[fields.status]}` }], { added, removedIds: [] });
-      keptDraft.forget();
+      const taken = await savedElsewhere(db, added.map(item => item.id), id);
+      const files = added.filter(item => item.keep || !item.transcript.trim()).map(({ transcript: _transcript, keep: _keep, ...item }) => taken.includes(item.id) ? { ...item, id: newId() } : item);
+      await saveEntry(db, { ...fields, id, updatedAt: new Date().toISOString(), history: [], plannedMonths: month && /^\d{4}-\d{2}$/.test(month) ? [month] : [] }, [{ id: ids.history, date: todayKey(), text: fields.extra.unsorted ? "Added, not sorted yet" : `Added as “${kindNames[fields.kind]}” · ${statusNames[fields.status]}` }], { added: files, removedIds: [], draft: { words: key, files: key } });
+      letAllGo();
       keepStorage();
       setSaved({ id, title: fields.title, date: fields.date });
     } catch {
@@ -113,12 +128,18 @@ export function CaptureScreen({ area, kind: asked, month, about, thread, skill, 
       <Button title={saving ? "Saving…" : "Save"} disabled={!something || saving || recording} onPress={() => void save()} />
     </View>
     {!!error && <Text accessibilityRole="alert" style={text.error}>{error}</Text>}
-    {asking && <Confirm question="Leave without saving?" detail="Anything you wrote, recorded or added here will be lost." action="Discard" cancel="Keep writing" onConfirm={() => { keptDraft.forget(); goBack(); }} onCancel={() => setAsking(false)} />}
+    {asking && <Confirm question="Leave without saving?" detail="Anything you wrote, recorded or added here will be lost." action="Discard" cancel="Keep writing" onConfirm={() => { letAllGo(); goBack(); }} onCancel={() => setAsking(false)} />}
   </>}>
     {!!subject && <Text style={text.body}>About “{subject.title}”</Text>}
     {!!handedSkill(skill) && <Text style={text.body}>A time you used {handedSkill(skill)}</Text>}
     {!!inThread && <Text style={text.body}>For “{inThread.title}”</Text>}
-    {keptDraft.restored && <View style={[base.card, { padding: 14, gap: 10, alignItems: "flex-start" }]}><Text accessibilityRole="alert" style={text.body}>These are words you started earlier and did not save.</Text><Button tone="plain" title="Start fresh" onPress={() => { keptDraft.forget(); setDraft(initial); }} /></View>}
-    <EntryEditor id="new" draft={draft} entries={entries} threads={threads} onChange={change} onPlace={place} kept={added} onAdd={add} onRemove={remove} recording={recording} onRecording={setRecording} question={question} autoFocus suggestedTitle={nameFromWords(draft.note).title} maxTitle={maxTitle} details={details} onDetails={setDetails} />
+    {(keptDraft.restored || keptFiles.restored) && <View style={[base.card, { padding: 14, gap: 10, alignItems: "flex-start" }]}><Text accessibilityRole="alert" style={text.body}>{keptFiles.restored ? "This is what you recorded or added earlier and did not save." : "These are words you started earlier and did not save."}</Text><Button tone="plain" title="Start fresh" onPress={() => { keptDraft.forget(); void keptFiles.forget(); setDraft(initial); }} /></View>}
+    <EntryEditor id="new" draft={draft} entries={entries} threads={threads} onChange={change} onPlace={place} kept={added} onAdd={add} onRemove={keptFiles.remove} recording={recording} onRecording={setRecording} keptAs={key} letGo={letGo}
+      spoken={<>
+        {added.filter(item => !item.name).map(item => <SpokenWords key={item.id} note={item} transcript={item.transcript} onTranscript={transcript => keptFiles.change(item.id, { transcript })} auto={fresh.includes(item.id)} entries={entries} draft={draft} untouched={initial}
+          onDraft={next => { change(next); if (next.title || next.project || next.client || next.extra.skills?.length) setDetails(true); }} keep={item.keep} onKeep={keep => keptFiles.change(item.id, { keep })} />)}
+        {!!keptFiles.problem && <Text accessibilityRole="alert" style={text.error}>{keptFiles.problem}</Text>}
+      </>}
+      question={question} autoFocus suggestedTitle={nameFromWords(draft.note).title} maxTitle={maxTitle} details={details} onDetails={setDetails} />
   </Page>;
 }

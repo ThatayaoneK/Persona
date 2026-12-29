@@ -61,6 +61,19 @@ export const migrations = [
    ALTER TABLE voice_entries ADD COLUMN name TEXT NOT NULL DEFAULT '';`,
   // extra is a JSON object with what is only true of some entries.
   "ALTER TABLE entries ADD COLUMN extra TEXT NOT NULL DEFAULT '{}';",
+  // Recordings and files that belong to something that is still being written, kept on this device only. draft names the
+  // form they are in. A recording arrives in pieces while someone speaks, and live is when its last piece came, or empty
+  // once it is whole. keep is 0 when only the words of a recording should be saved.
+  `CREATE TABLE draft_files (
+     id TEXT PRIMARY KEY NOT NULL, draft TEXT NOT NULL, name TEXT NOT NULL, recorded_at TEXT NOT NULL,
+     duration_ms INTEGER NOT NULL, mime_type TEXT NOT NULL, audio BLOB NOT NULL, live TEXT NOT NULL DEFAULT '',
+     transcript TEXT NOT NULL DEFAULT '', keep INTEGER NOT NULL DEFAULT 1
+   );
+   CREATE INDEX draft_files_draft ON draft_files (draft);
+   CREATE TABLE draft_pieces (
+     file_id TEXT NOT NULL REFERENCES draft_files(id) ON DELETE CASCADE, n INTEGER NOT NULL, data BLOB NOT NULL,
+     PRIMARY KEY (file_id, n)
+   );`,
 ];
 /** A fresh change_id, made by SQLite. */
 export const newChange = "lower(hex(randomblob(16)))";
@@ -138,7 +151,8 @@ export async function getEntry(db: ArchiveDatabase, id: string): Promise<Archive
   return toEntry(row, history, plans.map(item => item.month));
 }
 
-export type VoiceChanges = { added: VoiceRecording[]; removedIds: string[] };
+/** `draft` names the form this was written in. Its unsaved copies go in the same step, so the same words are never saved twice. */
+export type VoiceChanges = { added: VoiceRecording[]; removedIds: string[]; draft?: { words: string; files: string } };
 
 /** Another tab changed the record after this one read it. `now` is what it holds, to save over it knowingly. */
 export class ChangedElsewhereError extends Error {
@@ -158,6 +172,7 @@ export async function saveEntry(db: ArchiveDatabase, entry: ArchiveEntry, update
     const other = basedOn === undefined ? null : await readEntryChange(db, entry.id);
     if (other && other.changeId !== basedOn && await isUnsent(db, "entries", "id", entry.id)) throw new ChangedElsewhereError(other.changeId);
     await writeEntry(db, entry, updates, voice);
+    if (voice.draft) { await dropDraftFiles(db, voice.draft.files); await writeSetting(db, voice.draft.words, ""); }
     if (other && other.version > 0 && other.changeId !== basedOn) await db.runAsync("UPDATE entries SET conflict = ? WHERE id = ?", JSON.stringify(other), entry.id);
   });
 }
@@ -185,10 +200,18 @@ export async function writeEntry(db: ArchiveDatabase, entry: ArchiveEntry, updat
   await db.runAsync("UPDATE entries SET (server_version, sent_id) = (SELECT server_version, sent_id FROM deleted_entries d WHERE d.id = entries.id) WHERE id = ? AND id IN (SELECT id FROM deleted_entries)", entry.id);
   await db.runAsync("DELETE FROM deleted_entries WHERE id = ?", entry.id);
   for (const month of entry.plannedMonths) await addPlannedMonth(db, entry.id, month);
-  for (const note of voice.added) await addVoice(db, entry.id, note);
+  for (const note of voice.added) {
+    // Saving again after an uncertain failure must not trip over what did arrive the first time.
+    if (!await db.getFirstAsync("SELECT id FROM voice_entries WHERE id = ? AND entry_id = ?", note.id, entry.id)) await addVoice(db, entry.id, note);
+  }
   for (const id of voice.removedIds) await db.runAsync("INSERT INTO deleted_voice (id, entry_id, with_entry) SELECT id, entry_id, 0 FROM voice_entries WHERE id = ? AND entry_id = ? AND uploaded > 0", id, entry.id);
   for (const id of voice.removedIds) await db.runAsync("DELETE FROM voice_entries WHERE id = ? AND entry_id = ?", id, entry.id);
   await addUpdates(db, entry.id, updates);
+}
+/** Takes the unsaved files of a form away. For use inside a transaction. */
+export async function dropDraftFiles(db: ArchiveDatabase, draft: string): Promise<void> {
+  await db.runAsync("DELETE FROM draft_pieces WHERE file_id IN (SELECT id FROM draft_files WHERE draft = ?)", draft);
+  await db.runAsync("DELETE FROM draft_files WHERE draft = ?", draft);
 }
 async function addVoice(db: ArchiveDatabase, entryId: string, note: VoiceRecording) {
   await db.runAsync("DELETE FROM deleted_voice WHERE id = ?", note.id);
@@ -344,7 +367,7 @@ export async function writeSetting(db: ArchiveDatabase, key: string, value: unkn
 /** Empties every table on this device. */
 export async function eraseEverything(db: ArchiveDatabase): Promise<void> {
   await transaction(db, async () => {
-    for (const table of ["deleted_entries", "deleted_voice", "voice_entries", "month_plans", "activity_updates", "entries", "monthly_reflections", "settings"]) await db.runAsync(`DELETE FROM ${table}`);
+    for (const table of ["draft_pieces", "draft_files", "deleted_entries", "deleted_voice", "voice_entries", "month_plans", "activity_updates", "entries", "monthly_reflections", "settings"]) await db.runAsync(`DELETE FROM ${table}`);
   });
   // Rewrites the file, so erased words do not linger in its unused space.
   await inTurn(() => db.execAsync("PRAGMA wal_checkpoint(TRUNCATE); VACUUM; PRAGMA wal_checkpoint(TRUNCATE);"));

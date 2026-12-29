@@ -6,6 +6,8 @@ build/
 .env*
 .vite/
 .expo/
+# Copied from its package by scripts/speech.mjs.
+public/speech/
 vite.config.*.timestamp-*
 *.tsbuildinfo
 *-debug.log*

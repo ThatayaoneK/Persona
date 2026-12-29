@@ -11,7 +11,7 @@ import { VoiceList } from "@/components/VoiceNotes";
 import { isAutomatic } from "@/features/archive/changes";
 import { useDatabase } from "@/features/archive/DatabaseProvider";
 import { AddUpdate, updateKey } from "@/features/entry/AddUpdate";
-import { EditEntry, draftKey } from "@/features/entry/EditEntry";
+import { EditEntry, draftKey, filesKey } from "@/features/entry/EditEntry";
 import { SortInto } from "@/features/unsorted/SortInto";
 import { isUnfinished } from "@/features/monthly/plan";
 import { useSync } from "@/features/sync/SyncProvider";
@@ -20,20 +20,21 @@ import { useBack } from "@/hooks/useBack";
 import { useSite } from "@/hooks/useSite";
 import { fullDate, shortDate } from "@/lib/dates";
 import { base, palette, serif, text } from "@/lib/theme";
+import { clearDraftFiles } from "@/services/captures";
 import { deleteEntry, getEntry, listVoiceNotes, setSetting } from "@/services/database";
 import { getEntrySync, type EntrySync } from "@/services/sync";
 import { kindOf, statusNames, type ArchiveEntry, type VoiceNote } from "@/types/entry";
 
 type Loaded = { entry: ArchiveEntry; notes: VoiceNote[]; synced: EntrySync | null };
 /** An entry opens as something to read. Changing it is a step of its own. */
-export function EntryScreen({ id }: { id: string }) {
+export function EntryScreen({ id, edit = false }: { id: string; edit?: boolean }) {
   const db = useDatabase();
   const goBack = useBack();
   const { revision } = useSync();
   const { entries, threads } = useArchive();
   const [loaded, setLoaded] = useState<Loaded>();
   const [load, setLoad] = useState<"loading" | "ready" | "missing" | "failed">("loading");
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(edit);
   const [saved, setSaved] = useState(false);
   const typed = useRef(false);
   const shown = useRef(-1);
@@ -70,9 +71,10 @@ function ReadEntry({ entry, notes, conflict, entries, threads, saved, onEdit, on
   const router = useRouter();
   const { email } = useSync();
   const [deleting, setDeleting] = useState(false);
+  const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
   async function remove() {
-    try { await deleteEntry(db, entry.id); for (const key of [draftKey(entry), updateKey(entry.id)]) void setSetting(db, key, "").catch(() => undefined); onBack(); }
+    try { await deleteEntry(db, entry.id); for (const key of [draftKey(entry), updateKey(entry.id)]) void setSetting(db, key, "").catch(() => undefined); void clearDraftFiles(db, filesKey(entry)).catch(() => undefined); onBack(); }
     catch { setDeleting(false); setError("This entry could not be deleted. It is still in your archive."); }
   }
   const progress = entry.progress > 0 && entry.progress < 100 ? ` · ${entry.progress}%` : "";
@@ -94,6 +96,10 @@ function ReadEntry({ entry, notes, conflict, entries, threads, saved, onEdit, on
     {!!entry.note && <Text selectable style={{ color: palette.ink, fontFamily: serif, fontSize: 20, lineHeight: 31, marginVertical: 6 }}>{entry.note}</Text>}
     <FileList files={notes.filter(note => note.name)} />
     <VoiceList notes={notes.filter(note => !note.name)} />
+    {!!entry.extra.transcript && <View style={{ gap: 6, alignItems: "flex-start" }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: reading }} onPress={() => setReading(!reading)} style={{ minHeight: 44, justifyContent: "center" }}><Text style={text.link}>{reading ? "Hide what was said" : "Read what was said"}</Text></Pressable>
+      {reading && <Text selectable style={text.body}>{entry.extra.transcript}</Text>}
+    </View>}
     {entry.links.length > 0 && <Links links={entry.links} />}
     {!site && about}
     {entry.extra.unsorted && <Section title="What is this?"><SortInto entry={entry} onSorted={onUpdated} /></Section>}

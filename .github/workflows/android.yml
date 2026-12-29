@@ -4,7 +4,7 @@ name: Android test app
 on:
   push:
     branches: [Dev, claude/project-thread-ini2tc]
-    paths: [app/**, src/**, e2e/phone.mjs, app.json, package.json, pnpm-lock.yaml, .github/workflows/android.yml]
+    paths: [app/**, src/**, e2e/phone.mjs, e2e/speech.wav, app.json, package.json, pnpm-lock.yaml, .github/workflows/android.yml]
   workflow_dispatch:
 
 permissions:

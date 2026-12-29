@@ -1,0 +1,33 @@
+name: Real speech
+
+# Lets the website write down a real sentence with the real speech model. It fetches the model, so it only runs when something about it changes.
+on:
+  push:
+    branches: [Dev]
+    paths: [.github/workflows/speech.yml, e2e/whisper.mjs, e2e/speech.wav, scripts/speech.mjs, src/services/speech/**, src/features/voice/speechAudio.ts]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  website:
+    name: Whisper in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build:web
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: node --experimental-strip-types e2e/whisper.mjs
+      # Persona asks Google Chrome for its own recogniser. A browser that lacks it can crash when it is asked, so this makes sure that Chrome does not.
+      - run: node e2e/chrome.mjs

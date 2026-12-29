@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { keepDraftFile } from "../src/services/captures.ts";
 import { initializeDatabase, saveEntry, saveMonthlyReflection, setSetting } from "../src/services/database.ts";
 import { openTestDatabase } from "../src/services/testDatabase.mjs";
 
@@ -67,6 +68,15 @@ await saveMonthlyReflection(before, today.slice(0, 7), "A good month");
 before.raw.exec("PRAGMA wal_checkpoint(TRUNCATE)");
 before.raw.close();
 
+/** An archive with a recording that was never saved. It holds a real sentence, because an emulator has nothing to listen to. */
+const spoken = join(work, "spoken.db");
+const unsaved = openTestDatabase(spoken);
+await initializeDatabase(unsaved);
+await setSetting(unsaved, "preferences", { welcomed: true });
+await keepDraftFile(unsaved, "draft:::", { id: "r", name: "", recordedAt: today, durationMs: 7840, mimeType: "audio/wav", audio: readFileSync(new URL("speech.wav", import.meta.url)), transcript: "", keep: true });
+unsaved.raw.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+unsaved.raw.close();
+
 adb("root"); await pause(3000); adb("wait-for-device");
 // Tall enough to show a whole screen at once, so a check never depends on what is above the fold.
 shell("wm size 360x1500 && wm density 160");
@@ -98,6 +108,17 @@ await step("recordings are kept, also a very short one, and leave no readable fi
   if (kept !== 2) throw new Error(`${kept} recordings were kept.`);
   const left = shell(`ls /data/data/${app}/files/Audio /data/data/${app}/cache/Audio 2>/dev/null | grep m4a; true`).trim();
   if (left) throw new Error(`Left behind: ${left}`);
+});
+await step("a recording that was not saved comes back, and is written down on the phone itself", async () => {
+  stop(); shell(`pm clear ${app}`); put(spoken, "persona.db");
+  start(); await tap("Open the recording"); await tap("Write down what I said");
+  await tap("Download (");
+  await waitFor("What Persona heard", 400);
+  const heard = [...screen().matchAll(/text="([^"]*garden fence[^"]*)"/g)][0]?.[1];
+  if (!heard) throw new Error("It did not hear the sentence.");
+  console.log(`    Heard: ${heard}`);
+  await tap("Fill in the entry"); await waitFor("Filled in from what you said", 20);
+  await tap('"Save"'); await waitFor("Open it to add details", 20);
 });
 await step("a half-made copy from an interrupted start is made again", async () => {
   stop(); shell(`pm clear ${app}`); put(plain, "persona.db"); writeFileSync(join(work, "junk"), "half"); put(join(work, "junk"), "persona-draft.db");

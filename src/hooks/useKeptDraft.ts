@@ -4,7 +4,7 @@ import { getSetting, setSetting } from "@/services/database";
 
 /**
  * Keeps what is typed in a form on this device until it is saved or let go, and gives it back the next time the form opens.
- * An empty `key` keeps nothing. `start` is the untouched form. Photos, files and recordings are not kept.
+ * An empty `key` keeps nothing. `start` is the untouched form. Photos, files and recordings are kept by useKeptFiles.
  */
 export function useKeptDraft<T extends object>(key: string, start: T, now: T, onFound: (found: Partial<T>) => void) {
   const db = useDatabase();

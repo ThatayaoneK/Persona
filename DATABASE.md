@@ -15,7 +15,7 @@ Supabase Postgres, defined in `supabase/migrations`:
 Every row has an `owner_id`, and primary keys start with it, so two people's records never collide. `entries.extra` is a JSON object for what is only true of some entries. The app and the account pass along parts they do not know. On the device, SQLite holds the same records plus `voice_entries`, `settings` and `deleted_entries`.
 
 ## Planned, not built
-Voice note transcription, `shares`, and export history.
+`shares`, and export history.
 
 ## Security
 Row level security limits every table to its owner, using the verified id from Supabase Auth and never an id the app sends. Signed-out callers have no rights to any table or function. The app holds only the publishable key.
@@ -27,3 +27,6 @@ States shown: Local only, Pending, Syncing, Synced, Needs attention.
 
 ## Schema migration
 Version all SQLite and PostgreSQL schema changes. Test upgrades against existing local data. Never reset a user's local database as a migration strategy.
+
+## Only on the device
+`draft_files` and `draft_pieces` hold recordings, photos and files of a form that is not saved yet. They never sync, are not in a backup, and go when the entry is saved or let go. A transcript is `extra.transcript` of its entry, so it syncs and is backed up like the rest of it. `supabase/optional/voice_usage.sql` is not part of the account setup and has not been run.

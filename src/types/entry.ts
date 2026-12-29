@@ -53,6 +53,8 @@ export type EntryExtra = {
   thread?: true;
   /** This record is the professional profile itself. There is one, kept like a life thread. */
   profile?: true;
+  /** What was heard in its recording, as the person left it, so an entry can be compared with what was said. */
+  transcript?: string;
   /** What the profile shows, by id. Only what the person ticked. An id can point to an entry that was deleted since. */
   include?: string[];
 };

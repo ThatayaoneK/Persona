@@ -85,3 +85,6 @@ jobs:
           name: persona-web-dist
           path: dist
       - run: node e2e/website.mjs ${{ matrix.browser }}
+      - name: Record, write down, fill in and recover
+        if: matrix.browser == 'chromium'
+        run: node e2e/voice.mjs

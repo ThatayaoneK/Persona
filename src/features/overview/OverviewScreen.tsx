@@ -9,6 +9,7 @@ import { PassedPlan } from "@/features/overview/PassedPlan";
 import { lastAdded, summarise } from "@/features/overview/summary";
 import { usePreferences } from "@/features/preferences/Preferences";
 import { ReminderCards } from "@/features/reminders/ReminderCards";
+import { UnsavedNote } from "@/features/voice/UnsavedNote";
 import { UnsortedNote } from "@/features/unsorted/UnsortedNote";
 import { useWrappedYears } from "@/features/wrapped/WrappedYears";
 import { useArchive } from "@/hooks/useArchive";
@@ -45,6 +46,7 @@ export function OverviewScreen() {
     month: <View style={[styles.month, { marginTop: 0 }]}><Text style={[text.eyebrow, { color: palette.onDeepMuted }]}>{monthLabel(month)}</Text><Text style={styles.monthTitle}>{thisMonth ? `${thisMonth} ${thisMonth === 1 ? "entry" : "entries"} this month` : "A month to make space in"}</Text><Button tone="plain" title="Open monthly plan" onPress={() => router.push("/monthly-plan")} /></View>,
     reminders: <ReminderCards entries={entries} now={now} />,
     passed: <PassedPlan entries={entries} today={today} onChanged={() => void refresh()} />,
+    unsaved: <UnsavedNote entries={entries} />,
     unsorted: <UnsortedNote count={entries.filter(entry => entry.extra.unsorted).length} />,
     upcoming: summary.upcoming.length > 0 && <Section title="Coming up"><EntryList files={files} entries={summary.upcoming} dateFor={entry => entry.targetDate} empty="" /></Section>,
     current: summary.current.length > 0 && <Section title="In progress"><EntryList files={files} entries={summary.current} empty="" /></Section>,
@@ -58,14 +60,14 @@ export function OverviewScreen() {
     <ArchiveStatus loading={loading} error={error} retry={() => void refresh()} />
     {!loading && !error && <View style={wide.columns}>
       <View style={{ flex: 1, minWidth: 0, gap: 28 }}>{parts.recent}{parts.upcoming}{parts.current}</View>
-      <View style={styles.aside}>{parts.wrapped}{parts.month}{parts.reminders}{parts.passed}{parts.unsorted}{parts.memory}</View>
+      <View style={styles.aside}>{parts.wrapped}{parts.month}{parts.unsaved}{parts.reminders}{parts.passed}{parts.unsorted}{parts.memory}</View>
     </View>}
   </AppShell>;
   return <AppShell screen="Overview">
     <View style={styles.hero}><Text style={text.eyebrow}>{longDate(today)}</Text><Text accessibilityRole="header" style={text.title}>{greeting}</Text><Text style={text.body}>{tagline}</Text></View>
     <ArchiveStatus loading={loading} error={error} retry={() => void refresh()} />
     {!loading && !error && <>
-      {parts.wrapped}{parts.month}{parts.reminders}{parts.passed}{parts.unsorted}
+      {parts.wrapped}{parts.month}{parts.unsaved}{parts.reminders}{parts.passed}{parts.unsorted}
       <Section title="At a glance"><View style={{ flexDirection: "row", gap: 8 }}>{stats.map(item => <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={`${item.count} ${item.label}. Show in timeline`} onPress={() => showTimeline(item.show)} style={[base.card, styles.stat]}><Text style={styles.number}>{item.count}</Text><Text style={text.small}>{item.label}</Text></Pressable>)}</View></Section>
       {parts.upcoming}{parts.current}{parts.recent}{parts.memory}
     </>}

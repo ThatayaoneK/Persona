@@ -41,7 +41,7 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 - `e2e/layout.mjs` opens every screen at 390, 768, 1024, 1280 and 1440 px with long made-up words and fails when something sticks out, is cut off or overlaps. The "Live website" workflow runs it on the published site. Between 600 and 900 px a browser shows the app layout in a 720 px column.
 - In a browser 900 px or wider, Persona is laid out as a website (`useSite`, `src/components/Site.tsx`): a menu across the top with real links, a footer, and pages in columns. Personal, Work and Timeline keep search and filters in view at the side. Reading and writing an entry have a main column and a side column. A browser at phone size and the installed app keep the app layout, and a large tablet running the app keeps the menu at the side. Every menu asks before leaving a page with unsaved words (`useMenu`).
 - Capture is the only button for adding an entry on the main screens. The monthly reflection is written in the monthly plan.
-- Words typed for a new entry are kept on the device until they are saved or let go, so the Back button or a reload does not lose them. Photos, files and recordings that were not saved are not kept.
+- Words typed for a new entry are kept on the device until they are saved or let go, so the Back button or a reload does not lose them. Photos, files and recordings are kept too, see Voice capture.
 - While Persona is in view and signed in, it looks for changes from other devices every 15 seconds.
 - Settings do not sync. The app says so.
 - Links in account emails only work once the website address is on the Supabase project's list of allowed redirects.
@@ -59,8 +59,21 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 - The sign-in is in secure storage too (`src/services/secureSessions.ts`). Browsers keep it in their own storage.
 - Copies made for sharing, playing or picking a file are removed at the next start.
 
+## Voice capture
+- The flow: record, stop, the words appear, correct them, "Fill in the entry", check or take out each field, save. Nothing reaches the archive before Save. Every step can be skipped.
+- **Recording.** Phones deliver raw sound (`src/services/recorder.ts`), kept as G.711 µ-law WAV, about 1 MB a minute. This replaced Android's MediaRecorder, which failed on a real phone for a reason that is not proven. Browsers use MediaRecorder (`recorder.web.ts`). A recording is at most 30 minutes.
+- **Nothing is lost.** Every 3 seconds the sound is written to `draft_files` and `draft_pieces` on the device (`src/services/captures.ts`). A recording that was cut off is made whole up to its last piece, waits in the form it belongs to, and Overview says that it is there. Saving the entry removes the draft in the same step, and a retry keeps the same entry id, so nothing is saved twice.
+- **Writing it down** (`src/services/speech`). Screens only know the `SpeechEngine` interface. The order is: the device's own recogniser, only where it is guaranteed to work on the device, then Whisper on the device. Nothing falls back to a service on the internet.
+  - Android 13 or newer: Android's on-device recogniser, when it has English installed. iPhone: Apple's on-device recogniser.
+  - Google Chrome on a computer: its local recogniser (`processLocally`). Other browsers are not asked, because Chromium without that part crashes the page.
+  - Everything else: Whisper (`base.en`, whisper.cpp, about 57 MB, English only). It is downloaded once from Hugging Face after the person agrees, checked by its SHA-256, and can be removed under Settings, Voice. After that it works offline.
+- **Filling in** (`src/features/voice/extract.ts`) uses fixed rules on the device. It fills what was said clearly, offers a choice where two readings are possible, and leaves the rest blank. It never replaces what was typed. What was said is kept in `extra.transcript` when the note does not already hold it word for word, up to 12,000 characters.
+- **Online help is off.** `supabase/functions/voice` and `supabase/optional/voice_usage.sql` are not deployed or run, `extra.cloudVoice` is not set, and no provider was called. Its README has the steps, limits and prices.
+- Tested in Chromium with a pretend microphone (`e2e/voice.mjs`), and with a real spoken sentence and the real Whisper (`e2e/whisper.mjs`). In a cloud machine, 8 seconds of speech took 16 seconds to write down in the browser; a phone's browser will be slower.
+- Not tested: a real phone, an iPhone, Safari and Firefox recording, Chrome's and the phones' own recognisers, accents and noisy places.
+
 ## Not built
-Transcription and AI suggestions, and phone notifications.
+Phone notifications.
 
 ## Supabase
 The app points at the Persona project through `extra.supabase` in `app.json`. `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` override it. The publishable key is meant to be public; a secret key must never be added. The schema is `supabase/migrations`. The first two files were run on the live project by hand in the SQL editor on 27 December 2026, so Supabase's own migration list does not show them. Do not run them again. `supabase/verify.sql` only reads: run it on the live project, and its `mark` must equal the first line of `supabase/expected.txt`. With the first three files it was `0b1b3996824f6631ee08d44663b38ae6`, and the live project matched on 28 December 2026. `20261228120000_details_and_files.sql` was run the same way on 28 December 2026. The app needs these three. `20261228210000_more_about_entries.sql` **has not been run yet**. Until it is, entries sync as before, and only their newest details (`extra`, such as "not sorted yet") stay on the device. They are sent by themselves once it has run.
@@ -76,7 +89,7 @@ The website is at https://persona.kekabilet.workers.dev. Cloudflare, chosen by t
 - `src/App.tsx` is the old web prototype, kept as a design reference. Nothing imports it.
 
 ## Checks
-`pnpm run typecheck`, `pnpm test`, `pnpm run build:web`, then `node e2e/website.mjs chromium` (or `firefox`, `webkit`). GitHub runs all of these on every push to Dev.
+`pnpm run typecheck`, `pnpm test`, `pnpm run build:web`, then `node e2e/website.mjs chromium` (or `firefox`, `webkit`) and `node e2e/voice.mjs`. GitHub runs all of these on every push to Dev.
 
 ## How a period is counted
 

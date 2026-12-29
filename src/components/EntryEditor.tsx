@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 import { Pressable, Text, TextInput, View, type TextStyle } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAttachments } from "@/components/Attachments";
@@ -27,6 +27,10 @@ type Props = {
   /** For the type and the day, which a new entry's status follows. */
   onPlace: (next: Partial<Pick<Draft, "kind" | "date" | "extra">>) => void;
   kept: (VoiceNote | VoiceRecording)[]; onAdd: (items: VoiceRecording[]) => void; onRemove: (id: string) => void; recording: boolean; onRecording: (active: boolean) => void;
+  /** Where recordings are kept until the entry is saved, and whether they may go. */
+  keptAs: string; letGo: RefObject<boolean>;
+  /** What was said in the recordings. */
+  spoken?: ReactNode;
   /** Names the writing box. */
   question: string; autoFocus?: boolean;
   /** The title is suggested from the words when this is set, and waits under More details. */
@@ -34,10 +38,10 @@ type Props = {
   details: boolean; onDetails: (open: boolean) => void;
 };
 /** Writing an entry, new or old. Writing comes first, and what is rarely needed waits under More details. */
-export function EntryEditor({ id, draft, entries, threads, onChange, onPlace, kept, onAdd, onRemove, recording, onRecording, question, autoFocus, suggestedTitle, maxTitle, details, onDetails }: Props) {
+export function EntryEditor({ id, draft, entries, threads, onChange, onPlace, kept, onAdd, onRemove, recording, onRecording, keptAs, letGo, spoken, question, autoFocus, suggestedTitle, maxTitle, details, onDetails }: Props) {
   const [linking, setLinking] = useState(false);
   const [otherDay, setOtherDay] = useState(false);
-  const voice = useVoiceNotes({ notes: kept.filter(item => !item.name), onAdd: note => onAdd([note]), onRemove, onRecording });
+  const voice = useVoiceNotes({ notes: kept.filter(item => !item.name), onAdd: note => onAdd([note]), onRemove, onRecording, draft: keptAs, letGo });
   const files = useAttachments({ files: kept.filter(item => item.name), onAdd, onRemove });
   const day = otherDay ? "Another day" : draft.date === todayKey() ? "Today" : draft.date === yesterdayKey() ? "Yesterday" : "Another day";
   function pickDay(next: typeof days[number]) {
@@ -58,7 +62,7 @@ export function EntryEditor({ id, draft, entries, threads, onChange, onPlace, ke
   const words = <>
     {!isNew && title}
     <TextInput accessibilityLabel={question} autoFocus={autoFocus} value={draft.note} onChangeText={note => onChange({ note })} multiline textAlignVertical="top" placeholder="Write as much or as little as you like…" placeholderTextColor={palette.muted} style={[writing(), site && { minHeight: 300 }, onWeb({ fieldSizing: "content", outlineStyle: "none" }) as TextStyle]} />
-    {voice.list}{files.list}
+    {voice.list}{spoken}{files.list}
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
       {voice.button}{!recording && <>{files.buttons}{!showLinks && <Button tone="plain" icon="link-outline" title="Link" onPress={() => setLinking(true)} />}</>}
     </View>

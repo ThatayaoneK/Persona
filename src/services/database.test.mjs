@@ -109,7 +109,7 @@ test("an archive used by a newer Persona is left alone", async () => {
 
 test("released upgrade steps have not been edited", () => {
   // Archives out there already ran these. Add a line here with each new step, and never change one.
-  assert.deepEqual(migrations.map(step => createHash("sha256").update(step).digest("hex").slice(0, 12)), ["619a9253eb4c", "4615098c668c", "b687394312ef", "3415933efdf2", "6c32207ae3dd", "3c8287d7d732", "396846e9beda", "88229cb655c0"]);
+  assert.deepEqual(migrations.map(step => createHash("sha256").update(step).digest("hex").slice(0, 12)), ["619a9253eb4c", "4615098c668c", "b687394312ef", "3415933efdf2", "6c32207ae3dd", "3c8287d7d732", "396846e9beda", "88229cb655c0", "061b035bc674"]);
 });
 
 test("carrying forward keeps one record with its history, in both months", async () => {
@@ -199,7 +199,7 @@ test("erasing leaves nothing in any table", async () => {
   await setSetting(db, "name", "Sam");
   await eraseEverything(db);
   const tables = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
-  assert.equal(tables.length, 8);
+  assert.equal(tables.length, 10);
   for (const { name } of tables) assert.equal(db.raw.prepare(`SELECT count(*) AS n FROM ${name}`).get().n, 0, name);
 });
 

@@ -10,7 +10,7 @@ In a wide browser window Persona is a website: a menu across the top (Overview, 
 Show greeting/current date, the month with the way to the monthly plan, one plan whose day has passed ("Still on your mind?", never called late), current activities, recent achievements and reflections, upcoming milestones, and Capture. Avoid productivity scores.
 
 ## Capture
-Write, record or add a photo on one screen → optionally choose what it is, the day and the workspace → save → see that it was kept → done, add another, or open record detail. The title comes from the first words, and every other field waits under More details. When processing is configured: transcribe/process → review and edit suggestions → explicitly approve → save. If processing is unavailable, preserve and save the original capture.
+Write, record or add a photo on one screen → optionally choose what it is, the day and the workspace → save → see that it was kept → done, add another, or open record detail. The title comes from the first words, and every other field waits under More details. A recording is kept as it is made, then written down on the device: correct the words → fill in the entry or use only the words → check or take out each field → save. If it cannot be written down, the recording is kept and can be saved, tried again or left. Recordings and files that were not saved are offered again on Overview.
 
 ## Personal
 What is still open, then the rest by month → interests, activities, achievements, experiences, or reflections → detail → edit/add progress. Keep record types distinct.
