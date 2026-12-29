@@ -92,6 +92,15 @@ await step("a recording is kept, plays, and is saved with its entry", async () =
   await pause(6000); shell(`input tap ${place}`);
   await waitFor("Play voice note", 30);
 });
+// Not a check: what happens to recordings that are very short, repeated or interrupted.
+const looks = async name => { await pause(5000); const seen = screen(); console.log(`case ${name}: ${(seen.match(/Play voice note/g) ?? []).length} kept${/could not/.test(seen) ? ", FAILED" : ""}`, adb("logcat", "-d", "-s", "ReactNativeJS").trim().split("\n").slice(-2).join(" / ")); };
+let place = await tap("Record");
+await pause(4000); shell(`input tap ${place}`); await looks("second");
+for (const wait of ["0.05", "0.3", "0.8"]) { place = await tap("Record"); shell(`sleep ${wait}; input tap ${place}`); await looks(`stopped after ${wait}`); if (/Stop recording/.test(screen())) { shell(`input tap ${place}`); await looks("stopped again"); } }
+place = await tap("Record"); await pause(3000); shell("input keyevent 3"); await pause(3000); start(); await pause(3000); shell(`input tap ${place}`); await looks("left and came back");
+place = await tap("Record"); await pause(3000); shell("input keyevent 26"); await pause(3000); shell("input keyevent 224; input keyevent 82"); await pause(3000); shell(`input tap ${place}`); await looks("screen off and on");
+console.log(adb("logcat", "-d", "-s", "MediaRecorder", "MPEG4Writer", "StagefrightRecorder", "ReactNativeJS").slice(-6000));
+await pause(1000); process.exit(1);
 await step("a half-made copy from an interrupted start is made again", async () => {
   stop(); shell(`pm clear ${app}`); put(plain, "persona.db"); writeFileSync(join(work, "junk"), "half"); put(join(work, "junk"), "persona-draft.db");
   start(); await waitFor(title); checkUnreadable();
