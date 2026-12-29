@@ -29,7 +29,7 @@ export function useVoiceNotes({ notes, onAdd, onRemove, onRecording }: Props) {
       startedAt.current = new Date().toISOString();
       recorder.record();
       setState("recording"); onRecording(true);
-    } catch { setError("Recording could not start. Check that a microphone is connected and not in use."); setState("idle"); }
+    } catch (problem) { console.warn("Recording:", String(problem)); setError("Recording could not start. Check that a microphone is connected and not in use."); setState("idle"); }
   }
   async function stop() {
     setState("stopping");
@@ -38,7 +38,7 @@ export function useVoiceNotes({ notes, onAdd, onRemove, onRecording }: Props) {
       await recorder.stop();
       if (!recorder.uri) throw new Error("No recording");
       onAdd({ id: newId(), name: "", recordedAt: startedAt.current, durationMs, ...await readRecording(recorder.uri) });
-    } catch { setError("This recording could not be kept. Please try again."); }
+    } catch (problem) { console.warn("Recording:", String(problem)); setError("This recording could not be kept. Please try again."); }
     finally { setState("idle"); onRecording(false); void stopMicrophone().catch(() => undefined); }
   }
   // Leaving the screen must also turn the microphone off.

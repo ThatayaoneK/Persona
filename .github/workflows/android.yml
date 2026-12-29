@@ -3,7 +3,7 @@ name: Android test app
 # Builds an APK to install on a phone for testing. It is signed with the public debug key, so it is not for a store.
 on:
   push:
-    branches: [Dev]
+    branches: [Dev, claude/project-thread-ini2tc]
     paths: [app/**, src/**, e2e/phone.mjs, app.json, package.json, pnpm-lock.yaml, .github/workflows/android.yml]
   workflow_dispatch:
 
@@ -17,6 +17,7 @@ concurrency:
 jobs:
   apk:
     name: Build APK
+    if: github.ref == 'refs/heads/Dev'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

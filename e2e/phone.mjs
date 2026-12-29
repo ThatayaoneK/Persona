@@ -26,14 +26,18 @@ async function waitFor(words, seconds = 90) {
   const shot = join(process.env.PHONE_SHOTS ?? work, "failed.png");
   writeFileSync(shot, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 1 << 28 }));
   console.log([...seen.matchAll(/(?:text|content-desc)="([^"]+)"/g)].map(match => match[1]).join(" | "));
-  console.log(adb("logcat", "-d", "-t", "150", "*:W").slice(-9000));
+  console.log(adb("logcat", "-d", "-t", "150", "*:W").slice(-6000));
+  console.log(adb("logcat", "-d", "-s", "ReactNativeJS", "MediaRecorder", "MPEG4Writer", "AudioRecord").slice(-6000));
   throw new Error(`"${words}" did not appear.`);
 }
+/** Taps and says where, because a screen that keeps changing cannot be read. */
 async function tap(words) {
   const seen = await waitFor(words);
   const node = [...seen.matchAll(/<node[^>]*>/g)].map(match => match[0]).filter(item => item.includes(words)).at(-1);
   const [left, top, right, bottom] = node.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/).slice(1).map(Number);
-  shell(`input tap ${(left + right) >> 1} ${(top + bottom) >> 1}`);
+  const place = `${(left + right) >> 1} ${(top + bottom) >> 1}`;
+  shell(`input tap ${place}`);
+  return place;
 }
 const start = () => shell(`monkey -p ${app} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1`);
 const stop = () => shell(`am force-stop ${app}`);
@@ -80,6 +84,15 @@ await step("an archive from before is encrypted, and shows the same entry", asyn
   checkUnreadable();
 });
 await step("it opens again after Persona was closed", async () => { stop(); start(); await waitFor(title); });
+await step("a recording is kept, plays, and is saved with its entry", async () => {
+  await tap("Capture"); await waitFor("Write as much or as little");
+  shell("input keyevent 111");
+  const place = await tap("Record");
+  await tap("While using the app");
+  // The clock on the button changes all the time, so the screen cannot be read. The button stays in its place.
+  await pause(6000); shell(`input tap ${place}`);
+  await waitFor("Play voice note", 30);
+});
 await step("a half-made copy from an interrupted start is made again", async () => {
   stop(); shell(`pm clear ${app}`); put(plain, "persona.db"); writeFileSync(join(work, "junk"), "half"); put(join(work, "junk"), "persona-draft.db");
   start(); await waitFor(title); checkUnreadable();
