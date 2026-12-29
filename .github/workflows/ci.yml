@@ -64,8 +64,8 @@ jobs:
         include:
           - { browser: chromium, os: ubuntu-latest }
           - { browser: firefox, os: ubuntu-latest }
-          # Safari's engine, on the system it is made for.
-          - { browser: webkit, os: macos-latest }
+          # Safari's engine, on the system it is made for. Intel, because GitHub often has no free arm64 machine and then cancels the job.
+          - { browser: webkit, os: macos-15-intel }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:

@@ -19,7 +19,7 @@ jobs:
         include:
           - { browser: chromium, os: ubuntu-latest }
           - { browser: firefox, os: ubuntu-latest }
-          - { browser: webkit, os: macos-latest }
+          - { browser: webkit, os: macos-15-intel }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
