@@ -43,6 +43,7 @@ Updated 29 December 2026. "Verified" means exercised in Chromium against the exp
 - Capture is the only button for adding an entry on the main screens. The monthly reflection is written in the monthly plan.
 - Words typed for a new entry are kept on the device until they are saved or let go, so the Back button or a reload does not lose them. Photos, files and recordings are kept too, see Voice capture.
 - While Persona is in view and signed in, it looks for changes from other devices every 15 seconds.
+- While nobody is signed in, Overview says that entries are only on this device and leads to signing in.
 - Settings do not sync. The app says so.
 - Links in account emails only work once the website address is on the Supabase project's list of allowed redirects.
 - The website opens offline after one complete visit. A new version is downloaded in the background and used the next time Persona opens.

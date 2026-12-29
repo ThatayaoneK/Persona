@@ -109,7 +109,7 @@ export function CaptureScreen({ area, kind: asked, month, about, thread, skill, 
   }
 
   if (saved) return <Page writing key="kept" card backLabel="Back" onBack={goBack} bar={<View style={{ minHeight: 46 }} />} eyebrow="Kept" title={saved.title} tabTitle="Kept">
-    <Text style={text.body}>{email ? "Saved privately" : "Saved privately on this device"}, {saved.date === todayKey() ? "today" : `for ${shortDate(saved.date)}`}.</Text>
+    <Text style={text.body}>{email ? "Saved privately" : "Saved only on this device"}, {saved.date === todayKey() ? "today" : `for ${shortDate(saved.date)}`}.</Text>
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
       <Button title="Done" onPress={goBack} />
       <Button tone="plain" icon="add" title="Add another" onPress={onAnother} />

@@ -18,7 +18,7 @@ export function AppShell({ screen, hero, onNearEnd, children }: PropsWithChildre
   const [small, setSmall] = useState(false);
   usePageTitle(screen === "Overview" ? "Persona" : screen);
   const router = useRouter();
-  const { email, state, counts } = useSync();
+  const { available, ready, email, owner, state, counts } = useSync();
   const wide = useWindowDimensions().width >= WIDE;
   const frame = useRef<ComponentRef<typeof ScrollView>>(null);
   const { reveal, onScroll } = useReveal(frame, wide ? 0 : 76);
@@ -41,6 +41,8 @@ export function AppShell({ screen, hero, onNearEnd, children }: PropsWithChildre
         {hero}
         {page(<>
           {!!email && !!counts.conflicts && <Pressable accessibilityRole="button" onPress={() => router.push("/sync-review")} style={styles.notice}><Ionicons name="git-compare-outline" size={18} color={palette.green} /><Text style={styles.noticeText}>{counts.conflicts === 1 ? "A record was" : `${counts.conflicts} records were`} changed on two devices. Choose which version to keep.</Text></Pressable>}
+          {/* Without this, entries that never leave the device look as safe as the others. */}
+          {screen === "Overview" && available && ready && !email && <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/account", params: { mode: "sign in" } })} style={styles.notice}><Ionicons name="cloud-offline-outline" size={18} color={palette.green} /><Text style={styles.noticeText}>{owner ? `You are signed out of ${owner}. New entries stay only on this device.` : "You are not signed in. Your entries are only on this device."} <Text style={{ color: palette.green, textDecorationLine: "underline" }}>Sign in</Text></Text></Pressable>}
           <Fit.Provider value={site || medium}><Reveal.Provider value={reveal}>{children}</Reveal.Provider></Fit.Provider>
         </>)}
         {site ? <SiteFooter menu={menu} /> : <Text style={styles.footer}>Private by default · {email ? state : "Stored on this device"}</Text>}

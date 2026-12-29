@@ -48,8 +48,10 @@ try {
   const go = shown(page, "button", { name: "Continue without an account" });
   const begin = shown(page, "button", { name: "Open my archive" });
   await go.or(begin).first().waitFor();
-  if (await go.isVisible()) await go.click();
+  const accounts = await go.isVisible();
+  if (accounts) await go.click();
   await begin.click();
+  if (accounts) await shown(page, "button", { name: /You are not signed in/ }).waitFor();
 
   step = "saving an entry with a photo and a link";
   await shown(page, "button", { name: "Capture" }).click();
