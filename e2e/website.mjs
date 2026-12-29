@@ -41,7 +41,7 @@ try {
   step = "reaching sign-up on a first visit";
   await page.goto(`${site}/account?mode=create`);
   // A copy built without account settings, as in CI, says so instead of showing the form.
-  await shown(page, "radio", { name: "Create account", checked: true }).or(words(page, /Accounts are not set up/)).first().waitFor();
+  await shown(page, "heading", { name: "Create your account" }).or(words(page, /Accounts are not set up/)).first().waitFor();
   await page.goto(site);
   await shown(page, "button", { name: "Start without an account" }).click();
   // The warning is only there when an account could have been made instead.

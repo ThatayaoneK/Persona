@@ -6,6 +6,7 @@ import { useDatabase, useEncrypted } from "@/features/archive/DatabaseProvider";
 import { Ionicons } from "@expo/vector-icons";
 import { Button, Choices, Confirm, Page, Section, type IconName } from "@/components/ui";
 import { usePreferences } from "@/features/preferences/Preferences";
+import { BirthDateField } from "@/features/account/BirthDateField";
 import { useSync } from "@/features/sync/SyncProvider";
 import { forgetUnsavedReflections } from "@/hooks/useMonthlyReflection";
 import { useBack } from "@/hooks/useBack";
@@ -19,6 +20,7 @@ export default function SettingsRoute() {
   const back = useBack();
   const preferences = usePreferences();
   const sync = useSync();
+  const { saveProfile } = sync;
   const [name, setName] = useState(preferences.name);
   const [message, setMessage] = useState("");
   const [erasing, setErasing] = useState(false);
@@ -30,8 +32,10 @@ export default function SettingsRoute() {
     if (!waiting.current) return true;
     const { name: typed, timer } = waiting.current;
     clearTimeout(timer); waiting.current = null;
-    return save.current({ name: typed.trim() });
-  }, []);
+    const ok = await save.current({ name: typed.trim() });
+    if (ok) saveProfile({ name: typed.trim() });
+    return ok;
+  }, [saveProfile]);
   const changeName = (typed: string) => {
     setMessage(""); setName(typed);
     if (waiting.current) clearTimeout(waiting.current.timer);
@@ -47,6 +51,7 @@ export default function SettingsRoute() {
     <Section title="You"><View style={[base.card, { padding: 16, gap: 10 }]}>
       <Text style={text.label}>Your name</Text>
       <TextInput accessibilityLabel="Your name" value={name} onChangeText={changeName} onBlur={() => void keepName()} maxLength={45} placeholder="Optional" placeholderTextColor={palette.muted} style={base.field} />
+      <BirthDateField value={preferences.birthDate} onChange={(birthDate, empty) => { if (birthDate || empty) void preferences.save({ birthDate }).then(ok => { if (ok) saveProfile({ birthDate }); else setMessage("Your birth date could not be saved."); }); }} />
       <Text style={text.label}>Appearance</Text>
       <Choices label="Appearance" values={["System", "Light", "Dark"]} selected={preferences.appearance} onSelect={appearance => void preferences.save({ appearance }).then(ok => { if (!ok) setMessage("The appearance could not be saved."); })} />
       <Text style={text.small}>Changes are saved as you make them.</Text>

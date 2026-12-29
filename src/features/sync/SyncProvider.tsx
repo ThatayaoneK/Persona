@@ -2,10 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState, Platform } from "react-native";
 import { useDatabase } from "@/features/archive/DatabaseProvider";
 import type { Session } from "@supabase/supabase-js";
+import type { PasswordLink } from "@/features/account/passwordLink";
 import { oneTabAtATime, onOtherTabChange } from "@/lib/tabs";
 import { countMissingAudio } from "@/services/database";
 import { AccountOutdatedError, DifferentAccountError, countUnsynced, getAccountLink, linkAccount, onArchiveChange, syncArchive, unlinkAccount, type SyncCounts } from "@/services/sync";
-import { AccountGoneError, SignInNeededError, accountMark, accountProblem, accountTransport, accountsAvailable, currentSession, deleteAccount, emailLink, supabase } from "@/services/supabase";
+import { AccountGoneError, SignInNeededError, accountMark, accountProblem, accountTransport, accountsAvailable, currentSession, changePassword, deleteAccount, emailLink, sendPasswordLink, supabase } from "@/services/supabase";
 
 export type SyncState = "Local only" | "Pending" | "Syncing" | "Synced" | "Needs attention";
 type Answer = { ok: boolean; message: string };
@@ -19,6 +20,10 @@ type Sync = {
   /** Whether the person signed in has seen the introduction, on any device. */
   welcomed: boolean;
   markWelcomed: () => void;
+  /** What was given when the account was made. */
+  profile: Profile;
+  /** Keeps a changed name or birth date with the account, for the next device that signs in. */
+  saveProfile: (next: Partial<Profile>) => void;
   /** Whose archive this is, which stays after signing out. */
   owner: string;
   state: SyncState;
@@ -29,11 +34,12 @@ type Sync = {
   revision: number;
   syncNow: () => void;
   signIn: (email: string, password: string) => Promise<Answer>;
-  signUp: (email: string, password: string) => Promise<Answer>;
+  signUp: (email: string, password: string, about: Profile) => Promise<Answer>;
   /** Finishes a link from an email. */
   openEmailLink: (code: string) => Promise<Answer>;
   sendReset: (email: string) => Promise<Answer>;
-  setPassword: (password: string) => Promise<Answer>;
+  /** Finishes a password email. It signs nobody in. */
+  setPassword: (link: PasswordLink, password: string) => Promise<Answer>;
   signOut: () => Promise<void>;
   removeAccount: () => Promise<Answer>;
   /** Lets this archive join a different account. */
@@ -52,8 +58,16 @@ export function useSync(): Sync {
 const retryAfter = [5, 15, 60, 300];
 /** While Persona is in view, it looks this often for changes from other devices, in seconds. */
 const lookEvery = 15;
-type User = { id: string; email: string; welcomed: boolean };
-const wasWelcomed = (session: Session) => session.user.user_metadata.welcomed === true;
+export type Profile = { name: string; birthDate: string };
+const noProfile: Profile = { name: "", birthDate: "" };
+type User = { id: string; email: string; welcomed: boolean; profile: Profile };
+/** What the account says about the person. Out of reach of the service, only that they have been here before. */
+function known(session: Session | "offline"): Pick<User, "welcomed" | "profile"> {
+  if (session === "offline") return { welcomed: true, profile: noProfile };
+  const { welcomed, display_name: name, birth_date: birthDate } = session.user.user_metadata as Record<string, unknown>;
+  return { welcomed: welcomed === true, profile: { name: typeof name === "string" ? name : "", birthDate: typeof birthDate === "string" ? birthDate : "" } };
+}
+const accountData = ({ name, birthDate }: Partial<Profile>) => ({ ...(name !== undefined && { display_name: name }), ...(birthDate !== undefined && { birth_date: birthDate }) });
 const done: Answer = { ok: true, message: "" };
 
 /** Keeps the archive and the account in step while someone is signed in. Without an account it does nothing. */
@@ -128,7 +142,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
       await supabase().auth.signOut({ scope: "local" });
       return { ok: false, message: error instanceof DifferentAccountError ? `This archive belongs to ${error.message}. To use another account here, make a backup, then erase this device in Settings.` : "This device could not be prepared for your account. Please try again." };
     }
-    become({ id: session.user.id, email, welcomed: wasWelcomed(session) }); setNotice("");
+    become({ id: session.user.id, email, ...known(session) }); setNotice("");
     await refresh();
     void run();
     return done;
@@ -142,7 +156,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
       try {
         const [session, found] = await Promise.all([currentSession(), getAccountLink(db)]);
         if (!mounted) return;
-        if (session && found.userId && (session === "offline" || session.user.id === found.userId)) { become({ id: found.userId, email: found.email, welcomed: session === "offline" || wasWelcomed(session) }); void run(); }
+        if (session && found.userId && (session === "offline" || session.user.id === found.userId)) { become({ id: found.userId, email: found.email, ...known(session) }); void run(); }
         // A session left over from an erased archive must not fill it again.
         else if (session && session !== "offline") await supabase().auth.signOut({ scope: "local" });
       } catch { /* Persona works without the account. */ } finally { if (mounted) setReady(true); }
@@ -166,7 +180,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
           if (active.current && active.current !== found.userId) become(null);
           if (!found.userId) return;
           const session = await currentSession();
-          if (mounted && session && (session === "offline" || session.user.id === found.userId)) { become({ id: found.userId, email: found.email, welcomed: session === "offline" || wasWelcomed(session) }); void run(); }
+          if (mounted && session && (session === "offline" || session.user.id === found.userId)) { become({ id: found.userId, email: found.email, ...known(session) }); void run(); }
         } catch { /* Tried again after the next change. */ }
       })();
     });
@@ -194,6 +208,12 @@ export function SyncProvider({ children }: PropsWithChildren) {
     // If this does not arrive, the introduction may be shown once more on another device.
     void supabase().auth.updateUser({ data: { welcomed: true } }).catch(() => undefined);
   }, []);
+  const saveProfile = useCallback((next: Partial<Profile>) => {
+    if (!active.current) return;
+    setUser(now => now && { ...now, profile: { ...now.profile, ...next } });
+    // This device has already kept it. The account's copy only fills in a new device.
+    void supabase().auth.updateUser({ data: accountData(next) }).catch(() => undefined);
+  }, []);
   /** Turns a failed account request into an answer the screen can show. */
   const attempt = async (work: () => Promise<Answer>): Promise<Answer> => {
     try { return await work(); } catch (error) { return { ok: false, message: accountProblem(error) }; }
@@ -204,17 +224,17 @@ export function SyncProvider({ children }: PropsWithChildren) {
   };
   const state: SyncState = !user ? "Local only" : counts.conflicts ? "Needs attention" : syncing ? "Syncing" : problem || counts.waiting ? "Pending" : "Synced";
   return <Context.Provider value={{
-    available: accountsAvailable, ready, email: user?.email ?? null, welcomed: !!user?.welcomed, markWelcomed, owner: link.email, state, counts, lastSyncedAt: link.lastSyncedAt, problem, notice, revision,
+    available: accountsAvailable, ready, email: user?.email ?? null, welcomed: !!user?.welcomed, markWelcomed, profile: user?.profile ?? noProfile, saveProfile, owner: link.email, state, counts, lastSyncedAt: link.lastSyncedAt, problem, notice, revision,
     syncNow: () => { failures.current = 0; void refresh(); void run(); },
     signIn: (email, password) => attempt(async () => {
       const { data, error } = await supabase().auth.signInWithPassword({ email, password });
       if (error) throw error;
       return start(data.session);
     }),
-    signUp: (email, password) => attempt(async () => {
-      const { data, error } = await supabase().auth.signUp({ email, password, options: { emailRedirectTo: emailLink("account") } });
+    signUp: (email, password, about) => attempt(async () => {
+      const { data, error } = await supabase().auth.signUp({ email, password, options: { emailRedirectTo: emailLink("account"), data: accountData(about) } });
       if (error) throw error;
-      return data.session ? start(data.session) : { ok: true, message: "Check your email and open the link to confirm your address. Then sign in here. If you already have an account with this email, sign in instead." };
+      return data.session ? start(data.session) : { ok: true, message: "Check your email and open the link to confirm your address, then come back and press Sign in. If you already had an account with this email, use its password." };
     }),
     openEmailLink: code => attempt(async () => {
       const { data, error } = await supabase().auth.exchangeCodeForSession(code);
@@ -222,13 +242,11 @@ export function SyncProvider({ children }: PropsWithChildren) {
       return start(data.session);
     }),
     sendReset: email => attempt(async () => {
-      const { error } = await supabase().auth.resetPasswordForEmail(email, { redirectTo: emailLink("reset-password") });
-      if (error) throw error;
-      return { ok: true, message: "If there is an account with this email, a link to choose a new password is on its way. Open it on this device." };
+      await sendPasswordLink(email);
+      return { ok: true, message: "If there is an account with this email, a link to choose a new password is on its way. You can open it on any device." };
     }),
-    setPassword: password => attempt(async () => {
-      const { error } = await supabase().auth.updateUser({ password });
-      if (error) throw error;
+    setPassword: (link, password) => attempt(async () => {
+      await changePassword(link, password);
       return { ok: true, message: "Your password was changed." };
     }),
     signOut,
