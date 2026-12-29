@@ -16,14 +16,14 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 | Professional profile: a headline, a few lines, and finished Work records the person ticks, with each skill listed beside the records that show it. Kept as one record with `extra.profile`, so it syncs | `src/features/profile`, `app/profile.tsx` | Yes |
 | Case studies: one project from its aim to its outcome, made from ticked records without adding any words | `src/features/profile/paper.ts`, `app/export-work.tsx` | Yes |
 | Memories: one earlier moment on Overview, every day, week, month or never. Only finished entries, reflections and interests; types and single entries can be left out | `src/features/memories`, `app/reminders.tsx` | Yes |
-| Growth map: skills in the person's own words on any entry, shown as curious about, learning, or shown in what they did, with the entries behind each | `src/features/growth`, `app/growth.tsx` | Yes |
+| Growth map: skills in the person's own words on any entry, shown as curious about, learning, or shown in what they did. Only something done or reached shows a skill; a finished course does not. "Add a time you used it" opens Capture with the skill filled in | `src/features/growth`, `app/growth.tsx` | Yes |
 | Life at a glance: Timeline as years and months, with milestones and life threads | `src/features/archive/GlanceView.tsx` | Yes |
-| In-app reminders: five kinds, preferred time, quiet hours | `src/features/reminders` | Yes |
+| In-app reminders, shown on Overview when Persona is opened. There are no phone notifications: five kinds, preferred time, quiet hours | `src/features/reminders` | Yes |
 | Overview: counts, coming up, in progress, worth remembering | `src/features/overview` | Yes |
 | Wrapped for finished years, hidden until one is over, with months, photos, reflections and seven sections; month and quarter reviews from the monthly plan; consent-based sharing | `src/features/wrapped` | Yes |
 | Professional export: five-sheet workbook and PDF from chosen Work records | `src/features/export`, `app/export-work.tsx` | Workbook yes. On the web, PDF uses the browser's print window |
 | Full backup and restore as one ZIP, written and read one file at a time, with every part checked before anything is restored | `app/backup.tsx`, `src/features/export` | Yes. Phones use a different way to write the file, which has not been tried |
-| Account: create, confirm by email, sign in, reset password, sign out, delete | `src/features/account`, `app/account.tsx`, `app/reset-password.tsx`, `src/services/supabase.ts` | Sign-in, sign-out and deletion on the live project. Creating an account by email and resetting a password only against a local stand-in |
+| Account: create, confirm by email, sign in, reset password, sign out, delete | `src/features/account`, `app/account.tsx`, `app/reset-password.tsx`, `src/services/supabase.ts` | On the live project on 29 December 2026: signing in, the introduction, an empty account, an expired and a revoked sign-in, offline, signing out, another person on the same device, the links from both emails, choosing a new password, deletion. Not yet: the emails themselves arriving in a real inbox with the new sign-up form |
 | Sync between devices: offline edits, retries, deletions, and a choice when a record changed in two places | `src/services/sync.ts`, `src/features/sync`, `app/sync-review.tsx` | Yes, two browsers on the live project, plus the migration on a local Postgres |
 | Voice notes, photos and files between devices, in a private Supabase bucket | `src/services/sync.ts`, `src/services/supabase.ts` | Yes, two browsers on the live project, with a simulated microphone |
 | Website: opens and works without a connection, installs like an app, works in any number of tabs at once, names each tab, warns before closing with unsaved words | `scripts`, `src/lib/offline.web.ts`, `src/services/browserDatabase.ts`, `src/lib/tabs.web.ts`, `app/+html.tsx` | Yes. The main path (saving with a photo, reload, backup, two tabs, offline) runs in Chromium, Firefox and WebKit on every push. The browser's own install prompt was not exercised |
@@ -77,3 +77,14 @@ The website is at https://persona.kekabilet.workers.dev. Cloudflare, chosen by t
 
 ## Checks
 `pnpm run typecheck`, `pnpm test`, `pnpm run build:web`, then `node e2e/website.mjs chromium` (or `firefox`, `webkit`). GitHub runs all of these on every push to Dev.
+
+## How a period is counted
+
+`src/features/archive/days.ts` holds the rules, and the reviews, Wrapped and the monthly plan all use them.
+
+- **Happened in the period.** An entry has one day: when it was completed, or its own date for a reflection, an interest or something not sorted. The headline, the month bars, the numbers and the lists count only these, once each, so they agree.
+- **Belongs to the period without having happened in it.** Planned for it, under way, paused, let go, or finished later. Listed apart under "What was under way" and "Planned, paused or let go", and never counted as done.
+- **Reflections written for its months.** Shown in the person's words and not counted as entries.
+- **Written down.** The first day in an entry's history. The review says how many moments were written down after the period, and how many earlier ones were written down during it.
+
+The day something was completed can be corrected in Edit. When it was completed on its own date, correcting that date moves both. Statuses are read as they are now, so a review of an old month shows a plan that was let go since as let go.

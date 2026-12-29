@@ -25,7 +25,7 @@ Choose month → create intentions/commitments → update progress → mid-month
 Chronological archive with monthly reflections under their months → go to a year or month, search and combined filters → detail → historical updates and evidence.
 
 ## Wrapped
-Wrapped covers finished years only. Until a year with records is over, it is absent from the menu, and its address says when it opens. In January, Overview announces the new one. Months and quarters are looked back on from the monthly plan, at any time.
+Wrapped covers finished years only. Until a year with records is over, it is absent from the menu, and its address says when it opens. In January, Overview announces the new one. Months and quarters are looked back on from the monthly plan, at any time. Each moment counts once, on the day it happened or was finished. What was only planned or under way is listed apart.
 
 Choose a finished year → review its months, pictures, words and records → select records and sections → preview → keep private, share, or export with explicit consent.
 
@@ -45,7 +45,7 @@ Work → Professional profile → write a headline and a few lines → tick fini
 Overview shows one earlier moment under "Worth remembering", with why it is there, such as "One year ago this week". It stays for the day, week or month the person chose in Reminders and memories. What is open, paused or let go is never brought back. "Don't bring this back" on the card, or the switch in Edit, leaves an entry out.
 
 ## Growth map
-Edit an entry → More details → Skills. Timeline or the computer menu → Growth map → the skills by what is recorded: curious about, learning, shown in what you did. Each opens the entries behind it. No levels, scores or targets.
+Edit an entry → More details → Skills. Timeline or the computer menu → Growth map → the skills by what is recorded: curious about, learning, shown in what you did. Each opens the entries behind it, with where the skill was used first, and "Add a time you used it". Learning something is not yet using it. No levels, scores or targets.
 
 ## Life at a glance
 Timeline → "Life at a glance" → each year as twelve months, with milestones and life threads. Choosing a month opens it as a list. Search and filters apply to both ways.
