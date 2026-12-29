@@ -31,11 +31,11 @@ const words = (page, text) => page.getByText(text).filter({ visible: true }).fir
 /** Icons are drawn with a font, which is among the last things to arrive. */
 const drawn = page => page.waitForFunction(() => [...document.fonts].some(font => font.family.includes("ionicons") && font.status === "loaded"));
 /** How Firefox and WebKit report a download that ended because its page was left. Each step checks what the person would see, so these are only listed. */
-const cutShort = /^A network error occurred\.$|due to access control checks\.$/;
+const cutShort = /^(?:NetworkError:\s*)?A network error occurred\.$|due to access control checks\.$/;
 const problems = [];
 let step = "opening";
 let page;
-const open = async () => { const made = await context.newPage(); made.on("pageerror", error => { if (cutShort.test(error.message)) console.log(`${step}: ${error.message}`); else problems.push(error.message); }); made.on("response", response => { if (response.status() >= 400) console.log(`${response.status()} ${response.url()}`); }); return made; };
+const open = async () => { const made = await context.newPage(); made.on("pageerror", error => { if (cutShort.test(error.message)) console.log(`${step}: ${error.message}`); else problems.push(`${step}: ${error.message}`); }); made.on("response", response => { if (response.status() >= 400) console.log(`${response.status()} ${response.url()}`); }); return made; };
 try {
   page = await open();
   step = "reaching sign-up on a first visit";
