@@ -1,16 +1,19 @@
-import { useRef, useState, type ComponentRef, type PropsWithChildren } from "react";
+import { useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Brand, Sidebar } from "@/components/Sidebar";
-import { IconButton, Reveal, usePageTitle, useReveal } from "@/components/ui";
+import { SiteFooter, SiteHeader, site as wideStyles } from "@/components/Site";
+import { Fit, IconButton, Reveal, usePageTitle, useReveal } from "@/components/ui";
 import { useSync } from "@/features/sync/SyncProvider";
+import { useMenu } from "@/hooks/useMenu";
+import { useSite } from "@/hooks/useSite";
 import { WIDE, palette, themed } from "@/lib/theme";
 import type { Workspace } from "@/types/entry";
 
 export type ScreenName = "Overview" | "Personal" | "Work" | "Timeline" | "Wrapped";
 /** Header, menu and Capture button shared by the five main screens. */
-export function AppShell({ screen, onNearEnd, children }: PropsWithChildren<{ screen: ScreenName; /** Called while the end of the page is close, to draw more of a long list. */ onNearEnd?: () => void }>) {
+export function AppShell({ screen, hero, onNearEnd, children }: PropsWithChildren<{ screen: ScreenName; /** Fills the width of the website above the rest. */ hero?: ReactNode; /** Called while the end of the page is close, to draw more of a long list. */ onNearEnd?: () => void }>) {
   // The word gives way to what is being read. The button stays one tap away.
   const [small, setSmall] = useState(false);
   usePageTitle(screen === "Overview" ? "Persona" : screen);
@@ -19,10 +22,13 @@ export function AppShell({ screen, onNearEnd, children }: PropsWithChildren<{ sc
   const wide = useWindowDimensions().width >= WIDE;
   const frame = useRef<ComponentRef<typeof ScrollView>>(null);
   const { reveal, onScroll } = useReveal(frame, wide ? 0 : 76);
+  const { site } = useSite();
+  const menu = useMenu(screen);
   const area: Workspace = screen === "Work" ? "Work" : "Personal";
   const capture = () => router.push({ pathname: "/entry/[id]", params: { id: "new", area } });
-  return <View style={styles.root}>
-    {wide && <Sidebar current={screen} area={area} />}
+  const page = (content: ReactNode) => site ? <View style={[wideStyles.inner, wideStyles.main]}>{content}</View> : content;
+  return <View style={[styles.root, site && { flexDirection: "column" }]}>
+    {site ? <SiteHeader menu={menu} area={area} /> : wide && <Sidebar current={screen} area={area} />}
     <View style={{ flex: 1, minWidth: 0 }}>
       {!wide && <View role="banner" style={styles.top}><Brand onPress={() => router.navigate("/(tabs)")} /><IconButton icon="settings-outline" label="Open settings" onPress={() => router.push("/settings")} /></View>}
       <ScrollView ref={frame} role="main" aria-label={screen} scrollEventThrottle={100} onScroll={event => {
@@ -30,10 +36,13 @@ export function AppShell({ screen, onNearEnd, children }: PropsWithChildren<{ sc
         onScroll(event);
         setSmall(contentOffset.y > 40);
         if (contentSize.height - contentOffset.y - layoutMeasurement.height < 1200) onNearEnd?.();
-      }} contentContainerStyle={[styles.body, wide && styles.bodyWide]} keyboardShouldPersistTaps="handled">
-        {!!email && !!counts.conflicts && <Pressable accessibilityRole="button" onPress={() => router.push("/sync-review")} style={styles.notice}><Ionicons name="git-compare-outline" size={18} color={palette.green} /><Text style={styles.noticeText}>{counts.conflicts === 1 ? "A record was" : `${counts.conflicts} records were`} changed on two devices. Choose which version to keep.</Text></Pressable>}
-        <Reveal.Provider value={reveal}>{children}</Reveal.Provider>
-        <Text style={styles.footer}>Private by default · {email ? state : "Stored on this device"}</Text>
+      }} contentContainerStyle={site ? { flexGrow: 1 } : [styles.body, wide && styles.bodyWide]} keyboardShouldPersistTaps="handled">
+        {hero}
+        {page(<>
+          {!!email && !!counts.conflicts && <Pressable accessibilityRole="button" onPress={() => router.push("/sync-review")} style={styles.notice}><Ionicons name="git-compare-outline" size={18} color={palette.green} /><Text style={styles.noticeText}>{counts.conflicts === 1 ? "A record was" : `${counts.conflicts} records were`} changed on two devices. Choose which version to keep.</Text></Pressable>}
+          <Fit.Provider value={site}><Reveal.Provider value={reveal}>{children}</Reveal.Provider></Fit.Provider>
+        </>)}
+        {site ? <SiteFooter menu={menu} /> : <Text style={styles.footer}>Private by default · {email ? state : "Stored on this device"}</Text>}
       </ScrollView>
       {!wide && <Pressable accessibilityRole="button" accessibilityLabel="Capture" onPress={capture} style={[styles.capture, small && styles.captureSmall]}><Ionicons name="add" size={small ? 26 : 20} color="white" />{!small && <Text style={styles.captureText}>Capture</Text>}</Pressable>}
     </View>

@@ -105,7 +105,7 @@ export function CaptureScreen({ area, kind: asked, month, about, thread, onAnoth
   const subject = entries.find(entry => entry.id === about);
   const inThread = threads.find(item => item.id === thread);
   const leave = () => { if (dirty && !asking) setAsking(true); else goBack(); };
-  return <Page writing key="write" ownFocus backLabel="Cancel" onBack={leave} title={question} tabTitle="Capture a moment" bar={<>
+  return <Page writing article key="write" ownFocus backLabel="Cancel" onBack={leave} title={question} tabTitle="Capture a moment" bar={<>
     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
       <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={leave} style={{ minHeight: 44, justifyContent: "center", paddingRight: 16 }}><Text style={text.link}>Cancel</Text></Pressable>
       <Button title={saving ? "Saving…" : "Save"} disabled={!something || saving || recording} onPress={() => void save()} />

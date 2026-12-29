@@ -64,7 +64,7 @@ export function EditEntry({ entry, notes, changeId, entries, threads, onTyped, o
   }
   const remove = (id: string) => { if (added.some(note => note.id === id)) setAdded(now => now.filter(note => note.id !== id)); else setRemovedIds(now => [...now, id]); };
   const cancel = () => { if (dirty && !asking) setAsking(true); else if (!dirty) onClose(false); };
-  return <Page writing key="edit" backLabel="Cancel" onBack={cancel} title="Edit entry" bar={<>
+  return <Page writing article key="edit" backLabel="Cancel" onBack={cancel} title="Edit entry" bar={<>
     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
       <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={cancel} style={{ minHeight: 44, justifyContent: "center", paddingRight: 16 }}><Text style={text.link}>Cancel</Text></Pressable>
       <Button title={saving ? "Saving…" : "Save changes"} disabled={saving || recording} onPress={() => void save()} />

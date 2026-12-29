@@ -3,6 +3,9 @@
 ## Onboarding
 Welcome → introduction → privacy explanation → account creation/sign-in → preferences → Overview. Keep onboarding short. The first screen holds only creating an account, signing in, and starting without one. Starting without one first says that the archive stays only on this device or in this browser and can be lost. The welcome is a short introduction, shown once, after an account is created or after that warning. People signing in to an account they already use skip it. Account and password links open directly. Local archive mode must not imply that an account exists.
 
+## On a computer
+In a wide browser window Persona is a website: a menu across the top (Overview, Personal, Work, Timeline, Wrapped once a year is over, Monthly plan, and More for Life threads and Growth map), Settings and Capture at the right, and a footer with every page. The flows below stay the same. Phone-size browsers and the installed app keep the app's own menu.
+
 ## Overview
 Show greeting/current date, the month with the way to the monthly plan, one plan whose day has passed ("Still on your mind?", never called late), current activities, recent achievements and reflections, upcoming milestones, and Capture. Avoid productivity scores.
 
