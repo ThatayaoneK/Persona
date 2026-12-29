@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { AppState, Text, TextInput, View } from "react-native";
 import { Button } from "@/components/ui";
 import { BirthDateField } from "@/features/account/BirthDateField";
 import { PasswordField } from "@/features/account/PasswordField";
@@ -20,6 +20,9 @@ export function AccountForm({ mode, onMode, notice = "" }: { mode: AccountMode; 
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; message: string } | null>(null);
+  /** Set after signing up, until the emailed link was opened. It is only held in memory, and never stored. */
+  const confirming = useRef<{ address: string; password: string } | null>(null);
+  const trying = useRef(false);
   const creating = mode === "create";
   const address = email.trim();
   const refuse = (message: string) => setSaid({ ok: false, message });
@@ -29,6 +32,16 @@ export function AccountForm({ mode, onMode, notice = "" }: { mode: AccountMode; 
     setSaid(answer); setBusy(false);
     return answer.ok;
   }
+  // Coming back from the email signs in by itself. While the address is not confirmed yet, nothing changes on the screen.
+  useEffect(() => {
+    const listening = AppState.addEventListener("change", state => {
+      const waiting = confirming.current;
+      if (state !== "active" || !waiting || trying.current) return;
+      trying.current = true;
+      void signIn(waiting.address, waiting.password).then(({ ok }) => { if (ok) confirming.current = null; }).finally(() => { trying.current = false; });
+    });
+    return () => listening.remove();
+  }, [signIn]);
   async function submit() {
     if (busy) return;
     if (creating && !name.trim()) return refuse("Enter the name Persona should call you.");
@@ -36,12 +49,14 @@ export function AccountForm({ mode, onMode, notice = "" }: { mode: AccountMode; 
     if (!isAddress(address)) return refuse("Enter your full email address.");
     if (creating && password.length < 8) return refuse("Use at least 8 characters for your password.");
     if (!password) return refuse("Enter your password.");
+    // Whatever is sent by hand replaces what was waiting.
+    confirming.current = null;
     if (!creating) { await send(() => signIn(address, password)); return; }
     const about = { name: name.trim(), birthDate };
-    // The address and password stay filled in, so after the email is confirmed one press signs in.
-    if (await send(() => signUp(address, password, about))) { await preferences.save(about); onMode("sign in"); }
+    // The address and password stay filled in, so one press signs in if coming back did not.
+    if (await send(() => signUp(address, password, about))) { confirming.current = { address, password }; await preferences.save(about); onMode("sign in"); }
   }
-  const change = (next: AccountMode) => { setSaid(null); onMode(next); };
+  const change = (next: AccountMode) => { confirming.current = null; setSaid(null); onMode(next); };
   const message = said ?? (notice ? { ok: true, message: notice } : null);
   return <View style={{ gap: 14 }}>
     {creating && <>

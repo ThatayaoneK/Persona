@@ -34,7 +34,7 @@ export default function AccountRoute() {
     setBusy(true);
     void openEmailLink(params.code).then(({ ok }) => {
       // The address is confirmed as soon as the link opens, even when this browser did not ask for it.
-      setMessage({ ok: true, text: ok ? "Your email is confirmed." : "Your email is confirmed. Sign in here, or in the Persona app if you started there." });
+      setMessage({ ok: true, text: ok ? "Your email is confirmed." : "Your email is confirmed. If you started in the Persona app, go back to it now. Otherwise, sign in here." });
       setBusy(false);
       router.setParams({ code: undefined });
     });

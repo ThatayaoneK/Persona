@@ -234,7 +234,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
     signUp: (email, password, about) => attempt(async () => {
       const { data, error } = await supabase().auth.signUp({ email, password, options: { emailRedirectTo: emailLink("account"), data: accountData(about) } });
       if (error) throw error;
-      return data.session ? start(data.session) : { ok: true, message: "Check your email and open the link to confirm your address, then come back and press Sign in. If you already had an account with this email, use its password." };
+      return data.session ? start(data.session) : { ok: true, message: "Check your email and open the link to confirm your address. Then come back here and Persona signs you in. If you already had an account with this email, sign in with its password." };
     }),
     openEmailLink: code => attempt(async () => {
       const { data, error } = await supabase().auth.exchangeCodeForSession(code);
