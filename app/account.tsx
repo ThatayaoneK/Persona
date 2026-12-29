@@ -1,13 +1,15 @@
 import { momentLabel } from "@/lib/dates";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Button, Choices, Confirm, Page, Section } from "@/components/ui";
+import { Button, Confirm, Page, Section } from "@/components/ui";
+import { AccountForm, type AccountMode } from "@/features/account/AccountForm";
+import { usePreferences } from "@/features/preferences/Preferences";
+import { Start } from "@/features/preferences/Start";
 import { useSync } from "@/features/sync/SyncProvider";
 import { useBack } from "@/hooks/useBack";
 import { base, palette, text } from "@/lib/theme";
 
-const modes = ["Sign in", "Create account"] as const;
 const stateDetail = {
   "Local only": "", Syncing: "Your changes are on their way.", Synced: "This device and your account match.",
   Pending: "Some changes have not reached your account yet.", "Needs attention": "Some records were changed in two places. Choose which version to keep.",
@@ -18,8 +20,10 @@ export default function AccountRoute() {
   const router = useRouter();
   const back = useBack();
   const sync = useSync();
+  const preferences = usePreferences();
   const { ready, openEmailLink } = sync;
-  const [message, setMessage] = useState<{ ok: boolean; text: string }>({ ok: true, text: params.error_description ? "That link has expired or was already used. Sign in, or ask for a new one." : "" });
+  const [mode, setMode] = useState<AccountMode>(params.mode === "sign in" ? "sign in" : "create");
+  const [message, setMessage] = useState<{ ok: boolean; text: string }>({ ok: true, text: params.error_description ? "That link has expired or was already used. If your email is confirmed, you can sign in." : "" });
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -30,7 +34,7 @@ export default function AccountRoute() {
     setBusy(true);
     void openEmailLink(params.code).then(({ ok }) => {
       // The address is confirmed as soon as the link opens, even when this browser did not ask for it.
-      setMessage({ ok: true, text: ok ? "Your email is confirmed." : "Your email is confirmed. Sign in to continue." });
+      setMessage({ ok: true, text: ok ? "Your email is confirmed." : "Your email is confirmed. Sign in here, or in the Persona app if you started there." });
       setBusy(false);
       router.setParams({ code: undefined });
     });
@@ -45,9 +49,10 @@ export default function AccountRoute() {
 
   if (!sync.available) return <Page backLabel="Back" onBack={back} eyebrow="Persona" title="Account"><Text style={text.body}>Accounts are not set up in this copy of Persona. Your archive works fully on this device.</Text></Page>;
   if (!sync.ready) return <Page backLabel="Back" onBack={back} eyebrow="Persona" title="Account"><ActivityIndicator color={palette.green} /></Page>;
-  if (!sync.email) return <Page backLabel="Back" onBack={back} eyebrow="Persona" title="Account" intro="An account keeps a private copy of your archive online and brings it to your other devices. Persona works without one.">
-    {!message.text && !!sync.notice && <Text accessibilityRole="alert" style={text.link}>{sync.notice}</Text>}
-    <SignInForm key={sync.owner} note={note} onSwitch={() => setMessage(now => now.ok ? now : { ok: true, text: "" })} creating={params.mode === "create"} owner={sync.owner} busy={busy} onSubmit={(mode, email, password) => act(() => mode === "Sign in" ? sync.signIn(email, password) : sync.signUp(email, password))} onReset={email => act(() => sync.sendReset(email))} onProblem={problem => setMessage({ ok: false, text: problem })} />
+  // Someone who has not begun yet sees the first screen, with its form open.
+  if (!sync.email && !preferences.welcomed) return busy ? <View style={{ flex: 1, justifyContent: "center" }}><ActivityIndicator color={palette.green} /></View> : <Start first={params.mode === "create" ? "create" : "sign in"} notice={message.text} onAlone={preferences.startAlone} />;
+  if (!sync.email) return <Page backLabel="Back" onBack={back} eyebrow="Persona" title="Account" intro={sync.owner ? `This archive belongs to ${sync.owner}. Sign in to keep it in sync.` : "An account keeps a private copy of your archive online and brings it to your other devices. Everything already on this device is added to it."}>
+    <AccountForm key={sync.owner} mode={sync.owner ? "sign in" : mode} onMode={setMode} notice={message.text || sync.notice} />
     {!!sync.owner && (leaving ? <Confirm question="Use a different account?" detail={`This archive will stop belonging to ${sync.owner}. Everything on this device will be added to the next account you sign in to here.`} action="Use a different account" cancel="Keep it as it is" onConfirm={() => { setLeaving(false); void act(sync.forgetOwner); }} onCancel={() => setLeaving(false)} />
       : <Button tone="plain" title="Use a different account" disabled={busy} onPress={() => setLeaving(true)} />)}
   </Page>;
@@ -69,30 +74,4 @@ export default function AccountRoute() {
         : <Button tone="plain" icon="trash-outline" title="Delete account and online copy" disabled={busy} onPress={() => setRemoving(true)} />}
     </Section>
   </Page>;
-}
-
-function SignInForm({ note, onSwitch, creating, owner, busy, onSubmit, onReset, onProblem }: { note: ReactNode; onSwitch: () => void; creating: boolean; owner: string; busy: boolean; onSubmit: (mode: (typeof modes)[number], email: string, password: string) => Promise<boolean>; onReset: (email: string) => Promise<boolean>; onProblem: (problem: string) => void }) {
-  const [mode, setMode] = useState<(typeof modes)[number]>(creating && !owner ? "Create account" : "Sign in");
-  const [email, setEmail] = useState(owner);
-  const [password, setPassword] = useState("");
-  const address = email.trim();
-  const complete = /^\S+@\S+\.\S+$/.test(address);
-  const submit = () => {
-    if (!complete) return onProblem("Enter your full email address.");
-    if (mode === "Create account" && password.length < 8) return onProblem("Use at least 8 characters for your password.");
-    if (!password) return onProblem("Enter your password.");
-    void onSubmit(mode, address, password).then(ok => { if (ok) setPassword(""); });
-  };
-  return <View style={{ gap: 12 }}>
-    {!!owner && <Text style={text.body}>This archive belongs to {owner}. Sign in to keep it in sync.</Text>}
-    {!owner && <Choices label="Account" values={modes} selected={mode} onSelect={next => { setMode(next); onSwitch(); }} />}
-    <Text style={text.label}>Email</Text>
-    <TextInput accessibilityLabel="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" inputMode="email" style={base.field} />
-    <Text style={text.label}>Password</Text>
-    <TextInput accessibilityLabel="Password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete={mode === "Sign in" ? "current-password" : "new-password"} onSubmitEditing={submit} style={base.field} />
-    <Text style={text.small}>Everything already on this device will be added to your account. Only you can read your records through Persona. They are encrypted while travelling and in storage, but not end to end, so the people who run this service could technically reach them.</Text>
-    {note}
-    <Button title={busy ? "One moment…" : mode} disabled={busy} onPress={submit} />
-    {mode === "Sign in" && <Button tone="plain" title="I forgot my password" disabled={busy} onPress={() => { if (complete) void onReset(address); else onProblem("Enter your email address first, then ask for a new password."); }} />}
-  </View>;
 }

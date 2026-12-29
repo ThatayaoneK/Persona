@@ -18,12 +18,14 @@ const kept: Record<"account" | "alone", Point> = {
 
 /** A short introduction, shown once, after a person has created an account or chosen to start without one. */
 export function Welcome({ onDone }: { onDone: () => void }) {
-  const { save } = usePreferences();
-  const { email } = useSync();
-  const [name, setName] = useState("");
+  const { save, name: known, birthDate } = usePreferences();
+  const { email, profile } = useSync();
+  // Given while the account was made, maybe in another browser.
+  const given = known || profile.name;
+  const [name, setName] = useState(given);
   const [failed, setFailed] = useState(false);
   const start = async () => {
-    if (await save({ name: name.trim(), welcomed: true })) onDone(); else setFailed(true);
+    if (await save({ name: name.trim(), birthDate: birthDate || profile.birthDate, welcomed: true })) onDone(); else setFailed(true);
   };
   return <ScrollView role="main" contentContainerStyle={{ padding: 24, gap: 20, width: "100%", maxWidth: 560, alignSelf: "center", paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
     {!!email && <Text accessibilityRole="alert" style={[text.link, { marginTop: 20 }]}>Your account is ready.</Text>}
@@ -32,7 +34,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
       <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: palette.wash, alignItems: "center", justifyContent: "center" }}><Ionicons name={point.icon} size={20} color={palette.green} /></View>
       <View style={{ flex: 1, gap: 4 }}><Text style={text.label}>{point.title}</Text><Text style={text.body}>{point.detail}</Text></View>
     </View>)}
-    <View style={{ gap: 8 }}><Text style={text.label}>What should Persona call you? (optional)</Text><TextInput accessibilityLabel="Your name" value={name} onChangeText={setName} maxLength={45} placeholder="Your name" placeholderTextColor={palette.muted} style={base.field} /></View>
+    {!given && <View style={{ gap: 8 }}><Text style={text.label}>What should Persona call you? (optional)</Text><TextInput accessibilityLabel="Your name" value={name} onChangeText={setName} maxLength={45} placeholder="Your name" placeholderTextColor={palette.muted} style={base.field} /></View>}
     {failed && <Text accessibilityRole="alert" style={text.error}>This could not be saved on your device. Please try again.</Text>}
     <Button title="Open my archive" onPress={() => void start()} />
   </ScrollView>;

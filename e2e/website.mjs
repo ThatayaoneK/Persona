@@ -41,7 +41,7 @@ try {
   step = "reaching sign-up on a first visit";
   await page.goto(`${site}/account?mode=create`);
   // A copy built without account settings, as in CI, says so instead of showing the form.
-  await shown(page, "radio", { name: "Create account", checked: true }).or(words(page, /Accounts are not set up/)).first().waitFor();
+  await shown(page, "heading", { name: "Create your account" }).or(words(page, /Accounts are not set up/)).first().waitFor();
   await page.goto(site);
   await shown(page, "button", { name: "Start without an account" }).click();
   // The warning is only there when an account could have been made instead.
@@ -111,6 +111,24 @@ try {
   await page.goto(`${site}/nothing/here`);
   await words(page, "Page not found").waitFor();
   await drawn(page);
+
+  step = "being a website on a computer";
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(site);
+  await words(page, "First moment").waitFor();
+  if (await page.getByRole("tab").filter({ visible: true }).count()) throw new Error("The phone menu is showing on a computer.");
+  await shown(page, "link", { name: "Timeline" }).click();
+  await page.waitForURL(/\/timeline/);
+  await page.getByLabel("Search your archive").fill("one step further");
+  // The screen that was left stays drawn underneath, so take the one on top.
+  await page.getByRole("button", { name: /^First moment\./ }).last().click();
+  await shown(page, "button", { name: "Edit" }).click();
+  await page.getByLabel("Title").filter({ visible: true }).first().fill("Not saved");
+  await page.getByRole("link", { name: "Personal" }).last().click();
+  await words(page, "Leave without saving?").waitFor();
+  await shown(page, "button", { name: "Leave" }).click();
+  await page.waitForURL(/\/personal/);
+  await page.setViewportSize({ width: 390, height: 844 });
 
   step = "using several tabs at once";
   await page.goto(site);

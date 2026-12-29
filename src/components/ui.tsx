@@ -3,27 +3,33 @@ import { Dimensions, Keyboard, Platform, Pressable, ScrollView, Switch, Text, Vi
 import { useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Sidebar } from "@/components/Sidebar";
-import { choiceKeys } from "@/lib/web";
+import { SiteFooter, SiteHeader, site as wideStyles, sticky } from "@/components/Site";
+import { useMenu } from "@/hooks/useMenu";
+import { useSite } from "@/hooks/useSite";
+import { choiceKeys, hovered, onWeb } from "@/lib/web";
 import { WIDE, base, palette, text, themed } from "@/lib/theme";
 import { addMonths, fullDate, isDateKey, longDate, monthGrid, monthLabel, monthNames, monthOf, timeLabel, todayKey } from "@/lib/dates";
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 
+/** On the website a button is as wide as its words. In the app it fills the column. */
+export const Fit = createContext(false);
 export function Button({ title, label = title, onPress, disabled, icon, tone = "primary" }: { title: string; /** Says more than the title has room for. */ label?: string; onPress: () => void; disabled?: boolean; icon?: IconName; tone?: "primary" | "plain" | "danger" }) {
+  const fit = useContext(Fit);
   const color = tone === "plain" ? palette.green : "white";
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress}
-    style={({ pressed }) => [styles.button, tone === "plain" && styles.plain, tone === "danger" && styles.danger, (disabled || pressed) && { opacity: 0.6 }]}>
+    style={state => [styles.button, fit && onWeb({ width: "fit-content", maxWidth: "100%" }), tone === "plain" && styles.plain, tone === "danger" && styles.danger, !disabled && hovered(state) && (tone === "plain" ? { backgroundColor: palette.wash } : { opacity: 0.88 }), (disabled || state.pressed) && { opacity: 0.6 }]}>
     {icon && <Ionicons name={icon} size={18} color={color} />}<Text style={[styles.buttonText, { color }]}>{title}</Text>
   </Pressable>;
 }
 
-function Choice({ label, selected, onPress, keys }: { label: string; selected: boolean; onPress: () => void; keys: object }) {
-  return <Pressable {...keys} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: selected }} onPress={onPress} style={[styles.choice, selected && styles.choiceSelected]}>
+function Choice({ label, selected, list, small, onPress, keys }: { label: string; selected: boolean; list?: boolean; small?: boolean; onPress: () => void; keys: object }) {
+  return <Pressable {...keys} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: selected }} onPress={onPress} style={state => [styles.choice, list && styles.listed, small && { minHeight: 34, paddingHorizontal: 11 }, hovered(state) && { backgroundColor: palette.wash }, selected && styles.choiceSelected, list && selected && { borderColor: "transparent" }]}>
     <Text style={[styles.choiceText, selected && { color: palette.green }]}>{label}</Text>
   </Pressable>;
 }
-export function Choices<T extends string>({ label, values, selected, onSelect, names }: { label: string; values: readonly T[]; selected: T; onSelect: (value: T) => void; /** What to show in place of the values themselves. */ names?: Record<T, string> }) {
-  return <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.wrap}>{values.map((value, i) => <Choice key={value} label={names?.[value] ?? value} selected={selected === value} onPress={() => onSelect(value)} keys={choiceKeys(i, values.indexOf(selected), values.length, next => onSelect(values[next]))} />)}</View>;
+export function Choices<T extends string>({ label, values, selected, onSelect, names, list, small }: { label: string; values: readonly T[]; selected: T; onSelect: (value: T) => void; /** What to show in place of the values themselves. */ names?: Record<T, string>; /** One under another, for the side of a wide page. */ list?: boolean; /** For a mouse. */ small?: boolean }) {
+  return <View accessibilityRole="radiogroup" accessibilityLabel={label} style={list ? { gap: 2 } : styles.wrap}>{values.map((value, i) => <Choice key={value} list={list} small={small} label={names?.[value] ?? value} selected={selected === value} onPress={() => onSelect(value)} keys={choiceKeys(i, values.indexOf(selected), values.length, next => onSelect(values[next]))} />)}</View>;
 }
 
 /** Asks before something that cannot be undone. Alert.alert does nothing on the web, so this is drawn in the page. */
@@ -53,13 +59,33 @@ export function useReveal(frame: RefObject<ComponentRef<typeof ScrollView> | nul
   return { reveal, onScroll };
 }
 /** Page frame for screens opened on top of the tabs. */
-export function Page({ backLabel, onBack, eyebrow, title, intro, tabTitle = title, bar, ownFocus, card, writing, children }: PropsWithChildren<{ backLabel: string; onBack: () => void; eyebrow?: string; title: string; intro?: string; /** For the browser tab, when the title itself is private. */ tabTitle?: string; /** Takes the place of the back link and stays in view while the rest scrolls. */ bar?: ReactNode; /** Set when a field on the page takes the focus itself. */ ownFocus?: boolean; /** Draws a short message as a card. */ card?: boolean; /** The menu leaves out Capture while an entry is being written. */ writing?: boolean }>) {
+export function Page({ backLabel, onBack, eyebrow, title, intro, tabTitle = title, bar, ownFocus, card, writing, side, article, children }: PropsWithChildren<{ backLabel: string; onBack: () => void; eyebrow?: string; title: string; intro?: string; /** For the browser tab, when the title itself is private. */ tabTitle?: string; /** Takes the place of the back link and stays in view while the rest scrolls. */ bar?: ReactNode; /** Set when a field on the page takes the focus itself. */ ownFocus?: boolean; /** Draws a short message as a card. */ card?: boolean; /** The menu leaves out Capture while an entry is being written. */ writing?: boolean; /** On the website, sits under the title at the side. Phones never draw it. */ side?: ReactNode; /** On the website, the title runs across the page and the page lays out the rest itself. */ article?: boolean }>) {
   usePageTitle(tabTitle);
+  const { site } = useSite();
+  const menu = useMenu(tabTitle);
   const wide = useWindowDimensions().width >= WIDE;
   const frame = useRef<ComponentRef<typeof ScrollView>>(null);
   // A browser keeps the focus on the button that was pressed, which is now gone. Moving it here makes a screen reader say where it is.
   useEffect(() => { if (Platform.OS === "web" && !ownFocus) (frame.current?.getScrollableNode() as HTMLElement | undefined)?.focus({ preventScroll: true }); }, [ownFocus]);
   const { reveal, onScroll } = useReveal(frame);
+  if (site) {
+    const back = !bar && <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack} style={styles.back}><Ionicons name="chevron-back" size={19} color={palette.green} /><Text style={text.link}>{backLabel}</Text></Pressable>;
+    const heading = <>{!!eyebrow && <Text style={text.eyebrow}>{eyebrow}</Text>}<Text accessibilityRole="header" style={[text.title, article && wideStyles.article]}>{title}</Text>{!!intro && <Text style={[text.body, { fontSize: 15, lineHeight: 24 }]}>{intro}</Text>}</>;
+    const content = <Fit.Provider value><Reveal.Provider value={reveal}>{children}</Reveal.Provider></Fit.Provider>;
+    return <View style={{ flex: 1, backgroundColor: palette.paper }}>
+      <SiteHeader menu={menu} writing={writing} />
+      {bar && <View style={styles.siteBar}><View style={[wideStyles.inner, { gap: 8 }]}>{bar}</View></View>}
+      <ScrollView ref={frame} onScroll={onScroll} scrollEventThrottle={50} role="main" aria-label={bar ? tabTitle : title} tabIndex={-1} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+        {card ? <View style={{ flexGrow: 1 }}><View style={[styles.page, styles.pageCard, { alignSelf: "center", width: "100%" }]}>{heading}{content}</View></View>
+          : article ? <View style={[wideStyles.inner, wideStyles.main, { gap: 16 }]}>{back}{heading}{content}</View>
+          : <View style={[wideStyles.inner, wideStyles.main, wideStyles.columns]}>
+            <View style={[styles.siteSide, sticky()]}>{back}{heading}{side}</View>
+            <View style={styles.siteBody}>{content}</View>
+          </View>}
+        {!writing && <SiteFooter menu={menu} />}
+      </ScrollView>
+    </View>;
+  }
   const page = <ScrollView ref={frame} onScroll={onScroll} scrollEventThrottle={50} role="main" aria-label={bar ? tabTitle : title} tabIndex={-1} style={{ flex: 1, backgroundColor: palette.paper }} contentContainerStyle={[styles.page, wide && styles.pageWide, card && styles.pageCard]} keyboardShouldPersistTaps="handled">
     {!bar && <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack} style={styles.back}><Ionicons name="chevron-back" size={19} color={palette.green} /><Text style={text.link}>{backLabel}</Text></Pressable>}
     {!!eyebrow && <Text style={text.eyebrow}>{eyebrow}</Text>}
@@ -147,6 +173,7 @@ const styles = themed(() => ({
   buttonText: { fontWeight: "700", fontSize: 14 },
   choice: { borderWidth: 1, borderColor: palette.line, borderRadius: 24, minHeight: 48, justifyContent: "center", paddingHorizontal: 13 },
   choiceSelected: { backgroundColor: palette.wash, borderColor: palette.green }, choiceText: { color: palette.muted, fontSize: 13, fontWeight: "600" },
+  listed: { minHeight: 36, borderRadius: 10, borderColor: "transparent" },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   confirm: { padding: 16, gap: 10, borderColor: palette.danger },
   page: { width: "100%", padding: 20, gap: 14, paddingBottom: 48 },
@@ -154,6 +181,8 @@ const styles = themed(() => ({
   pageCard: { width: "auto", alignSelf: "stretch", maxWidth: 560, margin: 20, marginTop: 48, padding: 24, paddingHorizontal: 24, paddingTop: 24, paddingBottom: 24, borderRadius: 22, backgroundColor: palette.wash },
   bar: { width: "100%", paddingHorizontal: 20, paddingVertical: 10, gap: 8 },
   barWide: { maxWidth: 820, alignSelf: "center", paddingHorizontal: 36, paddingTop: 24 },
+  siteBar: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: palette.line },
+  siteSide: { width: 300, gap: 14 }, siteBody: { flex: 1, minWidth: 0, maxWidth: 760, gap: 16 },
   back: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" },
   switcher: { flexDirection: "row", alignItems: "center", gap: 8 },
   monthButton: { flex: 1, minHeight: 44, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center" },

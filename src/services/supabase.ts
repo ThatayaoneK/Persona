@@ -1,8 +1,8 @@
 import { AppState, Platform } from "react-native";
 import Constants from "expo-constants";
-import * as Linking from "expo-linking";
 import { createClient, isAuthError, isAuthRetryableFetchError, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { newId } from "@/lib/ids";
+import type { PasswordLink } from "@/features/account/passwordLink";
 import { sessionStore } from "@/services/sessionStore";
 import type { PushResult, RemoteChange, Transport, VoiceTransport } from "@/types/sync";
 
@@ -22,8 +22,26 @@ export function supabase(): SupabaseClient {
   return made;
 }
 
-/** Where links in Persona's emails lead. Each one must be on the project's list of allowed redirects. */
-export const emailLink = (route: "account" | "reset-password") => Platform.OS === "web" ? `${window.location.origin}/${route}` : Linking.createURL(route);
+/** Where links in Persona's emails lead. Always the website, also from the app, because an email can be opened on any device. Each one must be on the project's list of allowed redirects. */
+export const emailLink = (route: "account" | "reset-password") => `${Platform.OS === "web" ? window.location.origin : Constants.expoConfig?.extra?.website as string}/${route}`;
+
+/**
+ * Asks for and opens links that change a password. Unlike the main client, its links also work on a device that did not ask for them.
+ * It keeps nothing, so opening such a link never signs anyone in.
+ */
+const passwordClient = () => createClient(url, publishableKey, { auth: { flowType: "implicit", detectSessionInUrl: false, persistSession: false, autoRefreshToken: false, storageKey: "persona-password" } });
+export async function sendPasswordLink(email: string): Promise<void> {
+  const { error } = await passwordClient().auth.resetPasswordForEmail(email, { redirectTo: emailLink("reset-password") });
+  if (error) throw error;
+}
+export async function changePassword(link: PasswordLink, password: string): Promise<void> {
+  const { auth } = passwordClient();
+  const opened = await auth.setSession({ access_token: link.access, refresh_token: link.refresh });
+  if (opened.error) throw opened.error;
+  const { error } = await auth.updateUser({ password });
+  if (error) throw error;
+  await auth.signOut({ scope: "local" }).catch(() => undefined);
+}
 
 /** The stored session, or "offline" when it exists but could not be renewed right now. */
 export async function currentSession(): Promise<Session | "offline" | null> {
@@ -159,7 +177,7 @@ export function accountProblem(error: unknown): string {
     case "email_not_confirmed": return "Confirm your email first. Open the link Persona sent you, then sign in.";
     case "user_already_exists": case "email_exists": return "There is already an account with this email. Sign in instead.";
     case "weak_password": return "Choose a longer or less common password.";
-    case "same_password": return "Choose a password you have not used here before.";
+    case "same_password": return "That is already your password. Sign in with it, or choose a different one.";
     case "email_address_invalid": case "validation_failed": return "Check that the email address is complete.";
     case "email_address_not_authorized": return "Persona cannot send email to this address yet.";
     case "over_email_send_rate_limit": return "Too many emails were sent. Wait an hour, then try again.";

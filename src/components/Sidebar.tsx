@@ -1,18 +1,10 @@
-import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { useWrappedYears } from "@/features/wrapped/WrappedYears";
+import { useMenu, type Place } from "@/hooks/useMenu";
 import { base, palette, serif, text, themed } from "@/lib/theme";
-import { hasUnsaved } from "@/lib/unsaved";
 import { onWeb } from "@/lib/web";
 import type { Workspace } from "@/types/entry";
-
-const destinations = [
-  { label: "Overview", route: "/(tabs)", icon: "grid-outline" }, { label: "Personal", route: "/(tabs)/personal", icon: "heart-outline" },
-  { label: "Work", route: "/(tabs)/work", icon: "briefcase-outline" }, { label: "Timeline", route: "/(tabs)/timeline", icon: "time-outline" },
-  { label: "Wrapped", route: "/(tabs)/wrapped", icon: "sparkles-outline" },
-] as const;
 
 export function Brand({ onPress }: { onPress: () => void }) {
   return <Pressable accessibilityRole="button" accessibilityLabel="Persona. Go to Overview" onPress={onPress} style={styles.brand}>
@@ -20,29 +12,22 @@ export function Brand({ onPress }: { onPress: () => void }) {
   </Pressable>;
 }
 
-/** The menu beside every screen on a computer. `current` is the screen in view, and `writing` leaves out Capture while an entry is being written. */
+/** The menu beside every screen of the app on a large tablet. A browser on a computer has the menu of Site.tsx instead. `current` is the screen in view, and `writing` leaves out Capture while an entry is being written. */
 export function Sidebar({ current, area = "Personal", writing }: { current?: string; area?: Workspace; writing?: boolean }) {
   const router = useRouter();
-  const hasWrapped = useWrappedYears().length > 0;
-  const [asking, setAsking] = useState<{ go: () => void }>();
-  const leave = (go: () => void) => { if (hasUnsaved()) setAsking({ go }); else go(); };
-  const onMain = destinations.some(item => item.label === current);
-  // From a page on top of the main screens, this closes the page instead of opening the main screens a second time.
-  const open = (route: typeof destinations[number]["route"]) => leave(() => { if (onMain) router.navigate(route); else if (router.canDismiss()) { router.dismissAll(); router.navigate(route); } else router.replace(route); });
+  const menu = useMenu(current);
+  const item = (label: Place) => { const place = menu.items.find(found => found.label === label); return place && <Item key={label} label={label} icon={place.icon} current={current === label} onPress={() => menu.open(label)} />; };
   return <View role="navigation" aria-label="Main" style={styles.sidebar}>
-    <Brand onPress={() => open("/(tabs)")} />
+    <Brand onPress={() => menu.open("Overview")} />
     <Text style={styles.sideLabel}>YOUR ARCHIVE</Text>
-    {destinations.filter(item => hasWrapped || item.label !== "Wrapped").map(item => <Item key={item.label} label={item.label} icon={item.icon} current={current === item.label} onPress={() => open(item.route)} />)}
-    <Item label="Monthly plan" icon="calendar-outline" current={current === "Monthly plan"} onPress={() => { if (current !== "Monthly plan") leave(() => router.push("/monthly-plan")); }} />
-    <Item label="Life threads" icon="git-commit-outline" current={current === "Life threads"} onPress={() => { if (current !== "Life threads") leave(() => router.push("/threads")); }} />
-    <Item label="Growth map" icon="leaf-outline" current={current === "Growth map"} onPress={() => { if (current !== "Growth map") leave(() => router.push("/growth")); }} />
+    {(["Overview", "Personal", "Work", "Timeline", "Wrapped", "Monthly plan", "Life threads", "Growth map"] as const).map(item)}
     <View style={{ flex: 1 }} />
-    {asking && <View accessibilityRole="alert" style={[base.card, { padding: 12, gap: 8 }]}>
+    {menu.asking && <View accessibilityRole="alert" style={[base.card, { padding: 12, gap: 8 }]}>
       <Text style={text.label}>Leave without saving?</Text><Text style={text.small}>What you have not saved here will be lost.</Text>
-      <Pressable accessibilityRole="button" onPress={() => { setAsking(undefined); asking.go(); }} style={styles.answer}><Text style={[text.link, { color: palette.danger }]}>Leave</Text></Pressable>
-      <Pressable accessibilityRole="button" onPress={() => setAsking(undefined)} style={styles.answer}><Text style={text.link}>Stay here</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => menu.answer(true)} style={styles.answer}><Text style={[text.link, { color: palette.danger }]}>Leave</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => menu.answer(false)} style={styles.answer}><Text style={text.link}>Stay here</Text></Pressable>
     </View>}
-    <Item label="Settings" icon="settings-outline" current={current === "Settings"} onPress={() => { if (current !== "Settings") leave(() => router.push("/settings")); }} />
+    {item("Settings")}
     {!writing && <Pressable accessibilityRole="button" accessibilityLabel="Capture a moment" onPress={() => router.push({ pathname: "/entry/[id]", params: { id: "new", area } })} style={styles.sideCapture}><Ionicons name="add" size={19} color="white" /><Text style={styles.captureText}>Capture a moment</Text></Pressable>}
   </View>;
 }

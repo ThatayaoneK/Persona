@@ -38,6 +38,7 @@
       ["expo-secure-store", { "faceIDPermission": false }]
     ],
     "extra": {
+      "website": "https://persona.kekabilet.workers.dev",
       "supabase": {
         "url": "https://pkeedrcpakfgpquekeow.supabase.co",
         "publishableKey": "sb_publishable_cNiJxcDhy9VdP9Za1nK1XA_oKwn5Bfv"

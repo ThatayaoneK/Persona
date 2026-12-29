@@ -16,23 +16,28 @@ const mostPhotos = 6;
 const chartHeight = 112;
 
 /** What a finished year, or any month or quarter, held. Counts describe it. They never score it or compare it with another. */
-export function ReportView({ report }: { report: Report }) {
+export function ReportView({ report, wide }: { report: Report; /** Sets things side by side on the website. */ wide?: boolean }) {
   const { months, moments, busiest, tied } = highlights(report);
   const areas = (["Personal", "Work"] as const).map(area => ({ area, count: report.entries.filter(entry => entry.area === area).length })).filter(item => item.count);
   const count = (id: string) => report.sections.find(section => section.id === id)?.entries.length ?? 0;
   const stats = ([["Reached", count("achievements")], ["Learned", count("learning")], ["Noticed", count("reflections") + report.reflections.length]] as const).filter(([, value]) => value > 0);
-  return <>
-    {moments > 0 && <Text style={styles.headline}>You kept <Text style={styles.strong}>{countLabel(moments, "moment")}</Text>{report.months.length > 1 && months > 0 ? <> across <Text style={styles.strong}>{countLabel(months, "month")}</Text></> : null}.</Text>}
-    {stats.length > 0 && <View style={{ flexDirection: "row", gap: 8 }}>{stats.map(([label, value]) => <View key={label} style={[base.card, { flex: 1, padding: 14, gap: 4 }]}><Text style={styles.number}>{value}</Text><Text style={text.small}>{label}</Text></View>)}</View>}
-    {report.months.length > 1 && !!busiest && <MonthChart report={report} busiest={busiest} tied={tied} />}
-    {areas.length > 1 && <Section title="Where it happened"><View style={[base.card, { padding: 16, gap: 12 }]}>{areas.map(({ area, count: value }) => <View key={area} accessible accessibilityLabel={`${area}: ${countLabel(value, "moment")}`} style={{ gap: 6 }}>
+  const headline = moments > 0 && <Text style={styles.headline}>You kept <Text style={styles.strong}>{countLabel(moments, "moment")}</Text>{report.months.length > 1 && months > 0 ? <> across <Text style={styles.strong}>{countLabel(months, "month")}</Text></> : null}.</Text>;
+  const numbers = stats.length > 0 && <View style={{ flexDirection: "row", gap: 8 }}>{stats.map(([label, value]) => <View key={label} style={[base.card, { flex: 1, padding: 14, gap: 4 }]}><Text style={styles.number}>{value}</Text><Text style={text.small}>{label}</Text></View>)}</View>;
+  const chart = report.months.length > 1 && !!busiest && <MonthChart report={report} busiest={busiest} tied={tied} />;
+  const places = areas.length > 1 && <Section title="Where it happened"><View style={[base.card, { padding: 16, gap: 12 }]}>{areas.map(({ area, count: value }) => <View key={area} accessible accessibilityLabel={`${area}: ${countLabel(value, "moment")}`} style={{ gap: 6 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}><Text style={text.label}>{area}</Text><Text style={text.body}>{value}</Text></View>
       <View style={{ height: 8, borderRadius: 4, backgroundColor: palette.wash }}><View style={{ height: 8, borderRadius: 4, backgroundColor: palette.fill, width: `${(value / Math.max(...areas.map(item => item.count))) * 100}%` }} /></View>
-    </View>)}</View></Section>}
+    </View>)}</View></Section>;
+  const words = report.reflections.length > 0 && <Section title="In your words"><View style={{ gap: 10 }}>{report.reflections.map(item => <View key={item.month} style={styles.quote}><Text style={text.eyebrow}>{monthLabel(item.month)}</Text><Text style={styles.words}>{item.note}</Text></View>)}</View></Section>;
+  const lists = report.sections.map(section => <ShortList key={`${report.period}-${section.id}`} title={section.title} entries={section.entries} />);
+  if (wide) return <>
+    {headline}
+    <View style={styles.columns}><View style={{ flex: 1.7, minWidth: 0 }}>{chart || places}</View><View style={{ flex: 1, gap: 14, marginTop: 10 }}>{numbers}{!!chart && places}</View></View>
+    {words}
     <Photos entries={report.entries} />
-    {report.reflections.length > 0 && <Section title="In your words"><View style={{ gap: 10 }}>{report.reflections.map(item => <View key={item.month} style={styles.quote}><Text style={text.eyebrow}>{monthLabel(item.month)}</Text><Text style={styles.words}>{item.note}</Text></View>)}</View></Section>}
-    {report.sections.map(section => <ShortList key={`${report.period}-${section.id}`} title={section.title} entries={section.entries} />)}
+    <View style={styles.columns}>{[0, 1].map(side => <View key={side} style={{ flex: 1, minWidth: 0, gap: 20 }}>{lists.filter((_, i) => i % 2 === side)}</View>)}</View>
   </>;
+  return <>{headline}{numbers}{chart}{places}<Photos entries={report.entries} />{words}{lists}</>;
 }
 
 function MonthChart({ report, busiest, tied }: { report: Report; tied: boolean; busiest: { month: string; count: number } }) {
@@ -86,6 +91,7 @@ function ShortList({ title, entries }: { title: string; entries: ArchiveEntry[] 
 }
 
 const styles = themed(() => ({
+  columns: { flexDirection: "row", alignItems: "flex-start", gap: 32 },
   headline: { color: palette.muted, fontSize: 26, lineHeight: 34, fontFamily: serif, marginTop: 8, marginBottom: 4 },
   strong: { color: palette.ink, fontWeight: "600" },
   number: { color: palette.ink, fontSize: 32, fontWeight: "600", fontFamily: serif },

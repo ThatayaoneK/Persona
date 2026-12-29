@@ -1,39 +1,55 @@
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Text, TextInput } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { Button, Page } from "@/components/ui";
+import { useEffect, useState } from "react";
+import { Platform, Text, TextInput, View } from "react-native";
+import { useRouter } from "expo-router";
+import { Button, usePageTitle } from "@/components/ui";
+import { isAddress } from "@/features/account/AccountForm";
+import { Entrance } from "@/features/account/Entrance";
+import { PasswordField } from "@/features/account/PasswordField";
+import { passwordLink } from "@/features/account/passwordLink";
 import { useSync } from "@/features/sync/SyncProvider";
-import { base, palette, text } from "@/lib/theme";
+import { base, text } from "@/lib/theme";
 
-/** Opened from the link in a password email. */
+/** Opened from the link in a password email, on any device. It asks for the new password first and signs nobody in. */
 export default function ResetPasswordRoute() {
-  const { code } = useLocalSearchParams<{ code?: string }>();
+  usePageTitle("New password");
   const router = useRouter();
-  const { available, ready, openEmailLink, setPassword: change } = useSync();
-  const [step, setStep] = useState<"checking" | "choose" | "expired">(code && available ? "checking" : "expired");
+  const { email: signedIn, setPassword: change, sendReset } = useSync();
+  const [step, setStep] = useState<"choose" | "expired" | "done">(passwordLink && passwordLink !== "expired" ? "choose" : "expired");
   const [password, setPassword] = useState("");
-  const [problem, setProblem] = useState("");
+  const [email, setEmail] = useState("");
+  const [said, setSaid] = useState<{ ok: boolean; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const opened = useRef(false);
+  // The link must not stay in the browser's history. The router writes the address once after the first drawing, so this comes after it.
   useEffect(() => {
-    if (!ready || !code || opened.current) return;
-    opened.current = true;
-    void openEmailLink(code).then(({ ok, message }) => { setStep(ok ? "choose" : "expired"); if (message.startsWith("This archive belongs")) setProblem(message); });
-  }, [code, openEmailLink, ready]);
+    if (Platform.OS !== "web") return;
+    const timer = setTimeout(() => window.history.replaceState(window.history.state, "", window.location.pathname), 100);
+    return () => clearTimeout(timer);
+  }, []);
   async function save() {
-    if (password.length < 8) { setProblem("Use at least 8 characters for your password."); return; }
-    setBusy(true); setProblem("");
-    const { ok, message } = await change(password);
-    if (ok) router.replace("/account"); else { setProblem(message); setBusy(false); }
+    if (busy || !passwordLink || passwordLink === "expired") return;
+    if (password.length < 8) { setSaid({ ok: false, message: "Use at least 8 characters for your password." }); return; }
+    setBusy(true); setSaid(null);
+    const answer = await change(passwordLink, password);
+    setBusy(false);
+    if (answer.ok) setStep("done"); else setSaid(answer);
   }
-  return <Page backLabel="Account" onBack={() => router.replace("/account")} eyebrow="Persona" title="New password">
-    {step === "checking" && <ActivityIndicator color={palette.green} />}
-    {step === "expired" && !problem && <Text style={text.body}>This link has expired, was already used, or was opened on a different device from the one that asked for it. Ask for a new one from the Account page.</Text>}
-    {step === "choose" && <>
-      <Text style={text.label}>New password</Text>
-      <TextInput accessibilityLabel="New password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="new-password" onSubmitEditing={() => void save()} style={base.field} />
-      <Button title={busy ? "Saving…" : "Save password"} disabled={busy} onPress={() => void save()} />
-    </>}
-    {!!problem && <Text accessibilityRole="alert" style={text.error}>{problem}</Text>}
-  </Page>;
+  async function ask() {
+    if (!isAddress(email.trim())) { setSaid({ ok: false, message: "Enter your full email address." }); return; }
+    setBusy(true); setSaid(null); setSaid(await sendReset(email.trim())); setBusy(false);
+  }
+  const note = !!said?.message && <Text accessibilityRole="alert" style={said.ok ? text.link : text.error}>{said.message}</Text>;
+  if (step === "done") return <Entrance icon="checkmark" title="Your new password is saved" intro="Use it to sign in to the Persona app and on every other device. Devices where you are already signed in stay signed in.">
+    <Button title={signedIn ? "Open my archive" : "Sign in here"} onPress={() => router.replace(signedIn ? "/" : "/account")} />
+  </Entrance>;
+  if (step === "choose") return <Entrance icon="key-outline" title="Choose a new password">
+    <PasswordField label="New password" isNew value={password} onChange={setPassword} onSubmit={() => void save()} />
+    {note}
+    <Button title={busy ? "Saving…" : "Save new password"} disabled={busy} onPress={() => void save()} />
+  </Entrance>;
+  return <Entrance icon="key-outline" title="This link no longer works" intro="Each link works once, and only for a short while. Ask for a new one here.">
+    <View style={{ gap: 6 }}><Text style={text.label}>Email</Text><TextInput accessibilityLabel="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" inputMode="email" onSubmitEditing={() => void ask()} style={base.field} /></View>
+    {note}
+    <Button title={busy ? "One moment…" : "Send a new link"} disabled={busy} onPress={() => void ask()} />
+    <Button tone="plain" title="Back" onPress={() => router.replace("/")} />
+  </Entrance>;
 }
