@@ -23,7 +23,7 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 | Wrapped for finished years, hidden until one is over, with months, photos, reflections and seven sections; month and quarter reviews from the monthly plan; consent-based sharing | `src/features/wrapped` | Yes |
 | Professional export: five-sheet workbook and PDF from chosen Work records | `src/features/export`, `app/export-work.tsx` | Workbook yes. On the web, PDF uses the browser's print window |
 | Full backup and restore as one ZIP, written and read one file at a time, with every part checked before anything is restored | `app/backup.tsx`, `src/features/export` | Yes. Phones use a different way to write the file, which has not been tried |
-| Account: create, confirm by email, sign in, reset password, sign out, delete | `app/account.tsx`, `app/reset-password.tsx`, `src/services/supabase.ts` | Sign-in, sign-out and deletion on the live project. Creating an account by email and resetting a password only against a local stand-in |
+| Account: create, confirm by email, sign in, reset password, sign out, delete | `src/features/account`, `app/account.tsx`, `app/reset-password.tsx`, `src/services/supabase.ts` | Sign-in, sign-out and deletion on the live project. Creating an account by email and resetting a password only against a local stand-in |
 | Sync between devices: offline edits, retries, deletions, and a choice when a record changed in two places | `src/services/sync.ts`, `src/features/sync`, `app/sync-review.tsx` | Yes, two browsers on the live project, plus the migration on a local Postgres |
 | Voice notes, photos and files between devices, in a private Supabase bucket | `src/services/sync.ts`, `src/services/supabase.ts` | Yes, two browsers on the live project, with a simulated microphone |
 | Website: opens and works without a connection, installs like an app, works in any number of tabs at once, names each tab, warns before closing with unsaved words | `scripts`, `src/lib/offline.web.ts`, `src/services/browserDatabase.ts`, `src/lib/tabs.web.ts`, `app/+html.tsx` | Yes. The main path (saving with a photo, reload, backup, two tabs, offline) runs in Chromium, Firefox and WebKit on every push. The browser's own install prompt was not exercised |
@@ -43,7 +43,7 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 - Words typed for a new entry are kept on the device until they are saved or let go, so the Back button or a reload does not lose them. Photos, files and recordings that were not saved are not kept.
 - While Persona is in view and signed in, it looks for changes from other devices every 15 seconds.
 - Settings do not sync. The app says so.
-- Links in account emails only work once the website address and `persona://` are on the Supabase project's list of allowed redirects.
+- Links in account emails only work once the website address is on the Supabase project's list of allowed redirects.
 - The website opens offline after one complete visit. A new version is downloaded in the background and used the next time Persona opens.
 - "System" appearance is read when Persona opens, so a change while it is open applies the next time.
 - Browsers keep the archive without separate encryption, and the app says so. Phones encrypt it, as described below.
