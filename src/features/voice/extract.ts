@@ -33,23 +33,23 @@ function said(sentence: string, verbs: string): boolean {
   const direct = `\\b(?:i|we|me and [\\w ]{1,30}?)(?:'ve| have| had|'m| am| are|'re)?(?: ${often})* (?:${verbs})\\b`;
   const later = `(?:,|\\band|\\bthen|, and)(?: ${often})* (?:${verbs})\\b`;
   for (const match of sentence.matchAll(new RegExp(direct, "g"))) {
-    // "She thinks I finished", "if I won" and "when I was asked" say something else.
+    // "She thinks I finished", "I doubt I passed", "if I won" and "when I was asked" say something else.
     const lead = sentence.slice(0, match.index).trim();
-    if (!/(?:\b(?:if|when|whenever|before|after|until|unless|wish|hope|whether|once|says?|said|thinks?|thought|asked|told me|dreamt?|dreamed|imagine[d]?|as soon as)(?: that)?)$/.test(lead)) return true;
+    if (!/(?:\b(?:if|when|whenever|before|after|until|unless|wish|hope|whether|once|says?|said|thinks?|thought|asked|told me|doubt|not sure|unsure|don't know|pretended|dreamt?|dreamed|imagine[d]?|as soon as)(?: that)?)$/.test(lead)) return true;
   }
   if (starts && new RegExp(`^(?:${often} )*(?:${verbs})\\b`).test(sentence)) return true;
   return (own || starts) && new RegExp(later, "g").test(sentence) && !/\b(?:want|like|hope|plan|going|need|have|would|will|might|could|should|try|trying)\b[^,.]*$/.test(sentence.slice(0, sentence.search(new RegExp(later))));
 }
 const topic = "(?:it|this|that|everything|(?:the|this|that|my|our)(?: [\\w-]+){1,4}|all of it)";
 
-const finishing = "finished|completed|wrapped up|launched|shipped|delivered|published|released|submitted|accomplished|achieved|reached|won|earned|graduated|passed|qualified|received|got promoted|was promoted|got certified|was awarded|were awarded|broke my (?:personal )?record|managed to|succeeded in|hit my goal|hit my target";
+const finishing = "finished|completed|wrapped up|launched|shipped|delivered|published|released|submitted|accomplished|achieved|reached|won|earned|graduated|passed|qualified|received|got promoted|was promoted|got certified|was awarded|were awarded|broke my (?:personal )?record|got (?:my|the|a) (?:[\\w']+ ){0,2}(?:licen[cs]e|job|degree|diploma|certificate|qualification|promotion|scholarship)|managed to|succeeded in|hit my goal|hit my target";
 /** Ends that are part of any day. */
 const everyday = /\b(?:finished|completed|wrapped up) (?:(?:my|the|with) )?(?:work|lunch|dinner|breakfast|supper|eating|shift|shopping|my shift|cleaning up|the dishes|the laundry|for the day)\b|\bpassed (?:by|out|through|the time|away|on)\b|\breached (?:out|for)\b|\breceived (?:a|an|some|the) (?:call|email|message|letter|text|parcel|package)\b|\bmanaged to (?:sleep|get some sleep|wake)\b/;
-const learning = "learned|learnt|studied|have been studying|been studying|been learning|learning|studying|took a (?:\\w+ )?(?:course|class|lesson)|taking a (?:\\w+ )?(?:course|class)|taught myself|figured out how";
+const learning = "learned|learnt|studied|have been studying|been studying|been learning|learning|studying|took a (?:\\w+ )?(?:course|class|lesson)|taking a (?:\\w+ )?(?:course|class)|taught myself|(?:been )?teaching myself|figured out how";
 const noticing = "noticed|realised|realized|have been reflecting|been reflecting|been thinking about|feel|felt|am grateful|grateful|am proud|was reminded|understood|have come to|appreciate";
-const wanting = "want to|wanna|(?:would )?(?:like|love) to|plan to|planning to|am planning|hope to|hoping to|am going to|going to|gonna|intend to|aim to|dream of|thinking of|thinking about|considering";
+const wanting = "want to|wanna|(?:would )?(?:like|love) to|plan to|planning to|planning on|am planning|hope to|hoping to|am going to|going to|gonna|intend to|aim to|dream of|thinking of|thinking about|considering";
 const promising = "promised|committed to|have committed|am committed|commit to|am committing|committing to|have decided to|decided to|decided that i will|agreed to|signed up (?:for|to)|made a commitment|vowed|pledged";
-const wondering = "curious about|am curious|interested in|am interested|fascinated by|wondering about|am wondering|wonder (?:about|how|why|what)|(?:would )?love to know|have been curious|been curious about|intrigued by";
+const wondering = "curious about|am curious|interested in|am interested|fascinated by|wondering (?:about|how|why|what)|am wondering|wonder (?:about|how|why|what)|(?:would )?love to know|have been curious|been curious about|intrigued by";
 const doing = "went|visited|met|worked|made|cooked|baked|played|ran|walked|hiked|travelled|traveled|watched|read|wrote|helped|spent|attended|joined|organised|organized|hosted|celebrated|had|took|gave|saw|built|fixed|improved|created|designed|redesigned|painted|cleaned|planted|swam|cycled|danced|sang|bought|sold|called|talked|spoke|taught|presented|drove|flew|moved|repaired|updated|wrote|recorded|practised|practiced|volunteered|prepared|tried|started|began|drew|sewed|knitted|climbed|camped|ate|explored|photographed|interviewed|tested|researched|planned|discussed|reviewed|led|ran|caught up|hung out|went out";
 
 type Clue = { kind: EntryKind; at: number };
@@ -96,7 +96,7 @@ function readKind(list: string[]): { kind?: EntryKind; options: EntryKind[] } {
 }
 
 const doneTopic = new RegExp(`^(?:and |so |but |now )*${topic}(?: is|'s| are| was)(?: now| finally| officially| all| all now| pretty much)* (?:complete|completed|finished|done|live|wrapped up)$`);
-const notDone = new RegExp(`\\b(?:not|isn't|isnt|aren't|wasn't|never|hasn't been|haven't been)\\b(?: \\w+){0,2} (?:complete|completed|finished|done|ready|live)\\b|\\b(?:haven't|have not|hasn't|didn't|did not|couldn't|could not|still need to|yet to)(?: \\w+){0,2} (?:finish|finished|complete|completed)\\b|\\b(?:almost|nearly|half) (?:done|finished|complete|there)\\b|\\bhalfway\\b`);
+const notDone = new RegExp(`\\b(?:not(?! sure)|isn't|isnt|aren't|wasn't|never|hasn't been|haven't been)\\b(?: \\w+){0,2} (?:complete|completed|finished|done|ready|live)\\b|\\b(?:haven't|have not|hasn't|didn't|did not|couldn't|could not|still need to|yet to)(?: \\w+){0,2} (?:finish|finished|complete|completed)\\b|\\b(?:almost|nearly|half) (?:done|finished|complete|there)\\b|\\bhalfway\\b`);
 function readStatus(list: string[], kind?: EntryKind): { status?: EntryStatus; options: EntryStatus[]; closing: string[] } {
   const found = new Set<EntryStatus>();
   const closing: string[] = [];
@@ -165,12 +165,12 @@ function readSkills(text: string, list: string[], known: KnownNames): { sure: st
 }
 
 type DayRole = "date" | "startDate" | "targetDate";
-const soon = /\b(?:will|'ll|going to|gonna|want to|would like to|'d like to|plan to|planning to|hope to|need to|have to|must|should|intend to|aim to|due|deadline|promised|committed|decided to|agreed to|(?:i'm|we're|i am|we are) (?:starting|beginning|meeting|seeing|visiting|launching|leaving|moving|having))\b/;
+const soon = /\b(?:will|'ll|going to|gonna|want to|would like to|'d like to|plan to|planning to|hope to|need to|have to|must|should|intend to|aim to|due|deadline|promised|committed|decided to|agreed to|(?:i'm|we're|i am|we are) (?:starting|beginning|meeting|seeing|visiting|launching|leaving|moving|having)|(?:i|we) (?:start|begin|leave|move)|(?:it|which|that|course|job) (?:starts|begins))\b/;
 function dayRole(sentence: string, mention: SpokenDate, ahead: boolean): DayRole {
   const lead = sentence.slice(Math.max(0, mention.start - 40), mention.start) + mention.words.toLowerCase();
-  if (ahead && !/\b(?:start|starting|begin|beginning)\b[^.]*$/.test(lead)) return "targetDate";
+  if (ahead && !/\b(?:starts?|starting|begins?|beginning)\b[^.]*$/.test(lead)) return "targetDate";
   if (/\b(?:due|deadline is|deadline|by|until|before)\b(?: \w+)?(?: \w+)?$/.test(lead.replace(/ [^ ]*$/, "")) && ahead) return "targetDate";
-  if (/\b(?:started|start|starting|began|begin|since|from)\b[^,.]*$/.test(lead)) return "startDate";
+  if (/\b(?:started|starts?|starting|began|begins?|since|from)\b[^,.]*$/.test(lead)) return "startDate";
   return "date";
 }
 
@@ -189,6 +189,8 @@ export function extract(transcript: string, today: string, known: KnownNames = n
 
   // Dates, each with what it is about. One that is about somebody's plan or a different thing never becomes the entry's day.
   const days: Record<DayRole, { days: string[]; words: string }[]> = { date: [], startDate: [], targetDate: [] };
+  /** Days on which something happened to somebody else, or to something the person has. */
+  const others: SpokenDate[] = [];
   spoken.forEach((sentence, i) => {
     const plain = sentence.toLowerCase().replace(/’/g, "'");
     // "We recorded it yesterday and will publish it on Friday" is about two times, so each is read with the words around it.
@@ -200,7 +202,7 @@ export function extract(transcript: string, today: string, known: KnownNames = n
       if (!mention.days.length) { if (!ahead) found.vagueDate ||= mention.words.trim(); continue; }
       if (ahead && mention.days.every(day => day < today)) { days.date.push(mention); continue; }
       const role = dayRole(plain, mention, ahead);
-      if (role === "date" && !mine.test(list[i]) && /^(?:my|his|her|their|he|she|they)\b/.test(list[i])) continue;
+      if (role === "date" && !mine.test(list[i]) && /^(?:my|his|her|their|he|she|they)\b/.test(list[i])) { others.push(mention); continue; }
       days[role].push(mention);
     }
   });
@@ -210,6 +212,9 @@ export function extract(transcript: string, today: string, known: KnownNames = n
     // The first sentence says what the entry is about, so its day comes before days mentioned later.
     else if (all.length > 1 && role === "date") choices.push({ field: "date", options: all.slice(0, 3), heard: days[role].map(item => item.words.trim()).join(", ") });
   }
+  // "My proposal was approved yesterday" may or may not be about the entry's day, so the person is asked.
+  const otherDays = [...new Set(others.flatMap(item => item.days))];
+  if (otherDays.length && !days.date.length) choices.push({ field: "date", options: otherDays.slice(0, 3), heard: others.map(item => item.words.trim()).join(", ") });
   if (fields.date) found.vagueDate = "";
   // Something that is planned has no day on which it happened.
   if ((kind === "Intention" || kind === "Commitment") && fields.date && fields.date > today) { fields.targetDate ??= fields.date; delete fields.date; }

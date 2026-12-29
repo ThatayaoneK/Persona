@@ -191,8 +191,8 @@ export function SpokenWords({ note, transcript, onTranscript, auto, entries, dra
       {rows.map(field => takeOut(fieldNames[field], shown(field, String(draft[field])), () => found && onDraft(takeBack(draft, found.filled, [field], []))))}
       {skills.map(name => takeOut("Skill", name, () => found && onDraft(takeBack(draft, found.filled, [], [name]))))}
       {found?.suggestions.choices.map((choice, at) => <View key={choice.field} style={{ gap: 8 }}>
-        <Text style={text.body}>{`${fieldNames[choice.field]}: not sure${choice.heard ? `, you said “${choice.heard}”` : ""}. Is it one of these?`}</Text>
-        {row(<>{choice.options.map(value => <Button key={value} tone="plain" title={shown(choice.field, value)} onPress={() => choose(at, value)} />)}<Button tone="plain" title="Neither" onPress={() => setFound({ ...found, suggestions: { ...found.suggestions, choices: found.suggestions.choices.filter((_, i) => i !== at) } })} /></>)}
+        <Text style={text.body}>{`${fieldNames[choice.field]}: not sure${choice.heard ? `, you said “${choice.heard}”` : ""}. ${choice.options.length === 1 ? "Is it this?" : "Is it one of these?"}`}</Text>
+        {row(<>{choice.options.map(value => <Button key={value} tone="plain" title={shown(choice.field, value)} onPress={() => choose(at, value)} />)}<Button tone="plain" title={choice.options.length === 1 ? "No" : "Neither"} onPress={() => setFound({ ...found, suggestions: { ...found.suggestions, choices: found.suggestions.choices.filter((_, i) => i !== at) } })} /></>)}
       </View>)}
       {!!found?.suggestions.maybeSkills.length && <View style={{ gap: 8 }}><Text style={text.body}>Mentioned, and only added if you tap it:</Text>{row(found.suggestions.maybeSkills.map(name => <Button key={name} tone="plain" icon="add" title={name} label={`Add the skill ${name}`} onPress={() => addSkill(name)} />))}</View>}
       {!!found?.suggestions.vagueDate && <Text style={text.body}>{`You said “${found.suggestions.vagueDate}”. Persona does not guess which day that was, so choose one if it matters.`}</Text>}

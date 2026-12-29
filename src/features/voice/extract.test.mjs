@@ -20,17 +20,17 @@ test("the same words without punctuation or capitals give the same record", () =
 test("each kind of statement gets its own type", () => {
   for (const [kind, words] of [
     ["Activity", "I went hiking with Tumi on Saturday."], ["Activity", "Yesterday I visited my grandmother in Maun."], ["Activity", "I went to the beach. I felt calm there."],
-    ["Achievement", "I passed my driving test today!"], ["Achievement", "I finally launched the new shop."], ["Achievement", "I worked on it for months and finally published my book."],
-    ["Learning", "I learned how to bake sourdough bread."], ["Learning", "I've been learning Spanish."], ["Learning", "I'm studying for my accounting exam."],
+    ["Achievement", "I passed my driving test today!"], ["Achievement", "I finally got my driver's licence."], ["Achievement", "I got the job at the bank."], ["Achievement", "I finally launched the new shop."], ["Achievement", "I worked on it for months and finally published my book."],
+    ["Learning", "I learned how to bake sourdough bread."], ["Learning", "I've been learning Spanish."], ["Learning", "I've been teaching myself to sew."], ["Learning", "I'm studying for my accounting exam."],
     ["Reflection", "I realised that I need more quiet time."], ["Reflection", "Looking back, this year was kinder than I expected."],
     ["Intention", "I want to run a half marathon next year."], ["Intention", "I'd like to spend more time with my kids."],
     ["Commitment", "I promised to call my mother every Sunday."], ["Commitment", "I've decided to stop smoking."],
-    ["Interest", "I'm curious about astronomy."], ["Interest", "I'm really interested in how bridges are built."],
+    ["Interest", "I'm curious about astronomy."], ["Interest", "I'm wondering how solar panels work."], ["Interest", "I'm really interested in how bridges are built."],
   ]) assert.equal(read(words).fields.kind, kind, words);
 });
 
 test("what did not happen, or happened to somebody else, is never an achievement", () => {
-  for (const words of ["I haven't finished the report.", "I didn't pass the exam.", "I almost finished the painting.", "I never completed the course.", "My sister finished her degree last week.", "She won a prize and passed her test.", "If I finished the course I would be happy.", "I want to finish my book.", "I wish I had won.", "My boss said the company launched a product.", "I finished work at five.", "I would have finished it."]) {
+  for (const words of ["I haven't finished the report.", "I didn't pass the exam.", "I almost finished the painting.", "I never completed the course.", "My sister finished her degree last week.", "She won a prize and passed her test.", "If I finished the course I would be happy.", "I want to finish my book.", "I wish I had won.", "My boss said the company launched a product.", "I finished work at five.", "I would have finished it.", "I doubt I passed the exam.", "I'm not sure I finished everything.", "I didn't get the job.", "I hope I got the job."]) {
     const { fields } = read(words);
     assert.notEqual(fields.kind, "Achievement", words); assert.notEqual(fields.status, "Completed", words);
   }
@@ -72,6 +72,12 @@ test("a day that is still ahead is a target, and a beginning is a start", () => 
   const plan = read("I promised to finish the report by Friday.").fields;
   assert.equal(plan.targetDate, "2027-01-01"); assert.equal(plan.date, undefined); assert.equal(plan.kind, "Commitment");
   assert.equal(read("I started learning Spanish on the 1st of November.").fields.startDate, "2026-11-01");
+  // What starts on 4 January, said in December, is about the coming one.
+  for (const words of ["I got the job, I start on the fourth of January.", "The course starts on 4 January."]) assert.equal(read(words).fields.startDate, "2027-01-04", words);
+});
+test("a day that belongs to somebody else is asked about, and never dropped in silence", () => {
+  const { fields, choices } = read("My brother got married on Saturday and I gave a speech.");
+  assert.equal(fields.date, undefined); assert.deepEqual(choices.find(item => item.field === "date"), { field: "date", options: ["2026-12-26"], heard: "on Saturday" });
 });
 
 test("projects and clients come from the archive or from being named", () => {
