@@ -3,7 +3,7 @@ import { kindOf, statusNames, type ArchiveEntry } from "../../types/entry.ts";
 export type EntryFields = Omit<ArchiveEntry, "id" | "history" | "updatedAt" | "plannedMonths">;
 
 /** Tells what Persona noted by itself in a history from what the person wrote there. */
-export const isAutomatic = (text: string) => /^(Added( as “.*|, not sorted yet)?|(Added|Removed) \d+ (voice note|file|link|linked entr).*|Updated notes( · .*)?|Carried forward from .*|Marked as a milestone.*|No longer a milestone.*|Added to a life thread.*|Taken out of a life thread.*|Not brought back as a memory.*|Can come back as a memory.*|(Title|Workspace|Type|Status|Progress|Date|Start date|Target date|Project|Client|Skills): .* → .*)$/s.test(text);
+export const isAutomatic = (text: string) => /^(Added( as “.*|, not sorted yet)?|(Added|Removed) \d+ (voice note|file|link|linked entr).*|Updated notes( · .*)?|Carried forward from .*|Marked as a milestone.*|No longer a milestone.*|Added to a life thread.*|Taken out of a life thread.*|Not brought back as a memory.*|Can come back as a memory.*|(Title|Workspace|Type|Status|Progress|Date|Start date|Target date|Completed on|Project|Client|Skills): .* → .*)$/s.test(text);
 
 /** Describes an edit for the entry's history. Empty when nothing changed. */
 export function describeChanges(before: EntryFields, after: EntryFields): string {
@@ -18,6 +18,9 @@ export function describeChanges(before: EntryFields, after: EntryFields): string
   for (const [label, key] of [["Start date", "startDate"], ["Target date", "targetDate"]] as const) {
     if (before[key] !== after[key]) changes.push(`${label}: ${before[key] || "not set"} → ${after[key] || "not set"}`);
   }
+  // A new status, or a day that was corrected, already says why the day of finishing moved with it.
+  const followed = before.status !== after.status || (after.completedDate === after.date && (!before.completedDate || before.completedDate === before.date));
+  if (before.completedDate !== after.completedDate && !followed) changes.push(`Completed on: ${before.completedDate || "not set"} → ${after.completedDate || "not set"}`);
   for (const [label, key] of [["Project", "project"], ["Client", "client"]] as const) {
     if (before[key] !== after[key]) changes.push(`${label}: ${before[key] || "not set"} → ${after[key] || "not set"}`);
   }

@@ -30,14 +30,21 @@ export const sortInto = (entry: ArchiveEntry, kind: EntryKind): Partial<EntryFie
 /** Things that happen over time can have a start and a target. Moments cannot. */
 export const hasSchedule = (kind: EntryKind) => kind === "Intention" || kind === "Commitment" || kind === "Activity" || kind === "Learning";
 
+/** Things that are finished on a day, which can be another than the day they are about. */
+export const isFinishedOnADay = ({ kind, status, extra }: Pick<Draft, "kind" | "status" | "extra">) => status === "Completed" && kind !== "Reflection" && kind !== "Interest" && !extra.unsorted;
+
 /** Status and progress follow each other. */
-export const withStatus = (draft: Draft, status: EntryStatus): Partial<Draft> => ({ status, progress: status === "Completed" ? "100" : draft.progress === "100" ? "0" : draft.progress });
+export const withStatus = (draft: Draft, status: EntryStatus): Partial<Draft> => ({ status, progress: status === "Completed" ? "100" : draft.progress === "100" ? "0" : draft.progress, ...finished(draft, status) });
+/** Finishing something fills in today, where it can be seen and changed. */
+const finished = (draft: Draft, status: EntryStatus): Partial<Draft> => status === "Completed" && !draft.completedDate && isFinishedOnADay({ ...draft, status }) ? { completedDate: draft.date > todayKey() ? draft.date : todayKey() } : {};
 export function withProgress(draft: Draft, value: string): Partial<Draft> {
   const digits = value.replace(/\D/g, "").slice(0, 3);
   const percent = Number(digits);
   const status = percent === 100 ? "Completed" : draft.status === "Completed" || (draft.status === "Planned" && percent > 0) ? "In progress" : draft.status;
-  return { progress: digits, status };
+  return { progress: digits, status, ...finished(draft, status) };
 }
+/** Something that was finished on its own day stays so when that day is corrected. */
+export const withDay = (draft: Draft, date: string): Partial<Draft> => draft.completedDate === draft.date ? { date, completedDate: date } : { date };
 /** What a new status changes about a saved entry. */
 export const statusChange = (entry: ArchiveEntry, status: EntryStatus, today: string): Pick<EntryFields, "status" | "progress" | "completedDate"> =>
   ({ status, progress: status === "Completed" ? 100 : entry.progress === 100 ? 0 : entry.progress, completedDate: status === "Completed" ? entry.completedDate || today : "" });

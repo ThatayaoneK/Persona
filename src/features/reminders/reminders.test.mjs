@@ -5,7 +5,7 @@ import { defaultReminders, dueReminders, isQuiet } from "./reminders.ts";
 
 const on = over => ({ ...defaultReminders, ...over });
 const keys = (settings, now, entries = [], dismissed = []) => dueReminders(on(settings), new Date(now), entries, dismissed).map(item => item.key);
-const goal = over => ({ id: "g", title: "Goal", status: "In progress", date: "2026-01-01", targetDate: "2026-03-10", ...over });
+const goal = over => ({ id: "g", title: "Goal", status: "In progress", date: "2026-01-01", targetDate: "2026-03-10", history: [], ...over });
 
 test("nothing is due until a reminder is turned on", () => assert.deepEqual(keys({}, "2026-03-01T19:00"), []));
 test("monthly reminders open at the preferred time and close by themselves", () => {
@@ -35,6 +35,8 @@ test("check-ins follow the chosen rhythm and skip when something was captured", 
   assert.deepEqual(keys(weekly, "2026-03-03T19:00"), []);
   assert.deepEqual(keys({ checkIn: true, checkInEvery: "day" }, "2026-03-03T19:00"), ["checkIn-2026-03-03"]);
   assert.deepEqual(keys({ checkIn: true, checkInEvery: "day" }, "2026-03-03T19:00", [goal({ date: "2026-03-03" })]), []);
+  // An old memory written down today is something captured today.
+  assert.deepEqual(keys({ checkIn: true, checkInEvery: "day" }, "2026-03-03T19:00", [goal({ date: "1999-01-01", history: [{ date: "2026-03-03" }] })]), []);
 });
 test("quiet hours can cross midnight and hold everything back", () => {
   const quiet = on({ quiet: true });

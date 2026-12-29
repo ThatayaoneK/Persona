@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { Button, Choices, DateField } from "@/components/ui";
-import { withProgress, withStatus, type Draft } from "@/features/archive/draft";
+import { isFinishedOnADay, withProgress, withStatus, type Draft } from "@/features/archive/draft";
 import { namesUsed } from "@/features/archive/filters";
 import { base, palette, text } from "@/lib/theme";
 import { entryStatuses, statusNames, type ArchiveEntry } from "@/types/entry";
@@ -24,6 +24,7 @@ export function StatusFields({ draft, onChange }: Props) {
   return <>
     <Text style={text.label}>Status</Text>
     <Choices label="Status" values={entryStatuses} names={statusNames} selected={draft.status} onSelect={status => onChange(withStatus(draft, status))} />
+    {isFinishedOnADay(draft) && <DateField optional label="Completed on" value={draft.completedDate} onChange={completedDate => onChange({ completedDate })} />}
     <Text style={text.label}>Progress percentage</Text>
     <TextInput accessibilityLabel="Progress percentage" value={draft.progress} onChangeText={value => onChange(withProgress(draft, value))} keyboardType="number-pad" inputMode="numeric" style={base.field} />
   </>;

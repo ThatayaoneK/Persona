@@ -4,7 +4,8 @@ import { useRouter } from "expo-router";
 import { EntryList } from "@/components/EntryList";
 import { Button, Section } from "@/components/ui";
 import { useDatabase } from "@/features/archive/DatabaseProvider";
-import { countLabel, highlights, type Report } from "@/features/wrapped/report";
+import { happenedOn } from "@/features/archive/days";
+import { countLabel, highlights, repeated, sorts, type Report } from "@/features/wrapped/report";
 import { usePhoto } from "@/hooks/usePhoto";
 import { monthLabel, todayKey } from "@/lib/dates";
 import { base, palette, serif, text, themed } from "@/lib/theme";
@@ -18,26 +19,38 @@ const chartHeight = 112;
 /** What a finished year, or any month or quarter, held. Counts describe it. They never score it or compare it with another. */
 export function ReportView({ report, wide }: { report: Report; /** Sets things side by side on the website. */ wide?: boolean }) {
   const { months, moments, busiest, tied } = highlights(report);
-  const areas = (["Personal", "Work"] as const).map(area => ({ area, count: report.entries.filter(entry => entry.area === area).length })).filter(item => item.count);
-  const count = (id: string) => report.sections.find(section => section.id === id)?.entries.length ?? 0;
-  const stats = ([["Reached", count("achievements")], ["Learned", count("learning")], ["Noticed", count("reflections") + report.reflections.length]] as const).filter(([, value]) => value > 0);
-  const headline = moments > 0 && <Text style={styles.headline}>You kept <Text style={styles.strong}>{countLabel(moments, "moment")}</Text>{report.months.length > 1 && months > 0 ? <> across <Text style={styles.strong}>{countLabel(months, "month")}</Text></> : null}.</Text>;
-  const numbers = stats.length > 0 && <View style={{ flexDirection: "row", gap: 8 }}>{stats.map(([label, value]) => <View key={label} style={[base.card, { flex: 1, padding: 14, gap: 4 }]}><Text style={styles.number}>{value}</Text><Text style={text.small}>{label}</Text></View>)}</View>;
+  const areas = (["Personal", "Work"] as const).map(area => ({ area, count: report.moments.filter(entry => entry.area === area).length })).filter(item => item.count);
+  const stats = sorts(report);
+  const apart = report.others.length;
+  const headline = moments > 0 ? <Text style={styles.headline}>You kept <Text style={styles.strong}>{countLabel(moments, "moment")}</Text>{report.months.length > 1 && months > 0 ? <> across <Text style={styles.strong}>{countLabel(months, "month")}</Text></> : null}.</Text>
+    : apart > 0 && <Text style={styles.headline}>Nothing here was finished yet, and that is fine.</Text>;
+  // Says what the number holds, so nothing planned passes for something done.
+  const facts = [
+    moments > 0 && "Each moment counts once, on the day it happened or was finished.",
+    moments > 0 && apart > 0 && `${apart} more ${apart === 1 ? "was" : "were"} planned or under way, and ${apart === 1 ? "is" : "are"} listed apart.`,
+    report.writtenLater > 0 && `${countLabel(report.writtenLater, "moment")} here ${report.writtenLater === 1 ? "was" : "were"} written down later.`,
+    report.lookedBack > 0 && `In this time you also wrote down ${countLabel(report.lookedBack, "earlier moment")}.`,
+  ].filter(Boolean).join(" ");
+  const about = !!facts && <Text style={text.small}>{facts}</Text>;
+  const numbers = stats.length > 0 && <View style={{ flexDirection: "row", gap: 8 }}>{stats.map(({ label, count }) => <View key={label} style={[base.card, { flex: 1, padding: stats.length > 3 ? 10 : 14, gap: 4 }]}><Text style={styles.number}>{count}</Text><Text style={text.small}>{label}</Text></View>)}</View>;
+  const again = repeated(report);
+  const shared = again.length > 0 && <Section title="What came back"><View style={[base.card, { padding: 16, gap: 8 }]}>{again.map(item => <Text key={`${item.kind} ${item.name}`} style={text.body}>{item.kind === "project" ? <>{countLabel(item.count, "moment")} belonged to <Text style={text.label}>{item.name}</Text>.</> : <><Text style={text.label}>{item.name}</Text> was part of {countLabel(item.count, "moment")}.</>}</Text>)}</View></Section>;
   const chart = report.months.length > 1 && !!busiest && <MonthChart report={report} busiest={busiest} tied={tied} />;
   const places = areas.length > 1 && <Section title="Where it happened"><View style={[base.card, { padding: 16, gap: 12 }]}>{areas.map(({ area, count: value }) => <View key={area} accessible accessibilityLabel={`${area}: ${countLabel(value, "moment")}`} style={{ gap: 6 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}><Text style={text.label}>{area}</Text><Text style={text.body}>{value}</Text></View>
       <View style={{ height: 8, borderRadius: 4, backgroundColor: palette.wash }}><View style={{ height: 8, borderRadius: 4, backgroundColor: palette.fill, width: `${(value / Math.max(...areas.map(item => item.count))) * 100}%` }} /></View>
     </View>)}</View></Section>;
   const words = report.reflections.length > 0 && <Section title="In your words"><View style={{ gap: 10 }}>{report.reflections.map(item => <View key={item.month} style={styles.quote}><Text style={text.eyebrow}>{monthLabel(item.month)}</Text><Text style={styles.words}>{item.note}</Text></View>)}</View></Section>;
-  const lists = report.sections.map(section => <ShortList key={`${report.period}-${section.id}`} title={section.title} entries={section.entries} />);
+  const counted = new Set(report.moments);
+  const lists = report.sections.map(section => <ShortList key={`${report.period}-${section.id}`} title={section.title} entries={section.entries} dateFor={entry => (counted.has(entry) && happenedOn(entry)) || entry.date} />);
   if (wide) return <>
-    {headline}
-    <View style={styles.columns}><View style={{ flex: 1.7, minWidth: 0 }}>{chart || places}</View><View style={{ flex: 1, gap: 14, marginTop: 10 }}>{numbers}{!!chart && places}</View></View>
+    {headline}{about}
+    <View style={styles.columns}><View style={{ flex: 1.7, minWidth: 0 }}>{chart || places}</View><View style={{ flex: 1, gap: 14, marginTop: 10 }}>{numbers}{!!chart && places}{shared}</View></View>
     {words}
     <Photos entries={report.entries} />
     <View style={styles.columns}>{[0, 1].map(side => <View key={side} style={{ flex: 1, minWidth: 0, gap: 20 }}>{lists.filter((_, i) => i % 2 === side)}</View>)}</View>
   </>;
-  return <>{headline}{numbers}{chart}{places}<Photos entries={report.entries} />{words}{lists}</>;
+  return <>{headline}{about}{numbers}{chart}{places}{shared}<Photos entries={report.entries} />{words}{lists}</>;
 }
 
 function MonthChart({ report, busiest, tied }: { report: Report; tied: boolean; busiest: { month: string; count: number } }) {
@@ -82,10 +95,10 @@ function PhotoTile({ photo, title }: { photo: EntryPhoto; title: string }) {
   </Pressable>;
 }
 
-function ShortList({ title, entries }: { title: string; entries: ArchiveEntry[] }) {
+function ShortList({ title, entries, dateFor }: { title: string; entries: ArchiveEntry[]; dateFor: (entry: ArchiveEntry) => string }) {
   const [all, setAll] = useState(false);
   return <Section title={title}>
-    <EntryList entries={all ? entries : entries.slice(0, shownAtFirst)} empty="" />
+    <EntryList entries={all ? entries : entries.slice(0, shownAtFirst)} dateFor={dateFor} empty="" />
     {entries.length > shownAtFirst && <Button tone="plain" title={all ? "Show fewer" : `Show all ${entries.length}`} onPress={() => setAll(now => !now)} />}
   </Section>;
 }

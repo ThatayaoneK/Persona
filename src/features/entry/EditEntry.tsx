@@ -4,7 +4,7 @@ import { EntryEditor } from "@/components/EntryEditor";
 import { Button, Confirm, Page } from "@/components/ui";
 import { describeChanges } from "@/features/archive/changes";
 import { useDatabase } from "@/features/archive/DatabaseProvider";
-import { toDraft, toFields, type Draft } from "@/features/archive/draft";
+import { toDraft, toFields, withDay, type Draft } from "@/features/archive/draft";
 import { validateEntryDraft } from "@/features/archive/validation";
 import { maxTitle } from "@/features/capture/naming";
 import { useKeptDraft } from "@/hooks/useKeptDraft";
@@ -39,7 +39,8 @@ export function EditEntry({ entry, notes, changeId, entries, threads, onTyped, o
   const keptDraft = useKeptDraft(draftKey(entry), initial, draft, found => setDraft(now => now === initial ? { ...now, ...found } : now));
 
   async function save() {
-    const fields = toFields(draft, todayKey());
+    // An older record without a day of finishing was not finished today.
+    const fields = toFields(draft, entry.status === "Completed" ? draft.date : todayKey());
     if (typeof fields === "string") { setError(fields); return; }
     const problem = validateEntryDraft(fields);
     if (problem) { if (fields.title) setDetails(true); setError(problem); return; }
@@ -73,6 +74,6 @@ export function EditEntry({ entry, notes, changeId, entries, threads, onTyped, o
     {asking && <Confirm question="Discard your changes?" detail="The entry stays as it was before you started editing." action="Discard changes" cancel="Keep editing" onConfirm={() => { keptDraft.forget(); onClose(false); }} onCancel={() => setAsking(false)} />}
   </>}>
     {keptDraft.restored && <View style={[base.card, { padding: 14, gap: 10, alignItems: "flex-start" }]}><Text accessibilityRole="alert" style={text.body}>These are changes you started earlier and did not save.</Text><Button tone="plain" title="Start from the saved entry" onPress={() => { keptDraft.forget(); setDraft(initial); }} /></View>}
-    <EntryEditor id={entry.id} draft={draft} entries={entries} threads={threads} onChange={change} onPlace={change} kept={[...notes.filter(note => !removedIds.includes(note.id)), ...added]} onAdd={items => { setError(""); setAdded(now => [...now, ...items]); }} onRemove={remove} recording={recording} onRecording={setRecording} question="Notes" maxTitle={maxTitle} details={details} onDetails={setDetails} />
+    <EntryEditor id={entry.id} draft={draft} entries={entries} threads={threads} onChange={change} onPlace={next => change(next.date ? { ...next, ...withDay(draft, next.date) } : next)} kept={[...notes.filter(note => !removedIds.includes(note.id)), ...added]} onAdd={items => { setError(""); setAdded(now => [...now, ...items]); }} onRemove={remove} recording={recording} onRecording={setRecording} question="Notes" maxTitle={maxTitle} details={details} onDetails={setDetails} />
   </Page>;
 }

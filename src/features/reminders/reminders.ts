@@ -1,3 +1,4 @@
+import { documentedOn } from "../archive/days.ts";
 import { addMonths, fromDateKey, toDateKey } from "../../lib/dates.ts";
 import type { ArchiveEntry } from "@/types/entry";
 
@@ -42,7 +43,7 @@ export function dueReminders(settings: ReminderSettings, now: Date, entries: Arc
   if (settings.checkIn) {
     const first = settings.checkInEvery === "day" ? today : addDays(today, -((now.getDay() - settings.weekday + 7) % 7));
     const last = settings.checkInEvery === "day" ? today : addDays(first, 2);
-    const captured = entries.some(entry => entry.date >= first && entry.date <= today);
+    const captured = entries.some(entry => { const written = documentedOn(entry) || entry.date; return written >= first && written <= today; });
     if (open(first, last) && !captured) due.push({ key: `checkIn-${first}`, kind: "checkIn", title: "Anything worth keeping?", detail: "A moment, a thought, or something you noticed." });
   }
   return due.filter(reminder => !dismissed.includes(reminder.key));

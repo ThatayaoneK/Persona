@@ -2,6 +2,7 @@ import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { deleteEntry, exportArchive, getVoiceAudio, initializeDatabase, listEntries, listMonthlyReflections, listVoiceNotes, restoreArchive, saveEntry, saveMonthlyReflection, carryForward } from "./database.ts";
+import { eraseEverything } from "./database.ts";
 import { countUnsynced, linkAccount, listConflicts, resolveConflict, syncArchive, unlinkAccount, DifferentAccountError } from "./sync.ts";
 import { openTestAccounts } from "./testAccount.mjs";
 import { keepBackup, openTestDatabase } from "./testDatabase.mjs";
@@ -69,7 +70,7 @@ for (let seed = 1; seed <= 24; seed++) test(`three devices with a poor connectio
     log.push(`${at}:${act}:${some?.id ?? "-"}`);
     if (act === "add") { wanted.add(id); await saveEntry(db, entry({ id, title: id }), history(`h${id}`)); }
     else if (act === "edit" && some) await saveEntry(db, { ...some, note: `edit ${id}`, history: [] }, history(`h${id}`));
-    else if (act === "unsort" && some) await saveEntry(db, { ...some, extra: some.extra.unsorted ? {} : { unsorted: true }, history: [] }, history(`h${id}`));
+    else if (act === "unsort" && some) await saveEntry(db, { ...some, extra: random.pick([{}, { unsorted: true }, { milestone: true, skills: ["Maps", id] }, { threads: ["story"], quiet: true }]), status: random.pick(["Paused", "Abandoned", "Completed"]), completedDate: random.pick(["", "2026-04-01"]), history: [] }, history(`h${id}`));
     else if (act === "file" && some) await saveEntry(db, some, history(`h${id}`), { added: [file(id)], removedIds: [] });
     else if (act === "unfile" && some) { const [note] = await listVoiceNotes(db, some.id); if (note) await saveEntry(db, some, history(`h${id}`), { added: [], removedIds: [note.id] }); }
     else if (act === "delete" && some) { wanted.delete(some.id); await deleteEntry(db, some.id); }
@@ -164,4 +165,72 @@ test("an account that cannot keep the newest details yet loses nothing, and gets
     await sync(phone);
     assert.deepEqual((await seen(phone)).entries.find(item => item.id === "a").extra, { unsorted: true });
   } finally { await older.pg.close(); }
+});
+
+test("everything an archive holds reaches a second device, and later changes and deletions follow", async () => {
+  const userId = await newPerson();
+  const [phone, laptop] = [await device(userId), await device(userId)];
+  const sync = db => syncArchive(db, userId, accounts.transport(userId));
+  const both = async () => { await sync(phone); await sync(laptop); await sync(phone); assert.deepEqual(await seen(laptop), await seen(phone)); };
+  await saveEntry(phone, entry({ id: "story", title: "Moving house", extra: { thread: true } }), history("s1"));
+  await saveEntry(phone, entry({ id: "me", title: "Designer", extra: { profile: true, include: ["win"] } }), history("p1"));
+  await saveEntry(phone, entry({ id: "win", title: "Sold the flat", kind: "Achievement", status: "Completed", completedDate: "2026-05-01", startDate: "2026-01-02", targetDate: "2026-06-01", project: "House", client: "Us", links: ["https://example.com/"], related: ["plan"], extra: { milestone: true, threads: ["story"], skills: ["Bargaining"] } }), history("w1"), { added: [file("photo"), { ...file("voice"), name: "", mimeType: "audio/mp4", durationMs: 1200 }], removedIds: [] });
+  await saveEntry(phone, entry({ id: "plan", title: "Find a place", kind: "Intention", plannedMonths: ["2026-03"] }), history("n1"));
+  await saveEntry(phone, entry({ id: "loose", title: "A thought", status: "Completed", extra: { unsorted: true, quiet: true } }), history("l1"));
+  await saveMonthlyReflection(phone, "2026-03", "A full month.");
+  await both();
+  assert.equal((await seen(laptop)).entries.length, 5);
+  // Offline on both sides: carried on, let go, taken out of the story, and removed.
+  await carryForward(laptop, [{ id: "plan", update: history("n2")[0] }], "2026-04");
+  await saveEntry(laptop, entry({ id: "win", title: "Sold the flat", kind: "Achievement", status: "Completed", completedDate: "2026-05-02", extra: { skills: ["Bargaining", "Patience"] } }), history("w2"), { added: [], removedIds: ["voice"] });
+  await deleteEntry(phone, "loose");
+  await saveMonthlyReflection(phone, "2026-04", "A quiet one.");
+  await saveEntry(phone, entry({ id: "story", title: "Moving home", extra: { thread: true } }), history("s2"));
+  await both();
+  const { entries, reflections, files } = await seen(laptop);
+  const of = id => entries.find(item => item.id === id);
+  assert.deepEqual([of("plan").plannedMonths, of("win").extra, of("win").completedDate, of("win").history, of("loose"), of("story").title, reflections.length, files.win.length], [["2026-03", "2026-04"], { skills: ["Bargaining", "Patience"] }, "2026-05-02", ["w1", "w2"], undefined, "Moving home", 2, 1]);
+});
+
+test("an upload that stops at any point is finished later, once", async () => {
+  // The bytes go first and what describes them second, so either can be missing when the connection breaks.
+  for (const stop of ["before", "between", "after"]) {
+    const userId = await newPerson();
+    const [phone, laptop] = [await device(userId), await device(userId)];
+    const real = accounts.transport(userId);
+    await saveEntry(phone, entry(), history("h1"), { added: [file(`x${stop}`), file(`y${stop}`)], removedIds: [] });
+    let broken = 0;
+    const upload = async note => {
+      if (broken++) throw new Error("connection lost");
+      if (stop === "between") await accounts.as(userId, "INSERT INTO storage.objects VALUES ('voice-notes', $1, $2)", [`${userId}/${note.id}`, note.audio]);
+      if (stop === "after") await real.voice.upload(note);
+      throw new Error("connection lost");
+    };
+    await assert.rejects(syncArchive(phone, userId, { ...real, voice: { ...real.voice, upload } }), /connection lost/);
+    assert.ok((await countUnsynced(phone)).waiting > 0, "it does not look finished");
+    // Another device never shows a file whose upload did not finish.
+    await syncArchive(laptop, userId, real);
+    assert.equal((await seen(laptop)).files.a.length, stop === "after" ? 1 : 0);
+    await syncArchive(phone, userId, real); await syncArchive(laptop, userId, real);
+    assert.deepEqual((await seen(laptop)).files.a, [[`x${stop}.jpg`, `content of x${stop}`], [`y${stop}.jpg`, `content of y${stop}`]]);
+    assert.deepEqual(await countUnsynced(phone), { waiting: 0, conflicts: 0 });
+  }
+});
+
+test("a device that changes hands holds only the archive of the person who uses it", async () => {
+  const [sam, alex] = [await newPerson(), await newPerson()];
+  const db = await device(sam);
+  await saveEntry(db, entry({ id: "same-id", title: "Sam's" }), history("h1"), { added: [file("same-file")], removedIds: [] });
+  await syncArchive(db, sam, accounts.transport(sam));
+  await eraseEverything(db);
+  await linkAccount(db, alex, "alex@example.com");
+  await syncArchive(db, alex, accounts.transport(alex));
+  assert.deepEqual((await seen(db)).entries, []);
+  await saveEntry(db, entry({ id: "same-id", title: "Alex's" }), history("h1"), { added: [{ ...file("same-file"), audio: new TextEncoder().encode("other") }], removedIds: [] });
+  await syncArchive(db, alex, accounts.transport(alex));
+  await eraseEverything(db);
+  await linkAccount(db, sam, "sam@example.com");
+  await syncArchive(db, sam, accounts.transport(sam));
+  const { entries, files } = await seen(db);
+  assert.deepEqual([entries.map(item => item.title), files["same-id"]], [["Sam's"], [["same-file.jpg", "content of same-file"]]]);
 });
