@@ -86,7 +86,6 @@ await step("an archive from before is encrypted, and shows the same entry", asyn
 await step("it opens again after Persona was closed", async () => { stop(); start(); await waitFor(title); });
 await step("a recording is kept, plays, and is saved with its entry", async () => {
   await tap("Capture"); await waitFor("Write as much or as little");
-  shell("input keyevent 111");
   const place = await tap("Record");
   await tap("While using the app");
   // The clock on the button changes all the time, so the screen cannot be read. The button stays in its place.
