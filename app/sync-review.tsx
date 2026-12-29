@@ -24,7 +24,7 @@ export default function SyncReviewRoute() {
     catch { setProblem("This record could not be settled, because it changed again or could not be saved. Look at it once more."); }
     await load();
   }
-  return <Page backLabel="Back" onBack={back} eyebrow="Sync" title="Choose versions" intro="These records were changed in two places. Pick the version to keep. The history from both stays.">
+  return <Page article={!conflicts?.length} backLabel="Back" onBack={back} eyebrow="Sync" title="Choose versions" intro="These records were changed in two places. Pick the version to keep. The history from both stays.">
     {!!problem && <Text accessibilityRole="alert" style={text.error}>{problem}</Text>}
     {!conflicts ? !problem && <ActivityIndicator color={palette.green} /> : conflicts.length === 0 && <Text style={text.body}>Nothing needs your attention.</Text>}
     {conflicts?.map(conflict => <View key={`${conflict.type}-${conflict.mine.id}`} style={[base.card, { padding: 16, gap: 12 }]}>

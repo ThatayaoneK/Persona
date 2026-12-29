@@ -5,7 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Sidebar } from "@/components/Sidebar";
 import { SiteFooter, SiteHeader, site as wideStyles, sticky } from "@/components/Site";
 import { useMenu } from "@/hooks/useMenu";
-import { useSite } from "@/hooks/useSite";
+import { COLUMN, useSite } from "@/hooks/useSite";
 import { choiceKeys, hovered, onWeb } from "@/lib/web";
 import { WIDE, base, palette, text, themed } from "@/lib/theme";
 import { addMonths, fullDate, isDateKey, longDate, monthGrid, monthLabel, monthNames, monthOf, timeLabel, todayKey } from "@/lib/dates";
@@ -18,7 +18,7 @@ export function Button({ title, label = title, onPress, disabled, icon, tone = "
   const fit = useContext(Fit);
   const color = tone === "plain" ? palette.green : "white";
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress}
-    style={state => [styles.button, fit && onWeb({ width: "fit-content", maxWidth: "100%" }), tone === "plain" && styles.plain, tone === "danger" && styles.danger, !disabled && hovered(state) && (tone === "plain" ? { backgroundColor: palette.wash } : { opacity: 0.88 }), (disabled || state.pressed) && { opacity: 0.6 }]}>
+    style={state => [styles.button, fit && onWeb({ width: "fit-content" }), tone === "plain" && styles.plain, tone === "danger" && styles.danger, !disabled && hovered(state) && (tone === "plain" ? { backgroundColor: palette.wash } : { opacity: 0.88 }), (disabled || state.pressed) && { opacity: 0.6 }]}>
     {icon && <Ionicons name={icon} size={18} color={color} />}<Text style={[styles.buttonText, { color }]}>{title}</Text>
   </Pressable>;
 }
@@ -61,7 +61,7 @@ export function useReveal(frame: RefObject<ComponentRef<typeof ScrollView> | nul
 /** Page frame for screens opened on top of the tabs. */
 export function Page({ backLabel, onBack, eyebrow, title, intro, tabTitle = title, bar, ownFocus, card, writing, side, article, children }: PropsWithChildren<{ backLabel: string; onBack: () => void; eyebrow?: string; title: string; intro?: string; /** For the browser tab, when the title itself is private. */ tabTitle?: string; /** Takes the place of the back link and stays in view while the rest scrolls. */ bar?: ReactNode; /** Set when a field on the page takes the focus itself. */ ownFocus?: boolean; /** Draws a short message as a card. */ card?: boolean; /** The menu leaves out Capture while an entry is being written. */ writing?: boolean; /** On the website, sits under the title at the side. Phones never draw it. */ side?: ReactNode; /** On the website, the title runs across the page and the page lays out the rest itself. */ article?: boolean }>) {
   usePageTitle(tabTitle);
-  const { site } = useSite();
+  const { site, medium } = useSite();
   const menu = useMenu(tabTitle);
   const wide = useWindowDimensions().width >= WIDE;
   const frame = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -86,14 +86,14 @@ export function Page({ backLabel, onBack, eyebrow, title, intro, tabTitle = titl
       </ScrollView>
     </View>;
   }
-  const page = <ScrollView ref={frame} onScroll={onScroll} scrollEventThrottle={50} role="main" aria-label={bar ? tabTitle : title} tabIndex={-1} style={{ flex: 1, backgroundColor: palette.paper }} contentContainerStyle={[styles.page, wide && styles.pageWide, card && styles.pageCard]} keyboardShouldPersistTaps="handled">
+  const page = <ScrollView ref={frame} onScroll={onScroll} scrollEventThrottle={50} role="main" aria-label={bar ? tabTitle : title} tabIndex={-1} style={{ flex: 1, backgroundColor: palette.paper }} contentContainerStyle={[styles.page, wide && styles.pageWide, medium && styles.pageMedium, card && styles.pageCard, card && medium && { alignSelf: "center", width: "100%" }]} keyboardShouldPersistTaps="handled">
     {!bar && <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack} style={styles.back}><Ionicons name="chevron-back" size={19} color={palette.green} /><Text style={text.link}>{backLabel}</Text></Pressable>}
     {!!eyebrow && <Text style={text.eyebrow}>{eyebrow}</Text>}
     <Text accessibilityRole="header" style={text.title}>{title}</Text>
     {!!intro && <Text style={text.body}>{intro}</Text>}
-    <Reveal.Provider value={reveal}>{children}</Reveal.Provider>
+    <Fit.Provider value={medium}><Reveal.Provider value={reveal}>{children}</Reveal.Provider></Fit.Provider>
   </ScrollView>;
-  const body = bar ? <View style={{ flex: 1, minWidth: 0, backgroundColor: palette.paper }}><View style={[styles.bar, wide && styles.barWide]}>{bar}</View>{page}</View> : page;
+  const body = bar ? <View style={{ flex: 1, minWidth: 0, backgroundColor: palette.paper }}><View style={[styles.bar, wide && styles.barWide, medium && styles.pageMedium]}>{bar}</View>{page}</View> : page;
   return wide ? <View style={{ flex: 1, flexDirection: "row", backgroundColor: palette.paper }}><Sidebar current={tabTitle} writing={writing} />{body}</View> : body;
 }
 export function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -168,16 +168,17 @@ export function DateField({ label, value, onChange, optional, startOpen = false 
 }
 
 const styles = themed(() => ({
-  button: { minHeight: 48, borderRadius: 13, paddingHorizontal: 16, backgroundColor: palette.fill, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "transparent" },
+  button: { minHeight: 48, maxWidth: "100%", borderRadius: 13, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: palette.fill, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "transparent" },
   plain: { backgroundColor: palette.panel, borderColor: palette.line }, danger: { backgroundColor: palette.dangerFill },
-  buttonText: { fontWeight: "700", fontSize: 14 },
-  choice: { borderWidth: 1, borderColor: palette.line, borderRadius: 24, minHeight: 48, justifyContent: "center", paddingHorizontal: 13 },
+  buttonText: { flexShrink: 1, textAlign: "center", fontWeight: "700", fontSize: 14 },
+  choice: { borderWidth: 1, borderColor: palette.line, borderRadius: 24, minHeight: 48, maxWidth: "100%", justifyContent: "center", paddingHorizontal: 13, paddingVertical: 6 },
   choiceSelected: { backgroundColor: palette.wash, borderColor: palette.green }, choiceText: { color: palette.muted, fontSize: 13, fontWeight: "600" },
   listed: { minHeight: 36, borderRadius: 10, borderColor: "transparent" },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   confirm: { padding: 16, gap: 10, borderColor: palette.danger },
   page: { width: "100%", padding: 20, gap: 14, paddingBottom: 48 },
   pageWide: { maxWidth: 820, alignSelf: "center", paddingHorizontal: 36, paddingTop: 32, paddingBottom: 64 },
+  pageMedium: { maxWidth: COLUMN, alignSelf: "center" },
   pageCard: { width: "auto", alignSelf: "stretch", maxWidth: 560, margin: 20, marginTop: 48, padding: 24, paddingHorizontal: 24, paddingTop: 24, paddingBottom: 24, borderRadius: 22, backgroundColor: palette.wash },
   bar: { width: "100%", paddingHorizontal: 20, paddingVertical: 10, gap: 8 },
   barWide: { maxWidth: 820, alignSelf: "center", paddingHorizontal: 36, paddingTop: 24 },

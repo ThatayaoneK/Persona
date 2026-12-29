@@ -4,7 +4,7 @@ name: Live website
 on:
   push:
     branches: [Dev]
-    paths: [.github/workflows/live.yml, e2e/website.mjs]
+    paths: [.github/workflows/live.yml, e2e/website.mjs, e2e/layout.mjs]
   workflow_dispatch:
 
 permissions:
@@ -38,3 +38,34 @@ jobs:
       - if: github.event_name == 'push'
         run: sleep 240
       - run: node e2e/website.mjs ${{ matrix.browser }} https://persona.kekabilet.workers.dev
+
+  # Every screen at the width of a phone, a tablet and three computers. It fails when something sticks out, is cut off or overlaps.
+  layout:
+    name: Live layout at ${{ matrix.width }} px
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [390, 768, 1024, 1280, 1440]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - if: github.event_name == 'push'
+        run: sleep 240
+      - run: node e2e/layout.mjs https://persona.kekabilet.workers.dev pictures ${{ matrix.width }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: layout-${{ matrix.width }}
+          path: pictures/
+          retention-days: 7

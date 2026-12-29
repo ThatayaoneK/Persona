@@ -5,7 +5,7 @@ import { text } from "@/lib/theme";
 
 export default function NotFoundRoute() {
   const router = useRouter();
-  return <Page backLabel="Overview" onBack={() => router.replace("/")} eyebrow="Persona" title="Page not found">
+  return <Page article backLabel="Overview" onBack={() => router.replace("/")} eyebrow="Persona" title="Page not found">
     <Text style={text.body}>There is nothing at this address. Your archive is unchanged.</Text>
     <Button title="Go to Overview" onPress={() => router.replace("/")} />
   </Page>;

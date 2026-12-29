@@ -175,7 +175,7 @@ const styles = themed(() => ({
   row: { flexDirection: "row", gap: 8 },
   siteTop: { flexDirection: "row", alignItems: "flex-end", gap: 32, paddingBottom: 28, borderBottomWidth: 1, borderBottomColor: palette.line },
   rail: { width: 244, gap: 10, paddingRight: 4, paddingBottom: 8 },
-  dated: { flexDirection: "row", gap: 24, marginBottom: 6 }, datedLabel: { width: 124, paddingTop: 16 },
+  dated: { flexDirection: "row", gap: 24, marginBottom: 6 }, datedLabel: { width: 142, paddingTop: 16 },
   projects: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: 24 }, project: { flexBasis: "45%", flexGrow: 1, minWidth: 0 },
   time: { ...base.field, flexDirection: "row", alignItems: "center", gap: 10 },
   status: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, minHeight: 36 },
