@@ -38,7 +38,8 @@ Updated 28 December 2026. "Verified" means exercised in Chromium against the exp
 - "Recent entries" follows the day an entry was added (the oldest line of its history), not the day it is about.
 - The status `Abandoned` is shown as "Let go" (`statusNames`). Dates follow the device's own English, or British English on other devices.
 - Types have plain names on every screen, such as "Something I did" (`kindNames`). The Excel, PDF and CSV files keep the short names.
-- On a computer the menu stays beside every screen, and asks before leaving a page with unsaved words. Capture is the only button for adding an entry on the main screens. The monthly reflection is written in the monthly plan.
+- In a browser 900 px or wider, Persona is laid out as a website (`useSite`, `src/components/Site.tsx`): a menu across the top with real links, a footer, and pages in columns. Personal, Work and Timeline keep search and filters in view at the side. Reading and writing an entry have a main column and a side column. A browser at phone size and the installed app keep the app layout, and a large tablet running the app keeps the menu at the side. Every menu asks before leaving a page with unsaved words (`useMenu`).
+- Capture is the only button for adding an entry on the main screens. The monthly reflection is written in the monthly plan.
 - Words typed for a new entry are kept on the device until they are saved or let go, so the Back button or a reload does not lose them. Photos, files and recordings that were not saved are not kept.
 - While Persona is in view and signed in, it looks for changes from other devices every 15 seconds.
 - Settings do not sync. The app says so.

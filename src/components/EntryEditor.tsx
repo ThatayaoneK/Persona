@@ -5,10 +5,12 @@ import { useAttachments } from "@/components/Attachments";
 import { ScheduleFields, SkillsField, StatusFields, WorkFields } from "@/components/EntryFields";
 import { LinkedEntries } from "@/components/LinkedEntries";
 import { Links } from "@/components/Links";
+import { site as wide } from "@/components/Site";
 import { Button, CheckRow, Choices, DateField, ToggleRow } from "@/components/ui";
 import { useVoiceNotes } from "@/components/VoiceNotes";
 import { skillsUsed } from "@/features/growth/growth";
 import { hasSchedule, kindHints, type Draft } from "@/features/archive/draft";
+import { useSite } from "@/hooks/useSite";
 import { fromDateKey, toDateKey, todayKey } from "@/lib/dates";
 import { base, palette, serif, text } from "@/lib/theme";
 import { onWeb } from "@/lib/web";
@@ -46,21 +48,24 @@ export function EntryEditor({ id, draft, entries, threads, onChange, onPlace, ke
     const { unsorted: _unsorted, ...extra } = draft.extra;
     onPlace(type === "Unsorted" ? { kind: "Activity", extra: { ...extra, unsorted: true } } : { kind: type, extra });
   }
+  const { site } = useSite();
   const isNew = suggestedTitle !== undefined;
   const showLinks = linking || !!draft.links.length || !!draft.link;
   const title = <>
     <Text style={text.label}>Title</Text>
     <TextInput accessibilityLabel="Title" value={draft.title} onChangeText={value => onChange({ title: value })} maxLength={maxTitle} placeholder={isNew ? suggestedTitle || "Taken from your first words" : "Give this moment a name"} placeholderTextColor={palette.muted} style={base.field} />
   </>;
-  return <>
+  const words = <>
     {!isNew && title}
-    <TextInput accessibilityLabel={question} autoFocus={autoFocus} value={draft.note} onChangeText={note => onChange({ note })} multiline textAlignVertical="top" placeholder="Write as much or as little as you like…" placeholderTextColor={palette.muted} style={[writing(), onWeb({ fieldSizing: "content", outlineStyle: "none" }) as TextStyle]} />
+    <TextInput accessibilityLabel={question} autoFocus={autoFocus} value={draft.note} onChangeText={note => onChange({ note })} multiline textAlignVertical="top" placeholder="Write as much or as little as you like…" placeholderTextColor={palette.muted} style={[writing(), site && { minHeight: 300 }, onWeb({ fieldSizing: "content", outlineStyle: "none" }) as TextStyle]} />
     {voice.list}{files.list}
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
       {voice.button}{!recording && <>{files.buttons}{!showLinks && <Button tone="plain" icon="link-outline" title="Link" onPress={() => setLinking(true)} />}</>}
     </View>
     {voice.problem}{files.problem}
     {showLinks && <Links links={draft.links} typed={draft.link} onChange={onChange} />}
+  </>;
+  const place = <>
     <Text style={[text.label, { marginTop: 8 }]}>This is…</Text>
     <Choices label="Record type" values={types} names={typeNames} selected={draft.extra.unsorted ? "Unsorted" : draft.kind} onSelect={pickType} />
     {draft.extra.unsorted && <Text accessibilityLiveRegion="polite" style={text.small}>It is kept as it is. You can choose a type whenever you like, or never.</Text>}
@@ -89,5 +94,7 @@ export function EntryEditor({ id, draft, entries, threads, onChange, onPlace, ke
       <LinkedEntries id={id} entries={entries} related={draft.related} onChange={related => onChange({ related })} />
     </>}
   </>;
+  // On a wide page the words have the room, and what describes them stands beside.
+  return site ? <View style={[wide.columns, { gap: 56 }]}><View style={{ flex: 1, minWidth: 0, gap: 14 }}>{words}</View><View style={[base.card, { width: 400, padding: 22, paddingTop: 12, gap: 14 }]}>{place}</View></View> : <>{words}{place}</>;
 }
 const writing = (): TextStyle => ({ minHeight: 104, fontFamily: serif, fontSize: 20, lineHeight: 30, color: palette.ink, padding: 0 });

@@ -18,3 +18,6 @@ export function choiceKeys(index: number, selected: number, count: number, choos
     },
   });
 }
+
+/** Whether a mouse is over something that can be pressed. Phones never say so. */
+export const hovered = (state: object) => "hovered" in state && !!state.hovered;

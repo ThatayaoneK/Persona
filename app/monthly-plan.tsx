@@ -8,6 +8,7 @@ import { Button, MonthSwitcher, Page, Section } from "@/components/ui";
 import { viewMonth } from "@/features/monthly/plan";
 import { useArchive } from "@/hooks/useArchive";
 import { useBack } from "@/hooks/useBack";
+import { useSite } from "@/hooks/useSite";
 import { addMonths, monthLabel, monthOf, todayKey } from "@/lib/dates";
 import { newId } from "@/lib/ids";
 import { base, text } from "@/lib/theme";
@@ -18,6 +19,7 @@ export default function MonthlyPlanRoute() {
   const db = useDatabase();
   const router = useRouter();
   const back = useBack();
+  const { site } = useSite();
   const { month: asked = "" } = useLocalSearchParams<{ month?: string }>();
   const [month, setMonth] = useState(/^\d{4}-(0[1-9]|1[0-2])$/.test(asked) ? asked : monthOf(todayKey()));
   const [carrying, setCarrying] = useState(false);
@@ -36,8 +38,10 @@ export default function MonthlyPlanRoute() {
     finally { setCarrying(false); }
   }
 
-  return <Page backLabel="Back to archive" onBack={back} eyebrow="Your month" title="Monthly plan" intro="What you would like to make space for. These are intentions, not deadlines.">
-    <MonthSwitcher month={month} onChange={next => { setProblem(""); setMonth(next); }} />
+  const switcher = <MonthSwitcher month={month} onChange={next => { setProblem(""); setMonth(next); }} />;
+  const review = month <= monthOf(todayKey()) && <Button tone="plain" icon="sparkles-outline" title={`See ${monthLabel(month)} in review`} onPress={() => router.push({ pathname: "/review", params: { period: month } })} />;
+  return <Page side={<>{switcher}{!loading && !error && review}</>} backLabel="Back to archive" onBack={back} eyebrow="Your month" title="Monthly plan" intro="What you would like to make space for. These are intentions, not deadlines.">
+    {!site && switcher}
     <ArchiveStatus loading={loading} error={error} retry={() => void refresh()} />
     {!loading && !error && <>
       {view.toCarry.length > 0 && <View style={[base.card, { padding: 16, gap: 10 }]}>
@@ -54,7 +58,7 @@ export default function MonthlyPlanRoute() {
       {view.activities.length > 0 && <Section title="What I did and learned"><EntryList files={files} entries={view.activities} empty="" /></Section>}
       <Section title="What I reached"><EntryList files={files} entries={view.achievements} empty="Planned or unexpected, anything you are glad you reached belongs here." /><Button tone="plain" icon="add" title="Add something I reached" onPress={() => add("Achievement")} /></Section>
       <MonthlyReflection month={month} />
-      {month <= monthOf(todayKey()) && <Button tone="plain" icon="sparkles-outline" title={`See ${monthLabel(month)} in review`} onPress={() => router.push({ pathname: "/review", params: { period: month } })} />}
+      {!site && review}
     </>}
   </Page>;
 }

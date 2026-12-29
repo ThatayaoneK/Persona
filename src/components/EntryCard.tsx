@@ -3,6 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { kindOf, statusNames, type ArchiveEntry, type KeptFile } from "@/types/entry";
 import { palette, themed } from "@/lib/theme";
 import { shortDate } from "@/lib/dates";
+import { hovered } from "@/lib/web";
 
 /** What a screen already says for the whole list, so its rows need not repeat it. */
 export type RowSettings = { hideArea?: boolean; hideProject?: boolean };
@@ -19,7 +20,7 @@ export function EntryCard({ entry, files = [], onPress, last, date = entry.date,
   const kept = marks.filter(mark => files.some(mark.has));
   const meta = [entry.extra.milestone && "Milestone", !hideArea && entry.area, kindOf(entry), !hideProject && entry.project, entry.status !== "Completed" && status].filter(Boolean).join(" · ");
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${entry.title}. ${entry.extra.milestone ? "Milestone, " : ""}${entry.area}, ${kindOf(entry)}, ${entry.project ? `${entry.project}, ` : ""}${status ? `${status}, ` : ""}${kept.map(mark => `has a ${mark.one}, `).join("")}${shortDate(date)}`} onPress={onPress} style={({ pressed }) => [styles.row, last && { borderBottomWidth: 0 }, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${entry.title}. ${entry.extra.milestone ? "Milestone, " : ""}${entry.area}, ${kindOf(entry)}, ${entry.project ? `${entry.project}, ` : ""}${status ? `${status}, ` : ""}${kept.map(mark => `has a ${mark.one}, `).join("")}${shortDate(date)}`} onPress={onPress} style={state => [styles.row, last && { borderBottomWidth: 0 }, hovered(state) && { backgroundColor: palette.rail }, state.pressed && styles.pressed]}>
       <View style={styles.icon}><Ionicons name={icon} size={20} color={palette.green} /></View>
       <View style={styles.copy}>
         <Text style={styles.title} numberOfLines={2}>{entry.title}</Text>
