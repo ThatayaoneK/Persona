@@ -3,8 +3,8 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import { File } from "expo-file-system";
 import { openFile } from "@/services/files";
 
-/** Speech does not need stereo, and smaller files keep the archive light. */
-export const voiceRecording: RecordingOptions = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000 };
+/** Speech does not need stereo, and smaller files keep the archive light. Phones may empty the cache folder at any time, even while recording, so it goes to the app's own folder. */
+export const voiceRecording: RecordingOptions = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000, directory: "document" };
 export const maxRecordingMs = 30 * 60 * 1000;
 
 export async function startMicrophone(): Promise<boolean> {
@@ -23,8 +23,14 @@ export async function readRecording(uri: string): Promise<{ audio: Uint8Array; m
     return { audio: new Uint8Array(await blob.arrayBuffer()), mimeType: blob.type || "audio/webm" };
   }
   const file = new File(uri);
-  const audio = await file.bytes();
-  try { file.delete(); } catch { /* The system clears its cache folder. */ }
+  let audio: Uint8Array;
+  try { audio = await file.bytes(); } catch (problem) {
+    // Some phones finish writing a moment after the recorder says it stopped.
+    await new Promise(resolve => { setTimeout(resolve, 600); });
+    if (!file.exists) throw problem;
+    audio = await file.bytes();
+  }
+  try { file.delete(); } catch { /* Removed when Persona next starts. */ }
   return { audio, mimeType: "audio/mp4" };
 }
 

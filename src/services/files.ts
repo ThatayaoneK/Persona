@@ -23,7 +23,7 @@ function newCopy(name: string): File {
 export function clearCopies(): void {
   if (Platform.OS === "web") return;
   // The others are where the pickers, the recorder and the PDF maker leave what they hand over.
-  for (const folder of [copies(), ...["DocumentPicker", "ImagePicker", "Audio", "Print"].map(name => new Directory(Paths.cache, name))]) try { if (folder.exists) folder.delete(); } catch { /* Tried again next time. */ }
+  for (const folder of [copies(), new Directory(Paths.document, "Audio"), new Directory(Paths.document, "ExpoAudio"), ...["DocumentPicker", "ImagePicker", "Audio", "ExpoAudio", "Print"].map(name => new Directory(Paths.cache, name))]) try { if (folder.exists) folder.delete(); } catch { /* Tried again next time. */ }
 }
 function download(name: string, content: Blob) {
   const url = URL.createObjectURL(content);

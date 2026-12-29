@@ -26,14 +26,18 @@ async function waitFor(words, seconds = 90) {
   const shot = join(process.env.PHONE_SHOTS ?? work, "failed.png");
   writeFileSync(shot, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 1 << 28 }));
   console.log([...seen.matchAll(/(?:text|content-desc)="([^"]+)"/g)].map(match => match[1]).join(" | "));
-  console.log(adb("logcat", "-d", "-t", "150", "*:W").slice(-9000));
+  console.log(adb("logcat", "-d", "-t", "150", "*:W").slice(-6000));
+  console.log(adb("logcat", "-d", "-s", "ReactNativeJS", "MediaRecorder", "MPEG4Writer", "AudioRecord").slice(-6000));
   throw new Error(`"${words}" did not appear.`);
 }
-async function tap(words) {
+/** Taps and says where, because a screen that keeps changing cannot be read. */
+async function tap(words, press = true) {
   const seen = await waitFor(words);
   const node = [...seen.matchAll(/<node[^>]*>/g)].map(match => match[0]).filter(item => item.includes(words)).at(-1);
   const [left, top, right, bottom] = node.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/).slice(1).map(Number);
-  shell(`input tap ${(left + right) >> 1} ${(top + bottom) >> 1}`);
+  const place = `${(left + right) >> 1} ${(top + bottom) >> 1}`;
+  if (press) shell(`input tap ${place}`);
+  return place;
 }
 const start = () => shell(`monkey -p ${app} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1`);
 const stop = () => shell(`am force-stop ${app}`);
@@ -80,6 +84,21 @@ await step("an archive from before is encrypted, and shows the same entry", asyn
   checkUnreadable();
 });
 await step("it opens again after Persona was closed", async () => { stop(); start(); await waitFor(title); });
+await step("recordings are kept, also a very short one, and leave no readable file behind", async () => {
+  await tap("Capture"); await waitFor("Write as much or as little");
+  let place = await tap("Record");
+  await tap("WHILE USING THE APP");
+  // The clock on the button changes all the time, so the screen cannot be read. The button stays in its place.
+  await pause(6000); shell(`input tap ${place}`);
+  await waitFor("Play voice note", 30);
+  // A second one, stopped almost at once, and nothing left outside the archive.
+  place = await tap("Record", false);
+  shell(`input tap ${place}; sleep 0.6; input tap ${place}`); await pause(5000);
+  const kept = (screen().match(/Play voice note/g) ?? []).length;
+  if (kept !== 2) throw new Error(`${kept} recordings were kept.`);
+  const left = shell(`ls /data/data/${app}/files/Audio /data/data/${app}/cache/Audio 2>/dev/null | grep m4a; true`).trim();
+  if (left) throw new Error(`Left behind: ${left}`);
+});
 await step("a half-made copy from an interrupted start is made again", async () => {
   stop(); shell(`pm clear ${app}`); put(plain, "persona.db"); writeFileSync(join(work, "junk"), "half"); put(join(work, "junk"), "persona-draft.db");
   start(); await waitFor(title); checkUnreadable();

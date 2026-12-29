@@ -1,6 +1,6 @@
 import { momentLabel } from "@/lib/dates";
 import { useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { createAudioPlayer, useAudioRecorder, useAudioRecorderState, type AudioPlayer } from "expo-audio";
 import { useDatabase } from "@/features/archive/DatabaseProvider";
 import { Button, IconButton } from "@/components/ui";
@@ -10,16 +10,22 @@ import { maxRecordingMs, openAudio, readRecording, startMicrophone, stopMicropho
 import { getVoiceAudio } from "@/services/database";
 import type { VoiceNote, VoiceRecording } from "@/types/entry";
 
+const shortestMs = 1200;
+/** What the phone said, short enough to read out or send. */
+const reasonOf = (problem: unknown) => (problem instanceof Error ? problem.message : String(problem)).split("\n")[0].slice(0, 160);
 const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
 type Props = { notes: (VoiceNote | VoiceRecording)[]; onAdd: (note: VoiceRecording) => void; onRemove: (id: string) => void; onRecording: (active: boolean) => void };
 /** The recordings, the button and any problem, for a screen to place where it needs them. */
 export function useVoiceNotes({ notes, onAdd, onRemove, onRecording }: Props) {
-  const recorder = useAudioRecorder(voiceRecording);
+  // The phone's recorder reports a failure here, and not where it is stopped.
+  const failure = useRef("");
+  const recorder = useAudioRecorder(voiceRecording, status => { if (status.hasError) failure.current = status.error || "The recorder stopped"; });
   const { durationMillis } = useAudioRecorderState(recorder, 250);
   const [state, setState] = useState<"idle" | "starting" | "recording" | "stopping">("idle");
   const [error, setError] = useState("");
   const startedAt = useRef("");
+  const began = useRef(0);
 
   async function start() {
     setError(""); setState("starting");
@@ -27,18 +33,26 @@ export function useVoiceNotes({ notes, onAdd, onRemove, onRecording }: Props) {
       if (!await startMicrophone()) { setError("Persona can’t use the microphone. Allow it in your device or browser settings, then try again."); setState("idle"); return; }
       await recorder.prepareToRecordAsync();
       startedAt.current = new Date().toISOString();
+      failure.current = "";
       recorder.record();
+      began.current = Date.now();
       setState("recording"); onRecording(true);
-    } catch { setError("Recording could not start. Check that a microphone is connected and not in use."); setState("idle"); }
+    } catch (problem) { setError(`Recording could not start. Check that a microphone is connected and not in use. (${reasonOf(problem)})`); setState("idle"); }
   }
   async function stop() {
     setState("stopping");
+    // Android throws a recording away when it ends before the first sound was written, so a quick press waits a moment.
+    await new Promise(resolve => { setTimeout(resolve, Math.max(0, shortestMs - (Date.now() - began.current))); });
     const durationMs = Math.round(recorder.getStatus().durationMillis || durationMillis);
     try {
-      await recorder.stop();
+      // Android answers with how it ended, and leaves out the file when the recorder could not finish it.
+      const ended = await recorder.stop() as unknown as { url?: string } | undefined;
+      if (Platform.OS === "android" && ended && !ended.url) throw new Error("The recorder could not finish the file");
       if (!recorder.uri) throw new Error("No recording");
-      onAdd({ id: newId(), name: "", recordedAt: startedAt.current, durationMs, ...await readRecording(recorder.uri) });
-    } catch { setError("This recording could not be kept. Please try again."); }
+      const recorded = await readRecording(recorder.uri);
+      if (!recorded.audio.length) throw new Error("The recording is empty");
+      onAdd({ id: newId(), name: "", recordedAt: startedAt.current, durationMs, ...recorded });
+    } catch (problem) { setError(`This recording could not be kept. Please try again. (${reasonOf(failure.current || problem)})`); }
     finally { setState("idle"); onRecording(false); void stopMicrophone().catch(() => undefined); }
   }
   // Leaving the screen must also turn the microphone off.
